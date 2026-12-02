@@ -173,7 +173,9 @@
       '<circle cx="60" cy="60" r="50" fill="none" stroke="#7ee2a8" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + ang + ' 314.2" transform="rotate(-90 60 60)"/>' +
       '<text x="60" y="64" text-anchor="middle" fill="#eaf1ff" font-family="Anton, sans-serif" font-size="24">' + pct(r.realizou, r.N) + '</text></svg>' +
       '<div><div class="pnl-big"><span data-pnl="realizou">' + r.realizou + '</span> <small>de <span data-pnl="publico">' + r.N + '</span></small></div><p class="pnl-sub">pessoas do público-alvo realizaram</p>' +
-      '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>';
+      '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
+      /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
+      (r.treinados ? '<p class="pnl-sub" data-pnl="treinados">Pessoas treinadas: <b data-pnl="treinados-total">' + r.treinados.total + '</b> · alunos que realizaram <b>' + r.treinados.alunos + '</b> + facilitadores <b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b> <small>(facilitadores não entram na cobertura)</small></p>' : '') + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>';
     if (r.qualidade.alertaExecutivo) h += '<div class="pnl-alerta" data-pnl="alerta-qualidade"><b>Registro de presença:</b> ' + r.qualidade.naoVerificaveisPendentes + ' pessoas estão em turma sem check-in completo; a realização delas não pode ser verificada.</div>';
     h += linkVista('mobilizacao', 'Quem falta e em que situação') + '</article>';
     /* 2. viabilidade */
@@ -310,7 +312,10 @@
       ['Realizaram', so(function (p) { return p.situacao === 'realizou'; })],
       ['Faltaram e seguem pendentes', so(function (p) { return p.faltouPendente; })],
       ['Com ausência (histórico)', so(function (p) { return !!p.ausencias; })]
-    ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; });
+    ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; }).concat(
+      /* 02/12: aba dos facilitadores (fora do público; somam no total de treinados) — só no arquivo de todos os públicos */
+      (!pub || pub === 'todos') && r.facilitadoresLista && r.facilitadoresLista.length ? [{ nome: 'Facilitadores', cab: ['Nome', 'E-mail', 'Na base oficial'],
+        linhas: r.facilitadoresLista.map(function (f) { return [f.nome, f.email, f.naBase ? 'Sim' : 'Não']; }) }] : []);
   }
   function exportar(btn) {
     var msg = document.querySelector('[data-pnl="exportar-msg"]'), r = st.r, pub = btn.getAttribute('data-pub') || 'todos';
