@@ -195,6 +195,8 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('N2 público = núcleo (base vigente)', (await texto(x.page, '[data-pnl="publico"]')) === String(r.N));
   ok('N3 pendentes = núcleo', (await texto(x.page, '[data-pnl="pendentes"]')) === String(r.pendentes));
   ok('N3b pessoas treinadas (alunos + facilitadores) = núcleo', (await texto(x.page, '[data-pnl="treinados-total"]')) === String(r.treinados.total) && (await texto(x.page, '[data-pnl="treinados-facilitadores"]')) === String(r.treinados.facilitadores), [await texto(x.page, '[data-pnl="treinados"]'), r.treinados]);
+  { const dv = r.divisaoBase, t = async (s) => texto(x.page, '[data-pnl="' + s + '"]');
+    ok('N3c base oficial = fez + não fez + não vai fazer + facilitadores (núcleo)', (await t('base-total')) === String(dv.total) && (await t('base-fez')) === String(dv.fez) && (await t('base-nao-fez')) === String(dv.naoFez) && (await t('base-nao-vai')) === String(dv.naoVai) && (await t('base-facilitadores')) === String(dv.facilitadores) && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, [await t('divisao-base'), dv]); }
   if (process.env.FA_FOTOS) await x.page.locator('[data-pnl="bloco-cobertura"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'cobertura-' + ctxOpts.viewport.width + '.png') });
   ok('N4 os quatro blocos', (await x.page.$$('[data-pnl^="bloco-"]')).length === 4);
   ok('N5 decisões = as do núcleo (no máximo três, na mesma ordem)', JSON.stringify(await x.page.$$eval('[data-pnl-decisao]', (l) => l.map((e) => e.getAttribute('data-pnl-decisao')))) === JSON.stringify(r.decisoes.map((d) => d.tipo)));

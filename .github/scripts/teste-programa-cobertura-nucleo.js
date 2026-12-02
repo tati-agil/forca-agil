@@ -360,6 +360,11 @@ console.log('\n== NV. não vão fazer ==');
   ok('NV6 gap possível desconta só quem está no gap, no total e na soma das diretorias', t.gapPossivel === t.gap - b.lista.filter((p) => p.naoVaiFazer && !p.vagaAtePrazo).length && b.diretorias.reduce((s, d) => s + d.gapPossivel, 0) === t.gapPossivel && t.gapPossivel <= t.faltaPossivel && a.porPublico.todos.total.gapPossivel === a.porPublico.todos.total.gap, t);
   ok('NV4 sem indicação, as duas contas são iguais', a.porPublico.todos.total.coberturaPossivel === a.porPublico.todos.total.cobertura && a.porPublico.todos.total.naoVao === 0);
   ok('NV5 a lista marca a pessoa', b.lista.filter((p) => p.naoVaiFazer).map((p) => p.email).join() === Q);
+  /* divisão da base (decisão da dona, 02/12/2026): Facilitador > Fez (aprovado) > Não vai fazer > Não fez; soma = planilha.
+     P1 fez e está na lista de "não vai" → Fez; Q só "não vai" → Não vai fazer; S facilitador e também na lista de "não vai" → Facilitador; R2 → Não fez */
+  const c = calc(cenario((E) => { faz(E); E.naoParticipa = { [k(P1)]: true, [k(Q)]: true, [k(S)]: true }; E.programa.facilitadores = { [k(S)]: S }; reg(E, 'a', R2, INS); })), dv = c.divisaoBase;
+  ok('NV7 cada pessoa da planilha em uma categoria só, e a soma = total da planilha', dv.total === 4 && dv.fez === 1 && dv.naoVai === 1 && dv.facilitadores === 1 && dv.naoFez === 1 && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, dv);
+  ok('NV8 fez = aprovado: inscrito em turma encerrada sem a frequência mínima não conta como fez (vira ausência, fica em não fez)', c.lista.find((p) => p.email === R2).situacao !== 'realizou' && !!c.lista.find((p) => p.email === R2).ausencias && dv.fez === 1, c.lista.map((p) => p.email + ':' + p.situacao));
 }
 
 console.log('\n' + oks + ' ok, ' + falhas + ' falha(s)');
