@@ -56,7 +56,7 @@ function cenario(m) {
   return E;
 }
 const calc = (E) => N.calcular(E, U, P);
-const r0aus = (r) => r.turmas.filter((t) => t.encerrada).reduce((s, t) => s + t.faltaram, 0);
+const r0aus = (r) => r.turmas.filter((t) => t.encerrada).reduce((s, t) => s + t.faltaram + t.faltaramSairam, 0);
 const reg = (E, t, email, r) => { (E.interesse[t] = E.interesse[t] || {})[k(email)] = Object.assign({}, r); };
 const pres = (E, t, dias, email) => dias.forEach((d) => { ((E.checkin[t] = E.checkin[t] || {})[d] = E.checkin[t][d] || {})[k(email)] = true; });
 const outro = (E, t, dias) => dias.forEach((d) => { ((E.checkin[t] = E.checkin[t] || {})[d] = E.checkin[t][d] || {})['alguem_previ_com_br'] = true; });
@@ -101,11 +101,15 @@ console.log('\n== B. ausência é da turma; pendência é da pessoa ==');
   ok('B4 duas ausências: 2 ocorrências, 1 pessoa', r.ausencias.ocorrencias === 2 && r.ausencias.pessoas === 1);
   ok('B5 ausência por turma listada', r.ausenciasPorTurma.length === 2);
   /* 02/12/2026: Turmas do programa ganha Faltaram (as mesmas ausências, por turma) e Fora do público */
-  ok('B5c Turmas do programa: Faltaram por turma = ausências por turma; a soma = ocorrências', r.turmas.filter((t) => t.encerrada).reduce((s, t) => s + t.faltaram, 0) === r.ausencias.ocorrencias &&
-    r.ausenciasPorTurma.every((x) => (r.turmas.find((t) => t.label === x.turma) || {}).faltaram === x.ausencias) && r.turmas.filter((t) => !t.encerrada).every((t) => t.faltaram === null), r.turmas.map((t) => [t.label, t.faltaram]));
+  ok('B5c Turmas do programa: Faltaram por turma = ausências por turma; a soma = ocorrências', r.turmas.filter((t) => t.encerrada).reduce((s, t) => s + t.faltaram + t.faltaramSairam, 0) === r.ausencias.ocorrencias &&
+    r.ausenciasPorTurma.every((x) => { const t = r.turmas.find((u) => u.label === x.turma) || {}; return t.faltaram + t.faltaramSairam === x.ausencias; }) && r.turmas.filter((t) => !t.encerrada).every((t) => t.faltaram === null), r.turmas.map((t) => [t.label, t.faltaram]));
   { const rf = calc(cenario((E) => { E.programa.facilitadores = { [k(S)]: S }; reg(E, 'a', S, INS); reg(E, 'a', 'fora.da.base@previ.com.br', INS); }));
     const ta = rf.turmas.find((t) => t.key === 'a');
     ok('B5d Fora do público: facilitador e pessoa fora da base inscritos contam aqui, não em Realizaram nem em Faltaram', ta.foraDoPublico === 2 && rf.ausencias.ocorrencias === r0aus(rf), { fora: ta.foraDoPublico, faltaram: ta.faltaram }); }
+  { /* faltou na A e saiu dela DEPOIS do encontro (foi para outra turma): conta em Faltaram e saíram, não em Faltaram nem na Ocupação */
+    const rs = calc(cenario((E) => { reg(E, 'a', P1, Object.assign({}, INS, { removed: true, removedDate: '2026-09-05T10:00:00.000Z' })); outro(E, 'a', ['2026-09-01', '2026-09-02']); }));
+    const ta = rs.turmas.find((t) => t.key === 'a');
+    ok('B5e faltou e saiu depois do encontro: Faltaram e saíram = 1, Faltaram = 0, fora da Ocupação; continua uma ausência', ta.faltaramSairam === 1 && ta.faltaram === 0 && ta.ocupacao === 0 && rs.ausencias.ocorrencias === 1, { faltaram: ta.faltaram, sairam: ta.faltaramSairam, ocup: ta.ocupacao, oc: rs.ausencias.ocorrencias }); }
   ok('B5b ausência por turma traz a data de realização e vem em ordem de data', r.ausenciasPorTurma.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data)) && r.ausenciasPorTurma.every((x, i, l) => !i || l[i - 1].data <= x.data), r.ausenciasPorTurma);
 }
 
