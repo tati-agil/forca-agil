@@ -610,7 +610,9 @@
       bloco('Ocorrências', a.ocorrencias, 'Uma por inscrição confirmada em turma encerrada sem a frequência mínima.', 'aus-ocorrencias') + bloco('Pessoas únicas', a.pessoas, 'Quem teve pelo menos uma ausência.', 'aus-pessoas') +
       bloco('Recuperadas', a.recuperadas, 'Faltaram e depois realizaram; a falta continua no histórico.', 'aus-recuperadas') + bloco('Ainda pendentes', a.pendentes, a.pendentesComNovaInscricao + ' com nova inscrição.', 'aus-pendentes') + '</div>';
     if (r.ausenciasPorTurma.length) h += '<div class="table-scroll-wrap"><table class="admin-table pnl-tabela"><thead><tr><th>Turma</th><th>Data de realização</th><th class="pnl-c">Ausências</th><th>Registro de presença</th></tr></thead><tbody>' +
-      r.ausenciasPorTurma.map(function (x) { return '<tr><td>' + esc(x.turma) + '</td><td data-pnl-aus-data>' + brAno(x.data) + '</td><td class="pnl-c">' + x.ausencias + '</td><td>' + ({ completo: 'completo', parcial: 'incompleto', 'sem-registro': 'sem check-in' }[x.qualidade] || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      r.ausenciasPorTurma.map(function (x) { return '<tr><td>' + esc(x.turma) + '</td><td data-pnl-aus-data>' + brAno(x.data) + '</td><td class="pnl-c">' + x.ausencias + '</td><td>' + ({ completo: 'completo', parcial: 'incompleto', 'sem-registro': 'sem check-in' }[x.qualidade] || '—') + '</td></tr>'; }).join('') +
+      /* 02/12 (pedido da dona): linha de total — a soma das ausências das turmas (= ocorrências) */
+      '<tr data-pnl="aus-total"><td><b>Total</b></td><td></td><td class="pnl-c"><b>' + r.ausenciasPorTurma.reduce(function (s, x) { return s + x.ausencias; }, 0) + '</b></td><td></td></tr></tbody></table></div>';
     return h + botaoExportar() + '</article>';
   }
   var AJUDA_CAP = {
