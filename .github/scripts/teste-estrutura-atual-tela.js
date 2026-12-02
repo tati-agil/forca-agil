@@ -139,8 +139,9 @@ async function criar(page, d, botao) {
     await ctx.close();
     /* Avaliação não entra no ADMIN: consulta a Estrutura Atual pela Porta 2 (escolha da área e de quem executa) */
     ({ ctx, page, erros } = await abrir(browser, { width: 1280, height: 900 }, { email: AVAL, db: dbLiberado, hash: '#arquitetura' }));
-    await esperar(page, () => { const l = window.faEstruturaAtualAdmin.unidadesAtivas(); return Array.isArray(l) && l.length > 0; });
-    const lidas = await page.evaluate(() => window.faEstruturaAtualAdmin.unidadesAtivas().map((x) => x.unidade.sigla));
+    /* espera e lê numa chamada só: unidadesAtivas() volta a ser undefined ("ainda não sei") quando a leitura recomeça
+       (a sessão assenta e religa), e ler numa segunda chamada pegava esse intervalo no CI (TypeError em .map) */
+    const lidas = await (await page.waitForFunction(() => { const l = window.faEstruturaAtualAdmin.unidadesAtivas(); return Array.isArray(l) && l.length > 0 && l.map((x) => x.unidade.sigla); }, null, { timeout: 15000 })).jsonValue();
     afirma(lidas.indexOf('GECON') !== -1 && lidas.indexOf('CONTA') !== -1 && lidas.indexOf('NUCOT') === -1 && await page.evaluate(() => !document.getElementById('eaNovaBtn')), 'Avaliação: lê as unidades ativas (para a Porta 2), sem tela de edição', lidas);
     await ctx.close();
     const dbDesl = JSON.parse(JSON.stringify(dbLiberado)); dbDesl['estrutura-atual-config'].habilitacao = 'DESLIGADO';
