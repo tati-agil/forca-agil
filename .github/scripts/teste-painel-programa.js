@@ -490,6 +490,19 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="diretorias"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvd-' + ctxOpts.viewport.width + '.png') });
     const tot = await x.page.$$eval('[data-pnl="nao-vao-total"] td', (l) => l.map((e) => e.textContent).join('|'));
     ok('NV2 tabela: total confere (público, não vão, realizou | com todos: cobertura, gaps | sem quem não vai: público possível, cobertura, gaps)', tot === 'Total|24|1|8|33,3%|16|' + T.gap + '|23|34,8%|15|' + T.gapPossivel, tot);
+    /* NV10 (02/12): ao rolar a tabela "Com e sem quem não vai fazer", as 2 linhas do cabeçalho ficam presas juntas,
+       uma embaixo da outra, e nenhum número aparece por trás delas */
+    const cab = await x.page.evaluate(async () => {
+      const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = '170px';
+      const t = w.querySelector('tbody'); for (let i = 0; i < 6; i++) t.appendChild(t.rows[0].cloneNode(true));
+      w.scrollTop = 120; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const [l1, l2] = [...w.querySelectorAll('thead tr')].map((tr) => tr.getBoundingClientRect()), wr = w.getBoundingClientRect();
+      const corpo = [...t.rows].find((tr) => { const q = tr.getBoundingClientRect(); return q.bottom > l2.top && q.top < l2.bottom; });
+      const thSem = w.querySelector('thead tr:last-child th.pnl-nv-sem'), cel = corpo && document.elementFromPoint(thSem.getBoundingClientRect().left + 5, l2.top + l2.height / 2);
+      return { presa: Math.abs(l1.top - wr.top) < 3, emOrdem: l2.top >= l1.bottom - 1, porCima: !cel || !!cel.closest('thead') };
+    });
+    ok('NV10 rolando a tabela, as duas linhas do cabeçalho ficam presas no topo, em ordem, sem números por trás', cab.presa && cab.emOrdem && cab.porCima, cab);
+    await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = ''; w.scrollTop = 0; });
     ok('NV3 sem rolagem lateral; motivo não aparece no painel', await semRolagem(x.page) && !/licen[cç]a/i.test(await texto(x.page, '#page-painel')));
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="nao-vao-tabela"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nv-' + ctxOpts.viewport.width + '.png') });
     const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
