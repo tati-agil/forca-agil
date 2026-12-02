@@ -333,6 +333,12 @@ async function rodada(browser, rotulo, ctxOpts) {
   }
   await x.page.click('#painelConteudo a.avp-voltar-link[href="#painel"]'); await x.page.waitForTimeout(250);
   ok('C voltar leva à visão executiva', !!(await x.page.$('[data-pnl="bloco-cobertura"]')));
+  /* G0 (pedido da dona, 02/12): nos Gaps, tocar num número da diretoria mostra quem são as pessoas — as mesmas que o número conta */
+  {
+    const res = await x.page.evaluate(() => { const out = []; document.querySelectorAll('[data-pnl="bloco-gaps"] [data-pnl-gap-ver]').forEach((b) => { b.click(); const cx = b.closest('.pnl-gaps-lin').querySelector('[data-pnl-gap-nomes-de]'); const o = { k: b.getAttribute('data-pnl-gap-ver'), n: Number(b.textContent), li: cx.hidden ? -1 : cx.querySelectorAll('li').length, exp: b.getAttribute('aria-expanded') }; b.click(); o.fechou = cx.hidden; out.push(o); }); return out; });
+    ok('G0 nos Gaps, cada número da diretoria abre a lista com exatamente essas pessoas e fecha no segundo toque', res.length > 0 && res.every((o) => o.n === o.li && o.exp === 'true' && o.fechou), res.filter((o) => o.n !== o.li || !o.fechou || o.exp !== 'true').slice(0, 3));
+    if (process.env.FA_FOTOS) { const b = (await x.page.$$('[data-pnl="bloco-gaps"] [data-pnl-gap-ver$="|publico"]'))[0]; if (b) { await b.click(); await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'gaps-nomes-' + ctxOpts.viewport.width + '.png') }); await b.click(); } }
+  }
   /* G: o que parece clicável leva a algum lugar — o nome da diretoria nos Gaps e os cartões de Decisões necessárias */
   {
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
@@ -371,6 +377,7 @@ async function rodada(browser, rotulo, ctxOpts) {
   x = await abrir(browser, ctxOpts, { db, user: user(CONV) }, '#painel');
   await esperarPainel(x);
   ok('A3 convidado vê o painel com os mesmos números', (await texto(x.page, '[data-pnl="realizou"]')) === String(esperado(db).realizou));
+  ok('A3b convidado: os números dos Gaps não abrem nomes', !(await x.page.$('[data-pnl-gap-ver], [data-pnl-gap-nomes-de]')));
   ok('A4 convidado não vê o ADMIN', await x.page.evaluate(() => document.getElementById('navAdmin').hidden));
   await x.page.evaluate(() => { location.hash = '#painel?v=mobilizacao'; }); await x.page.waitForTimeout(250);
   await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForTimeout(250);
