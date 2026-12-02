@@ -427,17 +427,23 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     ok('NV7 bloco Gaps mostra também o gap sem quem não vai, no total e na diretoria', (await texto(x.page, '[data-pnl="gaps-possivel"]')) === 'Sem quem não vai fazer (1): ' + T.gapPossivel && JSON.stringify(gps) === JSON.stringify(rp.diretorias.filter((d) => d.naoVao).map((d) => [d.nome, d.gapPossivel])) && await semRolagem(x.page), gps);
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvg-' + ctxOpts.viewport.width + '.png') });
     await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForSelector('[data-pnl="nao-vao-total"]');
-    ok('NV8 Situação por diretoria: as duas colunas de gap possível, com os gaps de antes ao lado', (await texto(x.page, '[data-pnl="gap-real-total"]')) === '16' && (await texto(x.page, '[data-pnl="gap-total"]')) === String(T.gap) && (await texto(x.page, '[data-pnl="gap-real-possivel-total"]')) === '15' && (await texto(x.page, '[data-pnl="gap-possivel-total"]')) === String(T.gapPossivel));
+    /* 02/12 (pedido da dona): quem não vai fazer sai da tabela de cima; a de baixo mostra "Com todos" e "Sem quem não vai fazer" lado a lado */
+    const tSel = (s) => texto(x.page, s);
+    ok('NV8 Situação por diretoria: só os gaps do público inteiro, sem colunas de quem não vai fazer', (await tSel('[data-pnl="diretorias"] [data-pnl="gap-real-total"]')) === '16' && (await tSel('[data-pnl="diretorias"] [data-pnl="gap-total"]')) === String(T.gap) && !(await x.page.$('[data-pnl="diretorias"] [data-pnl="gap-possivel-total"], [data-pnl="diretorias"] [data-pnl="gap-real-possivel-total"]')) && !/Gap possível/i.test(await tSel('[data-pnl="diretorias"] thead')));
+    ok('NV8b tabela de baixo: grupos "Com todos" e "Sem quem não vai fazer", cada um com cobertura e os dois gaps', /Com todos/.test(await tSel('[data-pnl="nao-vao-tabela"] thead')) && /Sem quem não vai fazer/.test(await tSel('[data-pnl="nao-vao-tabela"] thead')) &&
+      (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="nv-gap-real-total"]')) === '16' && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="nv-gap-total"]')) === String(T.gap) && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="gap-real-possivel-total"]')) === '15' && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="gap-possivel-total"]')) === String(T.gapPossivel));
     /* letra tão larga quanto a Space Mono publicada (0,612 em), seja qual for a da máquina */
     if (ctxOpts.viewport.width > 1000) await x.page.addStyleTag({ content: '#page-painel .pnl-tabela th { font-family: "Courier New", "Liberation Mono", "DejaVu Sans Mono", monospace !important; letter-spacing: .012em !important; }' });
     if (ctxOpts.viewport.width > 1000) for (const w of [1180, 1366]) {
       await x.page.setViewportSize({ width: w, height: 900 });
       const m = await x.page.$eval('[data-pnl="diretorias"] table', (t) => [Math.round(t.getBoundingClientRect().right), Math.round(t.parentElement.getBoundingClientRect().right), [...t.querySelectorAll('th')].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent + ' ' + h.scrollWidth + '>' + h.clientWidth)]);
       ok('NV9 ' + w + ' px: a tabela cabe no cartão e nenhum título invade o vizinho', m[0] <= m[1] + 1 && !m[2].length, m);
+      const m2 = await x.page.$eval('[data-pnl="nao-vao-tabela"] table', (t) => [Math.round(t.getBoundingClientRect().right), Math.round(t.parentElement.getBoundingClientRect().right), [...t.querySelectorAll('th')].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent + ' ' + h.scrollWidth + '>' + h.clientWidth)]);
+      ok('NV9b ' + w + ' px: a tabela "Com e sem quem não vai fazer" também cabe no cartão', m2[0] <= m2[1] + 1 && !m2[2].length, m2);
     }
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="diretorias"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvd-' + ctxOpts.viewport.width + '.png') });
     const tot = await x.page.$$eval('[data-pnl="nao-vao-total"] td', (l) => l.map((e) => e.textContent).join('|'));
-    ok('NV2 tabela: total confere', tot === 'Total|24|1|23|8|33,3%|34,8%|15|' + T.gapPossivel, tot);
+    ok('NV2 tabela: total confere (público, não vão, realizou | com todos: cobertura, gaps | sem quem não vai: público possível, cobertura, gaps)', tot === 'Total|24|1|8|33,3%|16|' + T.gap + '|23|34,8%|15|' + T.gapPossivel, tot);
     ok('NV3 sem rolagem lateral; motivo não aparece no painel', await semRolagem(x.page) && !/licen[cç]a/i.test(await texto(x.page, '#page-painel')));
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="nao-vao-tabela"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nv-' + ctxOpts.viewport.width + '.png') });
     const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
