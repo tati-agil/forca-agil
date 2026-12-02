@@ -148,7 +148,7 @@ async function verificarGaps(x, rotulo) {
     const max = escalaEsperada(Math.max(0, ...R.diretorias.map((d) => d.gap)));
     ok('GP1 ' + pub + ' · Pessoas a alcançar: maior GAP primeiro, todas as diretorias, GAP e total do recorte, escala ' + max + ', barras na escala, número na ponta sem vazar',
       g.modo === 'gap' && JSON.stringify(g.linhas.map((l) => [l.nome, l.gap])) === JSON.stringify(ordG.map((d) => [d.nome, d.gap])) &&
-      g.total.startsWith(String(T.gap)) && g.total.includes('de ' + T.total) && g.total.includes((T.projetados - T.realizou) + ' com participação potencial') && g.escala === max &&
+      g.total.startsWith(String(T.gap)) && g.total.includes('público ' + T.total + ' − realizado ' + T.realizou + ' − participação potencial ' + (T.projetados - T.realizou) + ' = falta ' + T.gap) && g.escala === max &&
       g.linhas.every((l, i) => l.vazia === !ordG[i].total && (l.vazia || (perto(l.rg, max ? ordG[i].gap / max : 0) && l.numDentro))) &&
       g.linhas.every((l, i) => l.href === '#painel?v=diretorias&d=' + encodeURIComponent(ordG[i].nome) + '&de=bloco-gaps') && g.cardOk, { g, max, T: { gap: T.gap, total: T.total } });
     await x.page.click('[data-pnl-modo="cob"]');
@@ -378,6 +378,10 @@ async function rodada(browser, rotulo, ctxOpts) {
     ok('G0 nos Gaps, cada número da diretoria abre a lista com exatamente essas pessoas e fecha no segundo toque', res.length > 0 && res.every((o) => o.n === o.li && o.exp === 'true' && o.fechou), res.filter((o) => o.n !== o.li || !o.fechou || o.exp !== 'true').slice(0, 3));
     if (process.env.FA_FOTOS) { const b = (await x.page.$$('[data-pnl="bloco-gaps"] [data-pnl-gap-ver$="|publico"]'))[0]; if (b) { await b.click(); await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'gaps-nomes-' + ctxOpts.viewport.width + '.png') }); await b.click(); } }
   }
+  /* G00 (02/12): cada diretoria escreve a conta — público − realizado − participação potencial = falta — e ela fecha */
+  { const contas = await x.page.$$eval('[data-pnl="bloco-gaps"] [data-pnl-gap-conta]', (l) => l.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    const ok1 = contas.length > 0 && contas.every((c) => { const m = /^Público (\d+) − realizado (\d+) − participação potencial (\d+) = falta (\d+)$/.exec(c); return m && +m[1] - +m[2] - +m[3] === +m[4]; });
+    ok('G00 nos Gaps, cada diretoria mostra a conta "público − realizado − participação potencial = falta", e ela fecha', ok1, contas.slice(0, 3)); }
   /* G: o que parece clicável leva a algum lugar — o nome da diretoria nos Gaps e os cartões de Decisões necessárias */
   {
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
@@ -470,7 +474,7 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     ok('NV1 visão executiva mostra as duas contas', (await texto(x.page, '[data-pnl="publico"]')) === '24' && res === '1 pessoa não vai fazer. Sem ela: 34,8% realizado, faltam 15 pessoas', res);
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.porPublico.todos), T = rp.total;
     const gps = await x.page.$$eval('[data-pnl-gap-possivel]', (l) => l.map((e) => [e.closest('[data-pnl-dir]').getAttribute('data-pnl-dir'), Number(e.getAttribute('data-pnl-gap-possivel'))]));
-    ok('NV7 bloco Gaps mostra também o gap sem quem não vai, no total e na diretoria', (await texto(x.page, '[data-pnl="gaps-possivel"]')) === 'Sem quem não vai fazer (1): ' + T.gapPossivel && JSON.stringify(gps) === JSON.stringify(rp.diretorias.filter((d) => d.naoVao).map((d) => [d.nome, d.gapPossivel])) && await semRolagem(x.page), gps);
+    ok('NV7 bloco Gaps mostra também o gap sem quem não vai, no total e na diretoria', (await texto(x.page, '[data-pnl="gaps-possivel"]')) === 'Sem quem não vai fazer (1): falta ' + T.gapPossivel && JSON.stringify(gps) === JSON.stringify(rp.diretorias.filter((d) => d.naoVao).map((d) => [d.nome, d.gapPossivel])) && await semRolagem(x.page), gps);
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvg-' + ctxOpts.viewport.width + '.png') });
     await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForSelector('[data-pnl="nao-vao-total"]');
     /* 02/12 (pedido da dona): quem não vai fazer sai da tabela de cima; a de baixo mostra "Com todos" e "Sem quem não vai fazer" lado a lado */
