@@ -503,6 +503,10 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     });
     ok('NV10 rolando a tabela, as duas linhas do cabeçalho ficam presas no topo, em ordem, sem números por trás', cab.presa && cab.emOrdem && cab.porCima, cab);
     await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = ''; w.scrollTop = 0; });
+    /* NV11 (02/12, pedido da dona): a tabela "Com e sem quem não vai fazer" mostra TODAS as gerências, não só as que têm alguém indicado */
+    if (quem === ADM) { const esp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.porPublico.todos.diretorias.reduce((s, d) => s + d.gerenciasTodas.length, 0));
+      const lin = await x.page.$$eval('[data-pnl="nao-vao-tabela"] tbody tr.pnl-ger', (l) => l.length);
+      ok('NV11 tabela "Com e sem quem não vai fazer": todas as gerências de cada diretoria, com ou sem alguém indicado', esp > 1 && lin === esp, [lin, esp]); }
     ok('NV3 sem rolagem lateral; motivo não aparece no painel', await semRolagem(x.page) && !/licen[cç]a/i.test(await texto(x.page, '#page-painel')));
     if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="nao-vao-tabela"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nv-' + ctxOpts.viewport.width + '.png') });
     const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
