@@ -288,6 +288,8 @@ async function rodada(browser, rotulo, ctxOpts) {
       const t = await x.page.evaluate(() => { const tb = [...document.querySelectorAll('#painelConteudo .pnl-tabela')].find((e) => /Registro de presença/.test(e.textContent)); return tb && { cab: [...tb.querySelectorAll('thead th')].map((h) => h.textContent), datas: [...tb.querySelectorAll('[data-pnl-aus-data]')].map((c) => c.textContent), centro: [...tb.querySelectorAll('td.pnl-c, th.pnl-c')].every((c) => getComputedStyle(c).textAlign === 'center') }; });
       const br = (d) => d.split('-').reverse().join('/');
       ok('AU1 ausências por turma: coluna Data de realização (a da turma, em ordem) e Ausências centralizada', t && t.cab.join('|') === 'Turma|Data de realização|Ausências|Registro de presença' && JSON.stringify(t.datas) === JSON.stringify(r.ausenciasPorTurma.map((x) => br(x.data))) && t.centro, t);
+      const tot = await x.page.$$eval('#painelConteudo [data-pnl="aus-total"] td', (l) => l.map((c) => c.textContent).join('|'));
+      ok('AU2 linha Total: soma das ausências das turmas, igual às ocorrências', tot === 'Total||' + r.ausenciasPorTurma.reduce((s, x) => s + x.ausencias, 0) + '|' && r.ausenciasPorTurma.reduce((s, x) => s + x.ausencias, 0) === r.ausencias.ocorrencias, [tot, r.ausencias.ocorrencias]);
     }
     if (v === 'mobilizacao') {
       /* MB8: cada interessada sem inscrição tem um link de verdade para o lugar onde se confirma — a turma do interesse no
