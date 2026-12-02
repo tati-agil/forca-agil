@@ -579,6 +579,12 @@
       "sobre": "Cabeçalho fechado do evento com o período e da turma com as datas por extenso; lista de presença com evento, turma e datas dd/mm/aaaa; destino agrupado por evento com datas, situação e vagas (sem ambiguidade entre Turma 1 de eventos diferentes); transferência numa gravação só, com a data original do interesse, a movimentação à parte e o histórico dos dois lados; uma turma por pessoa não barra pela turma de origem; Inscrita tira a outra inscrição com aviso; destino restrito pede exceção e cancelar não grava; já estar no destino recusa; falha da gravação não aplica nada; fila desligada no evento aparece desligada; fila para turma lotada pede o motivo; saídas da fila e transferências no Histórico; 375 px sem rolagem lateral."
     },
     {
+      "arquivo": ".github/scripts/teste-nao-vai-fazer-ao-inscrever.js",
+      "nome": "Não vão fazer: inscrever retira a indicação (aviso e auditoria); etiqueta na turma; alerta de quem já está inscrito; a própria pessoa não registra interesse e é mandada à GETHO; desktop e celular",
+      "duracao": 25,
+      "sobre": "Confirmar e ＋ Participante como Inscrita avisam a indicação (motivo, quem indicou) e retiram marca e detalhe com registro na auditoria; interesse não retira; sem indicação nada muda no Painel; leitura que falha avisa e não trava; ADMIN › Painel do Programa › Não vão fazer mostra o alerta de quem já está inscrita; 375 px sem rolagem lateral."
+    },
+    {
       "arquivo": ".github/scripts/teste-fila-ao-inscrever.js",
       "nome": "Painel: ＋ Participante e Confirmar avisam a lista de espera da pessoa e oferecem tirá-la na mesma gravação; um botão só na linha da fila, desktop e celular",
       "duracao": 25,

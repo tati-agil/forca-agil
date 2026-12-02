@@ -282,19 +282,45 @@
 
   /* ---------- 5. não vão fazer ---------- */
   var MOTIVOS = { ferias: 'Férias', licenca: 'Licença', outro: 'Outro motivo' };
+  var SAIDAS = ['Vai fazer o programa', 'Já fez', 'Voltou de férias ou licença', 'Indicação errada', 'Outro'];
   function naoVao() {
     var el = $('pnlaNaoVao'); if (!el) return;
     var um = function (p) { return db().ref(p).once('value').then(function (s) { return s.val(); }); };
     Promise.all([um('programa-nao-participa'), um('programa-nao-participa-detalhe'), um('programa-config/prazo'),
-      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; })]).then(function (x) {
-      var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {};
+      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; }),
+      /* 02/12 (decisão da dona): quem está indicado e JÁ tem inscrição confirmada numa turma ganha um alerta — a leitura das
+         turmas é só para o alerta; se falhar, a lista aparece igual, sem ele */
+      um('turmas-interesse').catch(function () { return null; }), um('turmas').catch(function () { return null; }),
+      um('programa-config-auditoria').catch(function () { return null; })]).then(function (x) {
+      var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {}, ti = x[4] || {}, turmasDb = x[5] || {}, aud = x[6];
+      var hojeISO = new Date().toISOString().slice(0, 10);
+      var inscricoesDe = function (k) {
+        return Object.keys(ti).filter(function (t) { var r = (ti[t] || {})[k]; return r && !r.removed && r.status === 'inscrito' && r.confirmedByAdmin; }).map(function (t) {
+          var tt = turmasDb[t] || {}, dias = (Array.isArray(tt.dias) ? tt.dias : Object.keys(tt.dias || {}).map(function (q) { return tt.dias[q]; })).filter(Boolean).sort();
+          var ult = dias[dias.length - 1] || '';
+          return '<span class="pnla-atencao" data-nv-inscrita>' + (ult && ult < hojeISO ? 'esteve inscrita em ' : 'inscrita em ') + esc(tt.label || t) + (ult ? ' (' + brAno(ult) + ')' : '') +
+            (ult && ult < hojeISO ? ': confira se já fez — se fez, retire a indicação' : ': se vai fazer, retire a indicação; se não, tire a inscrição') + '</span>';
+        });
+      };
       var nome = function (k) { var p = pessoas[k] || {}; return p.nome || p.email || k; };
       var ks = Object.keys(marc).sort(function (a, b) { return nome(a).localeCompare(nome(b), 'pt-BR'); });
       var h = '<h4>Não vão fazer <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Indique quem está na base oficial e não vai fazer o programa. O painel mantém as contas de hoje e mostra também o percentual sem essas pessoas. Quem já realizou continua contando como realizou. O motivo só aparece aqui, para o admin geral; nenhuma inscrição é alterada.</p>';
       h += ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Nome</th><th>Diretoria</th><th>Gerência</th><th>Motivo</th><th>Volta em</th><th>Indicado por</th><th></th></tr></thead><tbody>' + ks.map(function (k) {
         var p = pessoas[k], d = det[k] || {}, antes = d.volta && prazo && d.volta <= prazo;
-        return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
+        return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + inscricoesDe(k).map(function (h) { return ' ' + h; }).join('') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
           (antes ? ' <span class="pnla-atencao">volta até a data-limite: ainda pode fazer</span>' : '') + '</td><td>' + esc(d.por || '') + ' · ' + quando(d.em) + '</td><td class="pnla-acoes"><button type="button" class="admin-del-btn" data-nv-rem="' + esc(k) + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Ninguém indicado.</p>';
+      /* 02/12/2026 (pedido da dona): quem saiu da lista e por quê — lido da auditoria do Painel (que nunca some): toda saída
+         (Retirar, com o motivo escolhido, e a retirada automática ao inscrever) é um registro "nao-vai-fazer" com o antes
+         preenchido e o depois vazio */
+      if (aud) {
+        var saidas = Object.keys(aud).map(function (q) { return aud[q]; }).filter(function (a) { return a && a.campo === 'nao-vai-fazer' && a.antes && !a.depois; })
+          .sort(function (a, b) { return (b.em || 0) - (a.em || 0); });
+        var partes = function (antes) { var i = String(antes).lastIndexOf(' · '); return i < 0 ? [antes, ''] : [antes.slice(0, i), antes.slice(i + 3)]; };
+        h += '<details class="pnla-aud" data-nv-saidas><summary>Saíram da lista <span class="admin-badge">' + saidas.length + '</span></summary>' +
+          (saidas.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Nome</th><th>Motivo da indicação</th><th>Motivo da saída</th><th>Quem tirou</th><th>Quando</th></tr></thead><tbody>' +
+            saidas.map(function (a) { var p = partes(a.antes); return '<tr data-nv-saida><td>' + esc(p[0]) + '</td><td>' + esc(p[1] || '—') + '</td><td>' + esc(a.motivo || 'não informado') + '</td><td>' + esc(a.por || '') + '</td><td>' + quando(a.em) + '</td></tr>'; }).join('') +
+            '</tbody></table></div>' : '<p class="pnla-ajuda">Ninguém saiu da lista ainda.</p>') + '</details>';
+      }
       h += Object.keys(pessoas).length ? '<div class="admin-colab-form"><div class="admin-colab-row"><input id="pnlaNvNome" type="text" autocomplete="off" placeholder="Buscar por nome ou e-mail na base" aria-label="Pessoa da base oficial" />' +
         '<select id="pnlaNvMotivo" class="avp-select" aria-label="Motivo"><option value="">Motivo…</option>' + Object.keys(MOTIVOS).map(function (m) { return '<option value="' + m + '">' + MOTIVOS[m] + '</option>'; }).join('') + '</select>' +
         '<label class="pnla-campo"><span>Volta em (opcional)</span><input id="pnlaNvVolta" type="date" /></label><button type="button" class="btn btn--primary" id="pnlaNvAdd">Indicar</button></div>' +
@@ -334,11 +360,18 @@
       el.querySelectorAll('[data-nv-rem]').forEach(function (b) {
         b.addEventListener('click', function () {
           var k = b.getAttribute('data-nv-rem'), td = b.parentNode, d = det[k] || {};
-          td.innerHTML = '<span class="pnla-confirma">Retirar a indicação?</span> <button type="button" class="admin-del-btn" data-sim>Confirmar</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button>';
+          /* 02/12/2026 (pedido da dona): a saída pede o motivo — vai para a auditoria e para "Saíram da lista" */
+          td.innerHTML = '<span class="pnla-confirma">Retirar a indicação? Motivo da saída:</span> <select class="avp-select" data-nv-saida-motivo aria-label="Motivo da saída"><option value="">Escolha…</option>' +
+            SAIDAS.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select> <input type="text" class="pnla-nv-outro" data-nv-saida-texto maxlength="300" placeholder="Qual?" aria-label="Outro motivo" hidden />' +
+            ' <button type="button" class="admin-del-btn" data-sim>Confirmar</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button> <span class="pnla-msg" data-nv-saida-msg></span>';
+          var sel = td.querySelector('[data-nv-saida-motivo]'), txt = td.querySelector('[data-nv-saida-texto]');
+          sel.addEventListener('change', function () { txt.hidden = sel.value !== 'Outro'; if (!txt.hidden) txt.focus(); });
           td.querySelector('[data-nao]').addEventListener('click', naoVao);
           td.querySelector('[data-sim]').addEventListener('click', function () {
+            var mot = sel.value === 'Outro' ? (txt.value || '').trim() : sel.value;
+            if (!mot) { msg(td.querySelector('[data-nv-saida-msg]'), sel.value === 'Outro' ? 'Escreva o motivo.' : 'Escolha o motivo da saída.', true); return; }
             var upd = {}; upd['programa-nao-participa/' + k] = null; upd['programa-nao-participa-detalhe/' + k] = null;
-            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', nome(k) + ' · ' + (MOTIVOS[d.motivo] || ''), '');
+            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', nome(k) + ' · ' + (MOTIVOS[d.motivo] || ''), '', mot);
             db().ref().update(upd, function (err) { if (err) { td.innerHTML = '<span class="pnla-msg pnla-msg--erro" role="alert">Não foi possível retirar (' + esc(err.code || err.message) + ').</span>'; return; } naoVao(); });
           });
         });

@@ -723,6 +723,18 @@
   var _configTurmasAdmin = {};
   /* turmas-interesse da última carga do painel: o selo "Fora das regras do evento" e a exceção já gravada num registro */
   var _interessesAdmin = {};
+  /* 02/12/2026 (decisão da dona): etiqueta "não vai fazer" na linha da pessoa na turma (programa-nao-participa, só a
+     marca). Lida à parte, sem atrasar a lista: chega depois e marca as linhas já desenhadas; leitura que falha só deixa
+     sem etiqueta (a confirmação avisa de novo, lerNaoVaiFazer). */
+  var _naoVaiAdmin = {};
+  function seloNaoVaiAdmin(eKey) { return _naoVaiAdmin[eKey] ? ' <span class="motivo-badge nv-badge" data-nv-badge title="Indicada no Painel do Programa como &quot;não vai fazer&quot;">não vai fazer</span>' : ''; }
+  function atualizarSelosNaoVai() {
+    document.querySelectorAll('#adminInterests td[data-nv-ekey]').forEach(function (td) {
+      var tem = !!td.querySelector('[data-nv-badge]'), deve = !!_naoVaiAdmin[td.getAttribute('data-nv-ekey')];
+      if (deve && !tem) td.insertAdjacentHTML('beforeend', seloNaoVaiAdmin(td.getAttribute('data-nv-ekey')));
+      if (!deve && tem) td.querySelector('[data-nv-badge]').remove();
+    });
+  }
   var _publicoPorTurma  = {};  /* { [turmaKey]:  { [emailKey]: {name,email,area,...} } } */
   /* Mesma ideia um nível acima: evento marcado "publicoRestrito" só admite
      quem está em eventos-publico/<evento>/<chave do e-mail>, e isso vale para
@@ -1114,6 +1126,7 @@
     var primeiraVez = !c.querySelector('[data-ev-key]');
     if (primeiraVez) c.innerHTML = '<p class="loading-msg">Carregando dados…</p>';
 
+    firebase.database().ref('programa-nao-participa').once('value', function (s) { _naoVaiAdmin = s.val() || {}; atualizarSelosNaoVai(); }, function () { /* sem etiqueta */ });
     loadTurmasList(function () {
     loadEventosList(function () {
     var db = firebase.database();
@@ -2181,7 +2194,7 @@
         : '<button class="cf-confirm-btn" data-turma="' + t.key + '" data-ekey="' + eKey + '" data-name="' + esc(r.name) + '" data-email="' + esc(r.email) + '" data-area="' + esc(r.area || '') + '">Confirmar</button>';
 
       var dateOriginal = r.date || new Date().toISOString();
-      tbl += '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.email) + '</td><td>' +
+      tbl += '<tr><td data-nv-ekey="' + eKey + '">' + esc(r.name) + seloNaoVaiAdmin(eKey) + '</td><td>' + esc(r.email) + '</td><td>' +
         esc(r.area || '—') + '</td>' + statusCell + midCells +
         '<td class="turma-row-actions">' + actionBtn +
           /* Um caminho só: sair da turma. Ir para a lista de espera virou
@@ -3254,6 +3267,42 @@
     if (!box || !itens) return [];
     return Array.prototype.map.call(box.querySelectorAll('.fila-sair:checked'), function (c) { return itens[+c.value]; }).filter(Boolean);
   }
+  /* "NÃO VAI FAZER" AO INSCREVER (decisão da dona, 02/12/2026): quem foi indicado no Painel do Programa como "não vai
+     fazer" (programa-nao-participa + -detalhe) e é inscrito numa turma tem a indicação RETIRADA na mesma gravação, com
+     registro em programa-config-auditoria — e a caixa de confirmação avisa antes. Vale em todas as portas que inscrevem:
+     Confirmar, Adicionar pessoa como Inscrita, adicionar em lote e mover/tirar da lista como Inscrita. Leitura que não
+     responde (8 s) ou falha não trava a inscrição: segue sem retirar, e a caixa diz que não deu para verificar. */
+  var MOTIVO_NAO_VAI = { ferias: 'Férias', licenca: 'Licença', outro: 'Outro motivo' };
+  function lerNaoVaiFazer(eKeys, cb) {
+    var respondeu = false, fim = function (v) { if (respondeu) return; respondeu = true; cb(v); };
+    setTimeout(function () { fim(null); }, 8000);
+    Promise.all(eKeys.map(function (k) { return firebase.database().ref('programa-nao-participa-detalhe/' + k).once('value'); })).then(function (snaps) {
+      fim(snaps.map(function (s, i) { return { eKey: eKeys[i], d: s.val() }; }).filter(function (x) { return x.d; }));
+    }, function () { fim(null); });
+  }
+  function avisoNaoVaiFazer(itens, nomeDe) {
+    if (itens === null) return '\n\nNão consegui verificar agora se há indicação de "não vai fazer" no Painel do Programa — se houver, ela continua lá.';
+    if (!itens.length) return '';
+    var umaSo = itens.length === 1 && !nomeDe;
+    return '\n\n' + (umaSo ? 'Ela está indicada' : 'Indicadas') + ' no Painel do Programa como "não vai fazer":\n' +
+      itens.map(function (x) {
+        var d = x.d || {};
+        return '• ' + (nomeDe ? nomeDe(x.eKey) + ' — ' : '') + (MOTIVO_NAO_VAI[d.motivo] || 'motivo não informado') + (d.por ? ', por ' + d.por : '') + (d.em ? ' em ' + new Date(d.em).toLocaleDateString('pt-BR') : '');
+      }).join('\n') +
+      '\n\nAo inscrever, essa indicação é retirada (fica registrado na auditoria do Painel).';
+  }
+  function retirarNaoVaiFazer(updates, itens, turmaKey, sess, nomeDe) {
+    (itens || []).forEach(function (x) {
+      var d = x.d || {};
+      updates['programa-nao-participa/' + x.eKey] = null;
+      updates['programa-nao-participa-detalhe/' + x.eKey] = null;
+      updates['programa-config-auditoria/' + firebase.database().ref('programa-config-auditoria').push().key] = {
+        campo: 'nao-vai-fazer', antes: String((nomeDe ? nomeDe(x.eKey) : x.eKey) + ' · ' + (MOTIVO_NAO_VAI[d.motivo] || '')).slice(0, 4000), depois: '',
+        motivo: String('Inscrita em "' + turmaLabel(turmaKey) + '" (retirada automática)').slice(0, 500),
+        em: firebase.database.ServerValue.TIMESTAMP, por: String(sess.email || '').toLowerCase()
+      };
+    });
+  }
   function saidaDasFilas(updates, marcadas, turmaKey, status, sess, now) {
     marcadas.forEach(function (it) {
       it.entradas.forEach(function (e) {
@@ -3678,9 +3727,10 @@
           errEl.textContent = 'Este participante já está na turma.'; errEl.style.display = ''; return;
         }
 
-        function save(overlaps, filasSaem) {
+        function save(overlaps, filasSaem, naoVai) {
           var now = new Date().toISOString();
           var updates = {};
+          if (status === 'inscrito') retirarNaoVaiFazer(updates, naoVai, turmaKey, sess, function () { return name || email; });
           /* Registro montado no lugar único (registroInscricaoAdmin): é ele
              que garante os DOIS campos que fazem a inscrição ser reconhecida
              pelo resto do sistema. */
@@ -3709,17 +3759,23 @@
         /* As filas de espera da pessoa entram na mesma pergunta (lerFilasDe); sem fila e sem outra inscrição, grava direto. */
         lerFilasDe([eKey], function (filas) {
           var blocoFilas = blocoFilasHtml(filas, turmaKey);
+          /* só como Inscrita: interesse não retira a indicação de "não vai fazer" */
+          var lerNv = status === 'inscrito' ? lerNaoVaiFazer : function (k, cb) { cb([]); };
+          lerNv([eKey], function (naoVai) {
+          var avisoNv = avisoNaoVaiFazer(naoVai);
           var perguntar = function (overlaps) {
-            if (!overlaps.length && !blocoFilas) { save([], []); return; }
+            if (!overlaps.length && !blocoFilas && !avisoNv) { save([], [], naoVai); return; }
             var msg = 'Adicionar ' + name + ' como ' + (status === 'inscrito' ? 'Inscrita' : 'Interessada') + ' em "' + turmaLabel(turmaKey) + '"?';
             if (overlaps.length) {
               msg += '\n\nEla já é inscrita em outra turma. Se continuar, essa outra inscrição será removida automaticamente (ninguém pode ficar inscrita em mais de uma):\n\n' +
                 overlaps.map(function (o) { return '• já está inscrita na "' + turmaLabel(o.turma) + '"'; }).join('\n');
             }
-            adminConfirm(msg, function (caixa) { save(overlaps, filasMarcadas(caixa, filas)); }, null, blocoFilas);
+            msg += avisoNv;
+            adminConfirm(msg, function (caixa) { save(overlaps, filasMarcadas(caixa, filas), naoVai); }, null, blocoFilas);
           };
           if (status === 'inscrito') checkOutrasTurmas(turmaKey, [eKey], perguntar);
           else perguntar([]);
+          });
         });
       });
       }
@@ -4651,6 +4707,8 @@
       var podem = entram.map(function (x) { return x.k; });
       /* as filas de espera de quem entra vêm na mesma pergunta, pessoa por pessoa (lerFilasDe) */
       lerFilasDe(podem, function (filas) {
+      lerNaoVaiFazer(podem, function (naoVai) {
+      var nomeNoLote = function (k) { var p = lista[k] || {}; return p.name || p.email || k; };
       checkOutrasTurmas(alvo.key, podem, function (overlaps) {
         var msg = 'Adicionar ' + podem.length + (podem.length > 1 ? ' pessoas' : ' pessoa') +
           ' à turma "' + alvo.label + '" como INSCRITAS?\n\n' +
@@ -4664,9 +4722,11 @@
           msg += '\n\nJá inscritas em outra turma — essa inscrição anterior será removida, porque ninguém fica em duas:\n' +
             overlaps.map(function (o) { return '• ' + o.name + ' — ' + turmaLabel(o.turma); }).join('\n');
         }
+        msg += avisoNaoVaiFazer(naoVai, nomeNoLote);
         adminConfirm(msg, function (caixa) {
           var now = new Date().toISOString();
           var updates = {};
+          retirarNaoVaiFazer(updates, naoVai, alvo.key, sess, nomeNoLote);
           entram.forEach(function (x) {
             var registro = registroInscricaoAdmin(lista[x.k] || {}, 'inscrito', sess, now);
             if (x.excecao) registro.excecaoAdmin = x.excecao;
@@ -4684,6 +4744,7 @@
             reload();
           });
         }, null, blocoFilasHtml(filas, alvo.key, true));
+      });
       });
       });
       }
@@ -4995,6 +5056,7 @@
     var excecaoAdmin = res.excecao;
     /* as filas de espera dela vêm na mesma pergunta (lerFilasDe) */
     lerFilasDe([eKey], function (filas) {
+    lerNaoVaiFazer([eKey], function (naoVai) {
     checkOutrasTurmas(turmaKey, [eKey], function (overlaps) {
       var msg = (eventoDispensaCmflex(turmaEventoKey(turmaKey))
           ? 'Confirmar a vaga de ' + pessoa.name + ' em "' + turmaLabel(turmaKey) + '"?'
@@ -5004,6 +5066,7 @@
         var lista = overlaps.map(function (o) { return '• já está inscrita na "' + turmaLabel(o.turma) + '"'; }).join('\n');
         msg += '\n\nEla já é inscrita em outra turma. Se continuar, essa outra inscrição será removida automaticamente (ninguém pode ficar inscrita em mais de uma):\n\n' + lista;
       }
+      msg += avisoNaoVaiFazer(naoVai);
       adminConfirm(msg, function (caixa) {
         var sess = window.faAuth && window.faAuth.getSession();
         /* Sem sessão NÃO dá para confirmar ninguém. Gravar
@@ -5035,6 +5098,7 @@
           updates['turmas-interesse/' + o.turma + '/' + o.eKey + '/removedReason'] = 'Inscrita automaticamente na turma "' + turmaLabel(turmaKey) + '"';
         });
         saidaDasFilas(updates, filasMarcadas(caixa, filas), turmaKey, 'inscrito', sess, now);
+        retirarNaoVaiFazer(updates, naoVai, turmaKey, sess, function () { return pessoa.name || pessoa.email || eKey; });
         firebase.database().ref().update(updates, function (err) {
           if (err) { adminAlert('Erro ao confirmar. Tente novamente.'); return; }
           firebase.database().ref('turmas-interesse-log/' + turmaKey + '/' + eKey).push({
@@ -5045,6 +5109,7 @@
           loadInterests();
         });
       }, null, blocoFilasHtml(filas, turmaKey));
+    });
     });
     });
     });
@@ -6525,19 +6590,23 @@
           return origem.eventoKey === null ? !e.eventoKey : e.eventoKey === origem.eventoKey;
         }) : [];
         if (origem.tipo === 'espera' && !daFila.length) { falhar(nome + ' já não está nesta lista de espera — a tela estava desatualizada. Nada foi gravado.'); return; }
-        if (mv.status !== 'inscrito') { gravar([]); return; }
+        if (mv.status !== 'inscrito') { gravar([], []); return; }
+        lerNaoVaiFazer([eKey], function (naoVai) {
         checkOutrasTurmas(dest, [eKey], function (todas) {
           var overlaps = todas.filter(function (o) { return o.turma !== deTurma; });
-          if (!overlaps.length) { gravar([]); return; }
+          var avisoNv = avisoNaoVaiFazer(naoVai);
+          if (!overlaps.length && !avisoNv) { gravar([], naoVai); return; }
           var lista = overlaps.map(function (o) { return '• já está inscrita na "' + turmaLabel(o.turma) + '"'; }).join('\n');
           /* cancelar o aviso devolve a trava: a pessoa continua onde estava */
-          adminConfirm('Transferir ' + nome + ' para "' + turmaLabel(dest) + '" como Inscrita?\n\n' +
-            'Ela já é inscrita em outra turma. Se continuar, essa outra inscrição será removida automaticamente (ninguém pode ficar inscrita em mais de uma):\n\n' + lista,
-            function () { gravar(overlaps); }, function () { delete _movimentando[eKey]; });
+          adminConfirm('Transferir ' + nome + ' para "' + turmaLabel(dest) + '" como Inscrita?' +
+            (overlaps.length ? '\n\nEla já é inscrita em outra turma. Se continuar, essa outra inscrição será removida automaticamente (ninguém pode ficar inscrita em mais de uma):\n\n' + lista : '') + avisoNv,
+            function () { gravar(overlaps, naoVai); }, function () { delete _movimentando[eKey]; });
+        });
         });
 
-        function gravar(overlaps) {
+        function gravar(overlaps, naoVai) {
           var now = new Date().toISOString(), por = sess.name || sess.email, updates = {};
+          if (mv.status === 'inscrito') retirarNaoVaiFazer(updates, naoVai, dest, sess, function () { return nome; });
           var dataOriginal = (origem.tipo === 'turma' ? (regOrigem && regOrigem.date) : daFila.map(function (e) { return e.date; }).filter(Boolean).sort()[0]) ||
             (mv.pessoa && mv.pessoa.date) || now;
           var situacaoOrigem = origem.tipo === 'espera' ? 'lista de espera'
