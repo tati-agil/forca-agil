@@ -542,14 +542,17 @@
        como facilitador, mesmo que também tenha inscrição de aluno). A cobertura da meta NÃO muda: continua só com os alunos. */
     var listaFacil = Object.keys(facil).filter(function (k) { return facil[k]; }).map(function (k) {
       var b = (base || {})[k] || {}, u = users[k] || {};
-      return { email: typeof facil[k] === 'string' ? facil[k] : (b.email || u.email || k), nome: b.nome || u.name || '', naBase: !!(base && base[k]) };
+      return { email: typeof facil[k] === 'string' ? facil[k] : (b.email || u.email || k), nome: b.nome || u.name || '', naBase: !!(base && base[k]), diretoria: b.diretoria || '', gerencia: b.gerencia || '' };
     }).sort(function (a, b) { return (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'); });
 
     /* DIVISÃO DA BASE (decisão da dona, 02/12/2026): toda pessoa da planilha cai em UMA categoria, nesta ordem —
        Facilitador > Fez (aprovado: realizou com a frequência mínima; só inscrito não basta) > Não vai fazer (indicada com
        motivo e sem ter feito) > Não fez (o resto). A soma das quatro = total da planilha (base vigente). */
     var nNaoVai = pessoas.filter(function (p) { return p.naoVai; }).length;
-    var divisaoBase = { total: N + excluidosFacil, fez: real, naoVai: nNaoVai, naoFez: N - real - nNaoVai, facilitadores: excluidosFacil };
+    var divisaoBase = { total: N + excluidosFacil, fez: real, naoVai: nNaoVai, naoFez: N - real - nNaoVai, facilitadores: excluidosFacil,
+      /* "ainda não fez" aberto pela situação (quem não vai fazer já está na linha dele; não entra aqui) */
+      naoFezPorSit: { inscrita: 0, interessada: 0, 'sem-engajamento': 0, 'sem-cadastro': 0 } };
+    pessoas.forEach(function (p) { if (p.situacao !== 'realizou' && !p.naoVai) divisaoBase.naoFezPorSit[p.situacao]++; });
 
     return {
       divisaoBase: divisaoBase,

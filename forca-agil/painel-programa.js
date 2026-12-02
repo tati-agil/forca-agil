@@ -172,6 +172,24 @@
       }).join('') + linha(T, '<b>Total</b>', '', true) + '</tbody></table></div>' +
       '<p class="pnl-nota">Não vão fazer = pessoas indicadas pela administração que ainda não realizaram; só aparecem as gerências que têm alguém indicado. <b>Com todos</b>: as contas do público inteiro (as mesmas da tabela de cima). <b>Sem quem não vai fazer</b>: público possível = público − não vão fazer; gap (realizado) = público possível − realizou; gap (projetado) = o gap projetado sem essas pessoas (quem tem vaga já não estava nele). O público, a meta e as outras contas do painel não mudam.</p></article>';
   }
+  /* 02/12 (pedido da dona): "extremamente claro" — a planilha inteira como uma conta, de cima para baixo: cada pessoa
+     em uma linha só (Facilitador > Fez = aprovado > Não vai fazer > Ainda não fez, aberto pela situação). */
+  function contaBase(r) {
+    var d = r.divisaoBase; if (!d) return '';
+    var li = function (sinal, rot, v, k, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span><b' + (k ? ' data-pnl="' + k + '"' : '') + '>' + v + '</b></li>'; };
+    var s = d.naoFezPorSit || {};
+    return '<div class="pnl-conta" data-pnl="divisao-base"><p class="pnl-conta-tit">Quem está na planilha (base oficial)</p><ul>' +
+      li('', 'Total da planilha', d.total, 'base-total', 'pnl-conta-tot') +
+      li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez') +
+      li('+', 'Facilitadores', d.facilitadores, 'base-facilitadores') +
+      li('+', 'Não vai fazer <small>(indicado com motivo)</small>', d.naoVai, 'base-nao-vai') +
+      li('+', 'Ainda não fez', d.naoFez, 'base-nao-fez') +
+      li('', 'inscritas numa turma', s.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
+      li('', 'interessadas', s.interessada || 0, 'base-nf-interessada', 'pnl-conta-sub') +
+      li('', 'cadastradas sem engajamento', s['sem-engajamento'] || 0, 'base-nf-sem-engajamento', 'pnl-conta-sub') +
+      li('', 'sem cadastro no site', s['sem-cadastro'] || 0, 'base-nf-sem-cadastro', 'pnl-conta-sub') +
+      '</ul></div>';
+  }
   function executiva(r) {
     var c = r.cap, nec = (c.tecnicos.necessarias || 0) + (c.gestores.necessarias || 0), cabem = (c.tecnicos.abrir || 0) + (c.gestores.abrir || 0);
     var semTurma = Math.max(0, r.meta - r.realizou - r.maxExpansao), ang = r.N ? r.realizou / r.N * 314.16 : 0;
@@ -184,9 +202,7 @@
       '<div><div class="pnl-big"><span data-pnl="realizou">' + r.realizou + '</span> <small>de <span data-pnl="publico">' + r.N + '</span></small></div><p class="pnl-sub">pessoas do público-alvo realizaram</p>' +
       '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
       /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
-      /* 02/12 (decisão da dona): toda pessoa da planilha em uma categoria só; a soma = total da planilha */
-      (r.divisaoBase ? '<p class="pnl-sub" data-pnl="divisao-base">Base oficial: <b data-pnl="base-total">' + r.divisaoBase.total + '</b> = fez <b data-pnl="base-fez">' + r.divisaoBase.fez + '</b> + não fez <b data-pnl="base-nao-fez">' + r.divisaoBase.naoFez + '</b> + não vai fazer <b data-pnl="base-nao-vai">' + r.divisaoBase.naoVai + '</b> + facilitadores <b data-pnl="base-facilitadores">' + r.divisaoBase.facilitadores + '</b> <small>(fez = aprovado com a frequência mínima)</small></p>' : '') +
-      (r.treinados ? '<p class="pnl-sub" data-pnl="treinados">Pessoas treinadas: <b data-pnl="treinados-total">' + r.treinados.total + '</b> · alunos que realizaram <b>' + r.treinados.alunos + '</b> + facilitadores <b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b> <small>(facilitadores não entram na cobertura)</small></p>' : '') + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>';
+      (r.treinados ? '<p class="pnl-sub" data-pnl="treinados">Pessoas treinadas: <b data-pnl="treinados-total">' + r.treinados.total + '</b> · alunos que realizaram <b>' + r.treinados.alunos + '</b> + facilitadores <b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b> <small>(facilitadores não entram na cobertura)</small></p>' : '') + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>' + contaBase(r);
     if (r.qualidade.alertaExecutivo) h += '<div class="pnl-alerta" data-pnl="alerta-qualidade"><b>Registro de presença:</b> ' + r.qualidade.naoVerificaveisPendentes + ' pessoas estão em turma sem check-in completo; a realização delas não pode ser verificada.</div>';
     h += linkVista('mobilizacao', 'Quem falta e em que situação') + '</article>';
     /* 2. viabilidade */
@@ -355,6 +371,12 @@
       ['Com ausência (histórico)', so(function (p) { return !!p.ausencias; })]
     ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; }).concat(
       /* 02/12: aba dos facilitadores (fora do público; somam no total de treinados) — só no arquivo de todos os públicos */
+      /* 02/12 (pedido da dona): a planilha inteira, uma linha por pessoa, com a categoria da conta "Quem está na planilha" */
+      (!pub || pub === 'todos') && r.divisaoBase ? [{ nome: 'Planilha por categoria', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Categoria', 'Situação', 'Turma'],
+        linhas: r.lista.map(function (p) {
+          var cat = p.situacao === 'realizou' ? 'Fez' : p.naoVaiFazer ? 'Não vai fazer' : 'Ainda não fez';
+          return [p.nome, p.email, p.diretoria, p.gerencia, cat, SIT_NOME[p.situacao] || p.situacao, p.realizouEm || p.inscricoes || p.interesses || ''];
+        }).concat((r.facilitadoresLista || []).filter(function (f) { return f.naBase; }).map(function (f) { return [f.nome, f.email, f.diretoria, f.gerencia, 'Facilitador', '', '']; })) }] : []).concat(
       (!pub || pub === 'todos') && r.facilitadoresLista && r.facilitadoresLista.length ? [{ nome: 'Facilitadores', cab: ['Nome', 'E-mail', 'Na base oficial'],
         linhas: r.facilitadoresLista.map(function (f) { return [f.nome, f.email, f.naBase ? 'Sim' : 'Não']; }) }] : []);
   }
