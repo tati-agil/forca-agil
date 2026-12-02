@@ -159,6 +159,10 @@
       var reg = interesse[k] || {};
       x.ocupacao = Object.keys(reg).filter(function (e) { return registroAtivo(reg[e]); }).length;
       x.inscritosAtivos = Object.keys(reg).filter(function (e) { return registroAtivo(reg[e]) && confirmada(reg[e]); }).length;
+      /* 02/12/2026 (pedido da dona): na tabela Turmas do programa, quem ocupa a turma mas não é público do programa —
+         facilitador configurado ou pessoa fora da base vigente. Não entra em Realizaram nem em Faltaram. */
+      x.foraDoPublico = Object.keys(reg).filter(function (e) { return registroAtivo(reg[e]) && (facil[e] || !(base && base[e])); }).length;
+      x.faltaram = 0;
       x.qualidade = !x.encerrada ? null : !Object.keys(reg).some(function (e) { return confirmada(reg[e]); }) ? null
         : diasComRegistro.length === 0 ? 'sem-registro' : diasComRegistro.length < dias.length ? 'parcial' : 'completo';
       T[k] = x;
@@ -215,7 +219,7 @@
           var pres = t.dias.filter(function (dd) { return ck[dd] && ck[dd][p.k]; }).length, sem = t.diasSemRegistro.filter(function (dd) { return !(ck[dd] && ck[dd][p.k]); }).length;
           var minimo = Math.round(pres / t.dias.length * 1000) / 10, maximo = Math.round((pres + sem) / t.dias.length * 1000) / 10;
           if (minimo >= t.pctMin) { t.realizados++; p.realizacoes.push(t.key); /* pessoas da base que realizaram NESTA turma (mesma regra do realizado) */ if (!p.realizou || t.conclusao < p.realizou.data) p.realizou = { turma: t.key, data: t.conclusao }; if (!registroAtivo(r)) p.realizouComRemocao = true; }
-          else if (maximo < t.pctMin) p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' });
+          else if (maximo < t.pctMin) { p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' }); t.faltaram++; }
           else p.naoVerificavel.push(t.key);
           return;
         }
@@ -574,7 +578,8 @@
       fatores: fatores, principal: principal, combinado: nFat >= 2, indeterminado: indeterminado,
       diretorias: diretorias, porPublico: porPublico, ausencias: aus, ausenciasPorTurma: ausPorTurma, qualidade: qualidade, evolucao: evolucao, decisoes: dec.slice(0, 3),
       turmas: listaT.map(function (t) { return { key: t.key, label: t.label, evento: t.evento, publico: t.publico, grupo: t.grupo, dias: t.dias, horario: t.horario, vagas: t.vagas, ocupacao: t.ocupacao, inscritos: t.inscritosAtivos,
-        livres: livres[t.key] || 0, valida: validas.indexOf(t) !== -1, cancelada: t.cancelada, encerrada: t.encerrada, passadaAberta: t.passadaAberta, terminaAtePrazo: t.terminaAtePrazo, comecou: t.comecou, qualidade: t.qualidade, realizados: t.encerrada ? t.realizados : null }; })
+        livres: livres[t.key] || 0, valida: validas.indexOf(t) !== -1, cancelada: t.cancelada, encerrada: t.encerrada, passadaAberta: t.passadaAberta, terminaAtePrazo: t.terminaAtePrazo, comecou: t.comecou, qualidade: t.qualidade, realizados: t.encerrada ? t.realizados : null,
+        faltaram: t.encerrada ? t.faltaram : null, foraDoPublico: t.foraDoPublico }; })
     };
   }
 
