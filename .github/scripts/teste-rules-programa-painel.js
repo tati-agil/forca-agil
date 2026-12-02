@@ -138,6 +138,18 @@ async function main() {
   let iguais = true; for (const n of Object.keys(antes)) if (JSON.stringify(await ler(n)) !== antes[n]) iguais = false;
   anota('P1 turmas, inscrições, presença, cadastros e eventos intocados', iguais);
 
+  /* 02/12/2026 (decisão da dona): inscrever quem está indicado como "não vai fazer" retira a indicação NA MESMA gravação,
+     com auditoria — o update único que admin.js manda (retirarNaoVaiFazer) tem de passar inteiro pelas regras */
+  console.log('\n== N. não vai fazer ao inscrever ==');
+  const ik = emailKey(COMUM);
+  await pode('N12 admin indica a pessoa', db(ADMIN).ref().update({ ['programa-nao-participa/' + ik]: true, ['programa-nao-participa-detalhe/' + ik]: { motivo: 'licenca', em: SERVER, por: ADMIN } }));
+  await pode('N13 admin inscreve e retira a indicação num update só, com auditoria', db(ADMIN).ref().update({
+    ['turmas-interesse/t1/' + ik + '/status']: 'inscrito', ['turmas-interesse/t1/' + ik + '/confirmedByAdmin']: ADMIN, ['turmas-interesse/t1/' + ik + '/confirmedByAdminName']: 'ADMIN',
+    ['turmas-interesse/t1/' + ik + '/confirmedDate']: '2026-12-02T12:00:00.000Z',
+    ['programa-nao-participa/' + ik]: null, ['programa-nao-participa-detalhe/' + ik]: null,
+    ['programa-config-auditoria/aud-n13']: { campo: 'nao-vai-fazer', antes: 'P · Licença', depois: '', motivo: 'Retirada automática: inscrita em "T1"', em: SERVER, por: ADMIN } }));
+  anota('N14 depois do update: inscrita, sem indicação, com o registro na auditoria', (await ler('turmas-interesse/t1/' + ik + '/status')) === 'inscrito' && (await ler('programa-nao-participa/' + ik)) === null && (await ler('programa-nao-participa-detalhe/' + ik)) === null && !!(await ler('programa-config-auditoria/aud-n13')));
+
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');
   process.exit(falhas ? 1 : 0);

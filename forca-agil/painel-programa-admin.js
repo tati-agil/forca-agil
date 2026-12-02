@@ -286,14 +286,26 @@
     var el = $('pnlaNaoVao'); if (!el) return;
     var um = function (p) { return db().ref(p).once('value').then(function (s) { return s.val(); }); };
     Promise.all([um('programa-nao-participa'), um('programa-nao-participa-detalhe'), um('programa-config/prazo'),
-      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; })]).then(function (x) {
-      var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {};
+      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; }),
+      /* 02/12 (decisão da dona): quem está indicado e JÁ tem inscrição confirmada numa turma ganha um alerta — a leitura das
+         turmas é só para o alerta; se falhar, a lista aparece igual, sem ele */
+      um('turmas-interesse').catch(function () { return null; }), um('turmas').catch(function () { return null; })]).then(function (x) {
+      var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {}, ti = x[4] || {}, turmasDb = x[5] || {};
+      var hojeISO = new Date().toISOString().slice(0, 10);
+      var inscricoesDe = function (k) {
+        return Object.keys(ti).filter(function (t) { var r = (ti[t] || {})[k]; return r && !r.removed && r.status === 'inscrito' && r.confirmedByAdmin; }).map(function (t) {
+          var tt = turmasDb[t] || {}, dias = (Array.isArray(tt.dias) ? tt.dias : Object.keys(tt.dias || {}).map(function (q) { return tt.dias[q]; })).filter(Boolean).sort();
+          var ult = dias[dias.length - 1] || '';
+          return '<span class="pnla-atencao" data-nv-inscrita>' + (ult && ult < hojeISO ? 'esteve inscrita em ' : 'inscrita em ') + esc(tt.label || t) + (ult ? ' (' + brAno(ult) + ')' : '') +
+            (ult && ult < hojeISO ? ': confira se já fez — se fez, retire a indicação' : ': se vai fazer, retire a indicação; se não, tire a inscrição') + '</span>';
+        });
+      };
       var nome = function (k) { var p = pessoas[k] || {}; return p.nome || p.email || k; };
       var ks = Object.keys(marc).sort(function (a, b) { return nome(a).localeCompare(nome(b), 'pt-BR'); });
       var h = '<h4>Não vão fazer <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Indique quem está na base oficial e não vai fazer o programa. O painel mantém as contas de hoje e mostra também o percentual sem essas pessoas. Quem já realizou continua contando como realizou. O motivo só aparece aqui, para o admin geral; nenhuma inscrição é alterada.</p>';
       h += ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Nome</th><th>Diretoria</th><th>Gerência</th><th>Motivo</th><th>Volta em</th><th>Indicado por</th><th></th></tr></thead><tbody>' + ks.map(function (k) {
         var p = pessoas[k], d = det[k] || {}, antes = d.volta && prazo && d.volta <= prazo;
-        return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
+        return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + inscricoesDe(k).map(function (h) { return ' ' + h; }).join('') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
           (antes ? ' <span class="pnla-atencao">volta até a data-limite: ainda pode fazer</span>' : '') + '</td><td>' + esc(d.por || '') + ' · ' + quando(d.em) + '</td><td class="pnla-acoes"><button type="button" class="admin-del-btn" data-nv-rem="' + esc(k) + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Ninguém indicado.</p>';
       h += Object.keys(pessoas).length ? '<div class="admin-colab-form"><div class="admin-colab-row"><input id="pnlaNvNome" type="text" autocomplete="off" placeholder="Buscar por nome ou e-mail na base" aria-label="Pessoa da base oficial" />' +
         '<select id="pnlaNvMotivo" class="avp-select" aria-label="Motivo"><option value="">Motivo…</option>' + Object.keys(MOTIVOS).map(function (m) { return '<option value="' + m + '">' + MOTIVOS[m] + '</option>'; }).join('') + '</select>' +
