@@ -284,6 +284,11 @@ async function rodada(browser, rotulo, ctxOpts) {
     }
     if (v === 'capacidade') { const fixo =await x.page.evaluate(() => { const w = [...document.querySelectorAll('#painelConteudo .table-scroll-wrap')].filter((e) => e.querySelector('.pnl-tabela tbody')).sort((p, q) => q.querySelectorAll('tbody tr').length - p.querySelectorAll('tbody tr').length)[0]; const th = w.querySelector('thead th'); const alt = w.style.maxHeight; w.style.maxHeight = '140px'; w.scrollTop = w.scrollHeight; const rolou = w.scrollTop > 0, d = Math.abs(th.getBoundingClientRect().top - w.getBoundingClientRect().top); w.scrollTop = 0; w.style.maxHeight = alt; return { rolou, d, fundo: getComputedStyle(th).backgroundColor }; }); ok('C capacidade: ao rolar a tabela de turmas, os títulos das colunas continuam à vista, com fundo opaco', fixo.rolou && fixo.d < 2 && !/rgba(.*, 0)|transparent/.test(fixo.fundo), fixo); }
     await foto(x.page, rotulo.slice(0, 3) + '-' + v);
+    if (v === 'ausencias' && r.ausenciasPorTurma.length) {   /* 02/12: data de realização da turma e ausências centralizadas */
+      const t = await x.page.evaluate(() => { const tb = [...document.querySelectorAll('#painelConteudo .pnl-tabela')].find((e) => /Registro de presença/.test(e.textContent)); return tb && { cab: [...tb.querySelectorAll('thead th')].map((h) => h.textContent), datas: [...tb.querySelectorAll('[data-pnl-aus-data]')].map((c) => c.textContent), centro: [...tb.querySelectorAll('td.pnl-c, th.pnl-c')].every((c) => getComputedStyle(c).textAlign === 'center') }; });
+      const br = (d) => d.split('-').reverse().join('/');
+      ok('AU1 ausências por turma: coluna Data de realização (a da turma, em ordem) e Ausências centralizada', t && t.cab.join('|') === 'Turma|Data de realização|Ausências|Registro de presença' && JSON.stringify(t.datas) === JSON.stringify(r.ausenciasPorTurma.map((x) => br(x.data))) && t.centro, t);
+    }
     if (v === 'mobilizacao') {
       /* MB8: cada interessada sem inscrição tem um link de verdade para o lugar onde se confirma — a turma do interesse no
          ADMIN › Eventos (#admin?turma=…&p=…), que abre o evento e a turma e destaca a linha da pessoa, com o botão Confirmar */

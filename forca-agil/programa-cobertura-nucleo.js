@@ -465,8 +465,9 @@
     });
     var ausPorTurma = listaT.filter(function (t) { return t.encerrada; }).map(function (t) {
       var n = pessoas.filter(function (p) { return p.ausencias.some(function (x) { return x.turma === t.key; }); }).length;
-      return { turma: t.label, ausencias: n, qualidade: t.qualidade };
-    }).filter(function (x) { return x.ausencias || x.qualidade === 'sem-registro' || x.qualidade === 'parcial'; });
+      return { turma: t.label, ausencias: n, qualidade: t.qualidade, data: t.conclusao };   /* data de realização (02/12, pedido da dona) */
+    }).filter(function (x) { return x.ausencias || x.qualidade === 'sem-registro' || x.qualidade === 'parcial'; })
+      .sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.turma < b.turma ? -1 : 1); });
     var naoVerif = pend.filter(function (p) { return p.naoVerificavel.length; }).length;
     var qualidade = {
       naoVerificaveisPendentes: naoVerif, historicoIncerto: pessoas.filter(function (p) { return p.incerto.length; }).length,

@@ -99,6 +99,7 @@ console.log('\n== B. ausência é da turma; pendência é da pessoa ==');
   r = calc(cenario((E) => { reg(E, 'a', P1, INS); reg(E, 'b', P1, INS); outro(E, 'a', ['2026-09-01', '2026-09-02']); outro(E, 'b', ['2026-10-06', '2026-10-07']); }));
   ok('B4 duas ausências: 2 ocorrências, 1 pessoa', r.ausencias.ocorrencias === 2 && r.ausencias.pessoas === 1);
   ok('B5 ausência por turma listada', r.ausenciasPorTurma.length === 2);
+  ok('B5b ausência por turma traz a data de realização e vem em ordem de data', r.ausenciasPorTurma.every((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.data)) && r.ausenciasPorTurma.every((x, i, l) => !i || l[i - 1].data <= x.data), r.ausenciasPorTurma);
 }
 
 console.log('\n== C. histórico de inscrições removidas ==');

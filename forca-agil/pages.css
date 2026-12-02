@@ -4941,6 +4941,8 @@ details.avp-motor-detalhe > summary:focus-visible, .avp-motor > details.avp-hist
 .pnl-tabela td { font-size: var(--arq-fs-aux); }
 /* Painel do Programa: títulos das colunas sempre à vista. A tabela longa rola por dentro do próprio quadro (em toda largura) e os
    títulos param no topo dele, nunca embaixo do menu, cuja altura muda com a largura da tela. */
+/* 02/12: coluna centralizada (Ausências por turma) */
+#page-painel .pnl-tabela .pnl-c { text-align: center; }
 #page-painel .pnl-tabela thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-2); box-shadow: 0 1px 0 var(--line-strong); }
 #page-painel .pnl-tabela { overflow: visible; }
 /* altura que cabe abaixo do menu (que pode ter ~150 px em tela larga com o menu em duas linhas): o quadro inteiro, com o
