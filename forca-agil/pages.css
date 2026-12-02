@@ -4978,6 +4978,11 @@ details.avp-motor-detalhe > summary:focus-visible, .avp-motor > details.avp-hist
 #page-painel .pnl-tabela-nv .pnl-nv-ini { border-left: 2px solid rgba(255,255,255,.22); }
 #page-painel .pnl-tabela-nv .pnl-nv-sem { background: rgba(245,197,24,.08); }
 #page-painel .pnl-tabela-nv th.pnl-nv-sem { color: var(--gold); }
+/* o cabeçalho tem 2 linhas: preso como um bloco só (cada th preso em top:0 fazia as duas linhas se sobreporem ao rolar) e com fundo sólido, para os números não aparecerem por baixo */
+#page-painel .pnl-tabela-nv thead { position: sticky; top: 0; z-index: 2; }
+#page-painel .pnl-tabela-nv thead th { position: static; box-shadow: none; }
+#page-painel .pnl-tabela-nv thead tr:last-child th { box-shadow: 0 1px 0 var(--line-strong); }
+#page-painel .pnl-tabela-nv thead th.pnl-nv-sem { background: linear-gradient(rgba(245,197,24,.10), rgba(245,197,24,.10)), var(--panel-2); }
 #page-painel .pnl-tabela-nv :is(th, td) { padding-left: 5px; padding-right: 5px; }
 #page-painel .pnl-tabela-nv thead th { letter-spacing: 0; }
 #page-painel .pnl-tabela-nv thead th.pnl-n { max-width: 11ch; }
