@@ -1026,9 +1026,11 @@
 
   /* Endereço direto para uma turma: #admin?turma=<turma>[&p=<chave da pessoa>] (o Painel do Programa leva as interessadas
      sem inscrição até aqui, onde se confirma). Abre a aba Eventos, o evento e a turma, mostra "Todos os interessados" e
-     destaca a linha da pessoa. Vale uma vez por endereço: as recargas da aba depois de cada ação (confirmar, presença…)
-     devolvem a rolagem como sempre. Devolve true quando posicionou a tela. */
-  var _turmaEnderecoFeito = '';
+     destaca a linha da pessoa. O destaque volta a cada redesenho da aba enquanto o endereço for o mesmo; a rolagem até a
+     linha só nos primeiros segundos da chegada — a carga do ADMIN pode redesenhar a aba mais de uma vez (rede lenta) e
+     cada redesenho devolveria a rolagem anterior —; depois disso, as recargas por ação (confirmar, presença…) devolvem a
+     rolagem como sempre. Devolve true quando posicionou a tela. */
+  var _turmaEnderecoFeito = '', _turmaEnderecoEm = 0, JANELA_TURMA_ENDERECO = 5000;
   function turmaDoEndereco() {
     var m = /^#admin\?([^#]*)$/.exec(location.hash || ''), q = {};
     if (!m) return null;
@@ -1038,10 +1040,20 @@
   function irParaTurmaDoEndereco() {
     var alvo = turmaDoEndereco();
     if (!alvo) { _turmaEnderecoFeito = ''; return false; }
-    if (_turmaEnderecoFeito === location.hash) return false;
     var card = document.getElementById('turma-card-' + alvo.turma);
     if (!card) return false;
-    _turmaEnderecoFeito = location.hash;
+    var achar = function () {
+      if (!alvo.pessoa) return null;
+      var b = card.querySelector('[data-ekey="' + (window.CSS && CSS.escape ? CSS.escape(alvo.pessoa) : alvo.pessoa) + '"]');
+      return b && b.closest('tr');
+    };
+    var destacar = function (tr) {
+      card.querySelectorAll('.turma-linha-destaque').forEach(function (x) { x.classList.remove('turma-linha-destaque'); });
+      if (tr) tr.classList.add('turma-linha-destaque');
+    };
+    if (_turmaEnderecoFeito === location.hash) {
+      if (Date.now() - _turmaEnderecoEm > JANELA_TURMA_ENDERECO) { destacar(achar()); return false; }
+    } else { _turmaEnderecoFeito = location.hash; _turmaEnderecoEm = Date.now(); }
     if (window.faAdminAbrirAba) window.faAdminAbrirAba('adminPanelInteresses');
     var sec = card.closest('[data-ev-key]');
     if (sec) {
@@ -1056,18 +1068,33 @@
     if (body) body.style.display = '';
     if (ti) ti.textContent = '▾';
     _uiTurmasAbertas[alvo.turma] = true;
-    var linha = null;
-    if (alvo.pessoa) {
-      var achar = function () { var b = card.querySelector('[data-ekey="' + (window.CSS && CSS.escape ? CSS.escape(alvo.pessoa) : alvo.pessoa) + '"]'); return b && b.closest('tr'); };
-      linha = achar();
-      /* filtro da turma escondendo a pessoa (ex.: "Confirmados"): volta para "Todos os interessados" */
-      if (!linha) { var todos = card.querySelector('.turma-status-filtro-btn'); if (todos) { todos.click(); linha = achar(); } }
-      card.querySelectorAll('.turma-linha-destaque').forEach(function (x) { x.classList.remove('turma-linha-destaque'); });
-      if (linha) linha.classList.add('turma-linha-destaque');
-    }
-    var destino = linha || card;
-    requestAnimationFrame(function () { destino.scrollIntoView({ block: linha ? 'center' : 'start' }); });
+    var linha = achar();
+    /* filtro da turma escondendo a pessoa (ex.: "Confirmados"): volta para "Todos os interessados" */
+    if (alvo.pessoa && !linha) { var todos = card.querySelector('.turma-status-filtro-btn'); if (todos) { todos.click(); linha = achar(); } }
+    destacar(linha);
+    manterAVista(linha || card, linha ? 'center' : 'start');
     return true;
+  }
+  /* Rola até o destino e o mantém à vista enquanto a aba se acomoda (lista de espera e avisos de público entram depois,
+     acima da turma, e empurrariam a linha para fora da tela): até o fim da janela da chegada, ou até a pessoa rolar ou
+     tocar na tela — a partir daí a rolagem é dela. */
+  var _pararAVista = null;
+  function manterAVista(destino, bloco) {
+    if (_pararAVista) _pararAVista();
+    var rolar = function () { if (destino.isConnected) destino.scrollIntoView({ block: bloco }); };
+    requestAnimationFrame(rolar);
+    var aba = document.getElementById('adminInterests'), ro = null, timer = null;
+    var EVS = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+    var parar = function () {
+      if (ro) ro.disconnect();
+      clearTimeout(timer);
+      EVS.forEach(function (ev) { window.removeEventListener(ev, parar, { capture: true }); });
+      if (_pararAVista === parar) _pararAVista = null;
+    };
+    _pararAVista = parar;
+    EVS.forEach(function (ev) { window.addEventListener(ev, parar, { capture: true, passive: true }); });
+    timer = setTimeout(parar, Math.max(0, _turmaEnderecoEm + JANELA_TURMA_ENDERECO - Date.now()));
+    if (false) { ro = new ResizeObserver(function () { if (destino.isConnected) rolar(); else parar(); }); ro.observe(aba); }
   }
   /* já no ADMIN, um link para outra turma (#admin → #admin?turma=…) não recarrega a aba: posiciona na que está desenhada */
   window.addEventListener('hashchange', function (e) {

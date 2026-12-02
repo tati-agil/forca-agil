@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { verificarTela } = require('./padrao-visual-verificacoes');
+const { esperarCondicao } = require('./esperas');
 const XLSX = require(path.join(__dirname, '..', '..', 'forca-agil', 'xlsx.mini.min.js'));
 
 const BASE = process.env.FA_BASE_URL || 'http://127.0.0.1:8811';
@@ -284,7 +285,16 @@ async function rodada(browser, rotulo, ctxOpts) {
       ok('MB8 cada interessada tem "Confirmar na turma" (nunca na cor do navegador), apontando para a turma e a pessoa', nInt > 0 && links.length === nInt && links.every((a) => a && /^#admin\?turma=tf&p=[^&]+$/.test(a.href) && !corNav.includes(a.cor)), links);
       const alvo = links[0].href, pessoa = decodeURIComponent(alvo.split('&p=')[1]);
       await x.page.click('[data-pnl="mob-lista"] a.pnl-mob-confirmar');
-      await x.page.waitForSelector('#turma-card-tf tr.turma-linha-destaque', { timeout: 10000 }).catch(() => null); await x.page.waitForTimeout(400);
+      /* espera a linha destacada E à vista: a carga do ADMIN pode redesenhar a aba mais de uma vez (rede lenta, CI) */
+      const linhaAVista = () => { const tr = document.querySelector('#turma-card-tf tr.turma-linha-destaque'), q = tr && tr.getBoundingClientRect(); return !!(q && q.height && q.top >= 0 && q.bottom <= innerHeight); };
+      await esperarCondicao(x.page, linhaAVista, undefined, { limite: 10000, descricao: 'linha da interessada destacada e à vista na turma do ADMIN' });
+      /* MB10: conteúdo que chega depois ACIMA da turma (lista de espera, avisos — o que acontecia no CI) não tira a linha da tela */
+      await x.page.evaluate(() => { const d = document.createElement('div'); d.id = 'mb10Empurra'; d.style.height = '900px'; const c = document.getElementById('adminInterests'); c.insertBefore(d, c.firstChild); });
+      let mb10 = true;
+      try { await esperarCondicao(x.page, linhaAVista, undefined, { limite: 3000, descricao: 'linha de volta à vista depois de conteúdo novo acima' }); } catch (e) { mb10 = false; }
+      ok('MB10 conteúdo que entra acima da turma logo depois da chegada não tira a linha da pessoa da tela', mb10);
+      await x.page.evaluate(() => { const d = document.getElementById('mb10Empurra'); if (d) d.remove(); });
+      await esperarCondicao(x.page, linhaAVista, undefined, { limite: 3000, descricao: 'linha à vista depois de retirar o conteúdo de teste' });
       const adm = await x.page.evaluate((pessoa) => {
         const card = document.getElementById('turma-card-tf'), tr = card && card.querySelector('tr.turma-linha-destaque');
         const q = tr && tr.getBoundingClientRect();
