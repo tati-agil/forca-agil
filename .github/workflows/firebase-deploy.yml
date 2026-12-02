@@ -5,6 +5,14 @@ on:
     branches:
       - main
 
+# Publicações em fila (02/12/2026): com vários merges seguidos, os deploys rodavam ao mesmo tempo e o que terminava
+# por último ficava no ar — um commit mais ANTIGO chegou a publicar por cima do mais novo. Com o grupo, roda um de cada
+# vez; se chegar mais de um enquanto um roda, só o mais novo espera (os intermediários são descartados), então o
+# último a publicar é sempre o main mais recente. cancel-in-progress: false para nunca interromper um deploy no meio.
+concurrency:
+  group: firebase-deploy-main
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
