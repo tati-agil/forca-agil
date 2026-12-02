@@ -149,6 +149,12 @@ async function main() {
     ['programa-nao-participa/' + ik]: null, ['programa-nao-participa-detalhe/' + ik]: null,
     ['programa-config-auditoria/aud-n13']: { campo: 'nao-vai-fazer', antes: 'P · Licença', depois: '', motivo: 'Retirada automática: inscrita em "T1"', em: SERVER, por: ADMIN } }));
   anota('N14 depois do update: inscrita, sem indicação, com o registro na auditoria', (await ler('turmas-interesse/t1/' + ik + '/status')) === 'inscrito' && (await ler('programa-nao-participa/' + ik)) === null && (await ler('programa-nao-participa-detalhe/' + ik)) === null && !!(await ler('programa-config-auditoria/aud-n13')));
+  /* a própria pessoa lê SÓ a própria marca (a página Turmas bloqueia o interesse e pede para falar com a GETHO); o motivo, não */
+  await pode('N15 admin indica de novo', db(ADMIN).ref().update({ ['programa-nao-participa/' + ik]: true, ['programa-nao-participa-detalhe/' + ik]: { motivo: 'ferias', em: SERVER, por: ADMIN } }));
+  await pode('N16 a própria pessoa lê a própria marca', db(COMUM).ref('programa-nao-participa/' + ik).once('value'));
+  await nega('N17 a pessoa não lê a marca de outra', db(COMUM).ref('programa-nao-participa/' + emailKey('a@previ.com.br')).once('value'));
+  await nega('N18 a pessoa não lê o próprio motivo', db(COMUM).ref('programa-nao-participa-detalhe/' + ik).once('value'));
+  await nega('N19 a pessoa não retira a própria marca', db(COMUM).ref('programa-nao-participa/' + ik).remove());
 
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');

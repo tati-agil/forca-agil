@@ -1320,7 +1320,7 @@
             }
             /* participação nos eventos anteriores marcados no evento desta turma — conferida no banco, agora */
             verificarParticipacaoAnterior(evKey, sess.email, function (r) {
-              if (r.estado === 'livre') { gravarInteresse(); return; }
+              if (r.estado === 'livre') { checarNaoVaiFazer(); return; }
               btn.disabled = false;
               showMsg(turmaKey, mensagemParticipacao(r));
             }, turmaKey);
@@ -1338,6 +1338,21 @@
               done(!!pubSnap.val());
             }, function () { done(false); });
           }, function () { done(false); });
+        }
+
+        /* 02/12/2026 (decisão da dona): quem está indicado no Painel do Programa como "não vai fazer" (afastamento, férias,
+           licença…) não registra interesse sozinho — a página pede para falar com a GETHO, que inscreve pelo ADMIN (e aí a
+           indicação sai). A pessoa lê só a própria marca, nunca o motivo. Leitura que falha ou não responde (6 s) não
+           barra ninguém: "ainda não sei" nunca vira "não pode" (o ADMIN vê a etiqueta e avisa na confirmação). */
+        function checarNaoVaiFazer() {
+          var feito = false, seguir = function (bloq) {
+            if (feito) return; feito = true;
+            if (!bloq) { gravarInteresse(); return; }
+            btn.disabled = false;
+            showMsg(turmaKey, 'Seu nome está registrado como afastado(a) do programa neste momento. Para se inscrever, fale com a GETHO.');
+          };
+          setTimeout(function () { seguir(false); }, 6000);
+          firebase.database().ref('programa-nao-participa/' + key).once('value', function (s) { seguir(s.val() === true); }, function () { seguir(false); });
         }
 
         function gravarInteresse() {

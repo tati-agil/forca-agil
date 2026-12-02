@@ -16,7 +16,10 @@
  *   5. leitura da indicação que falha: a caixa diz que não deu para verificar, a inscrição grava e a indicação não é tocada;
  *   6. ADMIN › Painel do Programa › Não vão fazer: quem está indicado e já tem inscrição confirmada aparece com o alerta
  *      ("inscrita em …");
- *   7. 375 px: a caixa com o aviso cabe na tela; nenhum erro de JavaScript. */
+ *   7. 375 px: a caixa com o aviso cabe na tela; nenhum erro de JavaScript;
+ *   8. ADMIN › Eventos: a linha da pessoa indicada na turma tem a etiqueta "não vai fazer" (quem não está indicado, não);
+ *   9. página Turmas: quem está indicado clica em "Tenho interesse" e vê "fale com a GETHO" — nada é gravado; quem não está
+ *      indicado registra o interesse normalmente; o mesmo a 375 px. */
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -27,8 +30,8 @@ const FALSO = fs.readFileSync(path.join(__dirname, 'firebase-falso.js'), 'utf8')
 const chave = (e) => e.toLowerCase().replace(/[@.]/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 64);
 
 const ADM = 'adm@previ.com.br';
-const P = { conf: 'conf.nv@previ.com.br', add: 'add.nv@previ.com.br', int: 'int.nv@previ.com.br', livre: 'livre@previ.com.br', ja: 'ja.inscrita@previ.com.br' };
-const NOMES = { conf: 'CONF NAOVAI', add: 'ADD NAOVAI', int: 'INT NAOVAI', livre: 'LIVRE SEMINDICACAO', ja: 'JA INSCRITA' };
+const P = { conf: 'conf.nv@previ.com.br', add: 'add.nv@previ.com.br', int: 'int.nv@previ.com.br', livre: 'livre@previ.com.br', ja: 'ja.inscrita@previ.com.br', part: 'part.nv@previ.com.br', novo: 'novo.livre@previ.com.br' };
+const NOMES = { conf: 'CONF NAOVAI', add: 'ADD NAOVAI', int: 'INT NAOVAI', livre: 'LIVRE SEMINDICACAO', ja: 'JA INSCRITA', part: 'PART NAOVAI', novo: 'NOVO LIVRE' };
 const interessada = (k) => ({ name: NOMES[k], email: P[k], area: 'GECAT', status: 'interessado', date: '2026-09-01T10:00:00.000Z', removed: false });
 const indicada = (motivo) => ({ motivo, em: 1764000000000, por: 'leonardo.alves@previ.com.br' });
 
@@ -47,8 +50,8 @@ function banco() {
       tA1: { [chave(P.conf)]: interessada('conf'), [chave(P.livre)]: interessada('livre') },
       tA2: { [chave(P.ja)]: Object.assign(interessada('ja'), { status: 'inscrito', confirmedByAdmin: ADM, confirmedByAdminName: 'ADMIN', confirmedDate: '2026-09-02T10:00:00.000Z' }) }
     },
-    'programa-nao-participa': { [chave(P.conf)]: true, [chave(P.add)]: true, [chave(P.int)]: true, [chave(P.ja)]: true },
-    'programa-nao-participa-detalhe': { [chave(P.conf)]: indicada('licenca'), [chave(P.add)]: indicada('ferias'), [chave(P.int)]: indicada('outro'), [chave(P.ja)]: indicada('licenca') },
+    'programa-nao-participa': { [chave(P.conf)]: true, [chave(P.add)]: true, [chave(P.int)]: true, [chave(P.ja)]: true, [chave(P.part)]: true },
+    'programa-nao-participa-detalhe': { [chave(P.conf)]: indicada('licenca'), [chave(P.add)]: indicada('ferias'), [chave(P.int)]: indicada('outro'), [chave(P.ja)]: indicada('licenca'), [chave(P.part)]: indicada('licenca') },
     'programa-config': {}, 'programa-config-auditoria': {}, 'programa-calendario': {}, 'programa-publico-alvo': {},
     'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
     avaliacoes: {}, pedidos: {}, holocron: {}
@@ -72,6 +75,21 @@ async function prepararPagina(ctx, extra) {
   await page.evaluate(() => Array.from(document.querySelectorAll('.admin-tab-btn')).find((x) => /Eventos/i.test(x.textContent)).click());
   await esperarCondicao(page, () => !!document.querySelector('#turma-card-tA1'), null, { limite: 15000, descricao: 'os cards' });
   return { page, erros };
+}
+/* a página Turmas aberta por uma participante (não admin) */
+async function abrirTurmas(browser, email, viewport) {
+  const ctx = await browser.newContext({ viewport });
+  const page = await ctx.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(String(e).split('\n')[0]));
+  await page.addInitScript('window.__CFG = ' + JSON.stringify({ db: banco(), user: { email, emailVerified: true, uid: 'u-' + chave(email) }, delayDefault: 15 }) + ';');
+  await page.route('**/firebasejs/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: FALSO }));
+  await page.route('**fonts.googleapis.com**', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await page.route('**fonts.gstatic.com**', (r) => r.abort());
+  await page.goto(BASE + '/index.html#turmas', { waitUntil: 'domcontentloaded' });
+  await esperarSessaoAssentada(page);
+  await esperarCondicao(page, () => { const b = document.querySelector('.btn--interest[data-turma="tA1"]'); return !!b && b.offsetParent !== null && !b.disabled; }, null, { limite: 15000, descricao: 'o Tenho interesse da Turma 1' });
+  return { ctx, page, erros };
 }
 async function participante(page, tk, busca, status) {
   await page.evaluate((k) => { const c = document.getElementById('turma-card-' + k); const ev = c.closest('[data-ev-key]'); const ic = ev && ev.querySelector('.ev-toggle-icon');
@@ -105,6 +123,12 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
   try {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const { page, erros } = await prepararPagina(ctx);
+
+    /* 8. a etiqueta na linha da turma (chega depois da lista) */
+    await esperarCondicao(page, (k) => { const td = document.querySelector('#turma-card-tA1 td[data-nv-ekey="' + k + '"]'); return !!(td && td.querySelector('[data-nv-badge]')); }, chave(P.conf), { limite: 10000, descricao: 'a etiqueta não vai fazer' }).catch(() => null);
+    const et = await page.evaluate((a) => { const td = (k) => document.querySelector('#turma-card-tA1 td[data-nv-ekey="' + k + '"]');
+      return { conf: !!(td(a.conf) && td(a.conf).querySelector('[data-nv-badge]')), livre: !!(td(a.livre) && !td(a.livre).querySelector('[data-nv-badge]')) }; }, { conf: chave(P.conf), livre: chave(P.livre) });
+    anota('8. ADMIN › Eventos: etiqueta "não vai fazer" na linha de quem está indicado, e só nela', et.conf && et.livre, JSON.stringify(et));
 
     /* 1. Confirmar quem está indicado */
     await confirmar(page, 'tA1', P.conf);
@@ -165,6 +189,28 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
     anota('5. leitura que falha: a inscrição grava e a indicação não é tocada',
       (await lerNo(f.page, 'turmas-interesse/tA1/' + chave(P.conf))).status === 'inscrito' && !(await escritas(f.page, 'programa-nao-participa')).length);
     await ctxF.close();
+
+    /* 9. página Turmas: quem está indicado não registra sozinho e é mandado à GETHO; quem não está, registra */
+    for (const [rot, vp] of [['desktop', { width: 1366, height: 900 }], ['375 px', { width: 375, height: 812 }]]) {
+      const pp = await abrirTurmas(browser, P.part, vp);
+      await pp.page.click('.btn--interest[data-turma="tA1"]');
+      await esperarCondicao(pp.page, () => /GETHO/.test((document.getElementById('intent-msg-tA1') || {}).textContent || ''), null, { limite: 12000, descricao: 'a mensagem da GETHO' });
+      await pp.page.waitForTimeout(300);
+      const msg = await pp.page.evaluate(() => document.getElementById('intent-msg-tA1').textContent);
+      const gravou = await pp.page.evaluate((k) => (window.__ESCRITAS || []).some((e) => e.path.indexOf('turmas-interesse/tA1/' + k) === 0), chave(P.part));
+      const lat = await pp.page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+      anota('9. Turmas (' + rot + '): quem está indicado vê "fale com a GETHO" e nada é gravado', /fale com a GETHO/.test(msg) && !gravou && !lat, JSON.stringify([msg, gravou, lat]));
+      anota('9. Turmas (' + rot + '): a mensagem não mostra o motivo da indicação', !/Licença|licen[cç]a/i.test(msg), msg);
+      anota('9. Turmas (' + rot + '): nenhum erro de JavaScript', !pp.erros.length, pp.erros.join(' | '));
+      await pp.ctx.close();
+    }
+    {
+      const pn = await abrirTurmas(browser, P.novo, { width: 1366, height: 900 });
+      await pn.page.click('.btn--interest[data-turma="tA1"]');
+      await esperarEscrita(pn.page, 'turmas-interesse/tA1/' + chave(P.novo), 'o interesse de quem não está indicado');
+      anota('9. Turmas: quem não está indicado registra o interesse normalmente', (await lerNo(pn.page, 'turmas-interesse/tA1/' + chave(P.novo))).status === 'interessado');
+      await pn.ctx.close();
+    }
 
     /* 7. 375 px */
     const cel = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });

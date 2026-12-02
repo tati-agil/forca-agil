@@ -723,6 +723,18 @@
   var _configTurmasAdmin = {};
   /* turmas-interesse da última carga do painel: o selo "Fora das regras do evento" e a exceção já gravada num registro */
   var _interessesAdmin = {};
+  /* 02/12/2026 (decisão da dona): etiqueta "não vai fazer" na linha da pessoa na turma (programa-nao-participa, só a
+     marca). Lida à parte, sem atrasar a lista: chega depois e marca as linhas já desenhadas; leitura que falha só deixa
+     sem etiqueta (a confirmação avisa de novo, lerNaoVaiFazer). */
+  var _naoVaiAdmin = {};
+  function seloNaoVaiAdmin(eKey) { return _naoVaiAdmin[eKey] ? ' <span class="motivo-badge nv-badge" data-nv-badge title="Indicada no Painel do Programa como &quot;não vai fazer&quot;">não vai fazer</span>' : ''; }
+  function atualizarSelosNaoVai() {
+    document.querySelectorAll('#adminInterests td[data-nv-ekey]').forEach(function (td) {
+      var tem = !!td.querySelector('[data-nv-badge]'), deve = !!_naoVaiAdmin[td.getAttribute('data-nv-ekey')];
+      if (deve && !tem) td.insertAdjacentHTML('beforeend', seloNaoVaiAdmin(td.getAttribute('data-nv-ekey')));
+      if (!deve && tem) td.querySelector('[data-nv-badge]').remove();
+    });
+  }
   var _publicoPorTurma  = {};  /* { [turmaKey]:  { [emailKey]: {name,email,area,...} } } */
   /* Mesma ideia um nível acima: evento marcado "publicoRestrito" só admite
      quem está em eventos-publico/<evento>/<chave do e-mail>, e isso vale para
@@ -1114,6 +1126,7 @@
     var primeiraVez = !c.querySelector('[data-ev-key]');
     if (primeiraVez) c.innerHTML = '<p class="loading-msg">Carregando dados…</p>';
 
+    firebase.database().ref('programa-nao-participa').once('value', function (s) { _naoVaiAdmin = s.val() || {}; atualizarSelosNaoVai(); }, function () { /* sem etiqueta */ });
     loadTurmasList(function () {
     loadEventosList(function () {
     var db = firebase.database();
@@ -2181,7 +2194,7 @@
         : '<button class="cf-confirm-btn" data-turma="' + t.key + '" data-ekey="' + eKey + '" data-name="' + esc(r.name) + '" data-email="' + esc(r.email) + '" data-area="' + esc(r.area || '') + '">Confirmar</button>';
 
       var dateOriginal = r.date || new Date().toISOString();
-      tbl += '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.email) + '</td><td>' +
+      tbl += '<tr><td data-nv-ekey="' + eKey + '">' + esc(r.name) + seloNaoVaiAdmin(eKey) + '</td><td>' + esc(r.email) + '</td><td>' +
         esc(r.area || '—') + '</td>' + statusCell + midCells +
         '<td class="turma-row-actions">' + actionBtn +
           /* Um caminho só: sair da turma. Ir para a lista de espera virou
