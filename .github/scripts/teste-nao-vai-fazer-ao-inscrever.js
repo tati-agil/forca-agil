@@ -19,7 +19,9 @@
  *   7. 375 px: a caixa com o aviso cabe na tela; nenhum erro de JavaScript;
  *   8. ADMIN › Eventos: a linha da pessoa indicada na turma tem a etiqueta "não vai fazer" (quem não está indicado, não);
  *   9. página Turmas: quem está indicado clica em "Tenho interesse" e vê "fale com a GETHO" — nada é gravado; quem não está
- *      indicado registra o interesse normalmente; o mesmo a 375 px. */
+ *      indicado registra o interesse normalmente; o mesmo a 375 px;
+ *  10. Retirar pede o motivo da saída (sem motivo, não grava); com motivo, retira e grava na auditoria; "Saíram da lista"
+ *      mostra as saídas — a automática ("Inscrita em … (retirada automática)") e a manual (com o motivo escolhido). */
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -52,7 +54,9 @@ function banco() {
     },
     'programa-nao-participa': { [chave(P.conf)]: true, [chave(P.add)]: true, [chave(P.int)]: true, [chave(P.ja)]: true, [chave(P.part)]: true },
     'programa-nao-participa-detalhe': { [chave(P.conf)]: indicada('licenca'), [chave(P.add)]: indicada('ferias'), [chave(P.int)]: indicada('outro'), [chave(P.ja)]: indicada('licenca'), [chave(P.part)]: indicada('licenca') },
-    'programa-config': {}, 'programa-config-auditoria': {}, 'programa-calendario': {}, 'programa-publico-alvo': {},
+    'programa-config': {}, 'programa-config-auditoria': {}, 'programa-calendario': {},
+    /* a base oficial (só se indica quem está nela): os nomes da lista e de "Saíram da lista" vêm daqui */
+    'programa-publico-alvo': { vigente: 1, versoes: { 1: { pessoas: Object.fromEntries(Object.keys(P).map((k) => [chave(P[k]), { email: P[k], nome: NOMES[k], diretoria: 'DIRX', gerencia: 'GERX' }])) } } },
     'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
     avaliacoes: {}, pedidos: {}, holocron: {}
   };
@@ -140,7 +144,7 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
     const aud1 = Object.values((await lerNo(page, 'programa-config-auditoria')) || {});
     anota('1. Confirmar: inscreve e retira a indicação (marca e detalhe) na mesma gravação', reg1.status === 'inscrito' && reg1.confirmedByAdmin === ADM && m1 === null && d1 === null, JSON.stringify([reg1.status, m1, d1]));
     anota('1. Confirmar: registro na auditoria do Painel (nao-vai-fazer, Retirada automática, quem fez)',
-      aud1.some((a) => a.campo === 'nao-vai-fazer' && /CONF NAOVAI/.test(a.antes) && /Retirada automática/.test(a.motivo || '') && a.por === ADM), JSON.stringify(aud1));
+      aud1.some((a) => a.campo === 'nao-vai-fazer' && /CONF NAOVAI/.test(a.antes) && /inscrita em "Turma 1" \(retirada automática\)/i.test(a.motivo || '') && a.por === ADM), JSON.stringify(aud1));
 
     /* 2. ＋ Participante como Inscrita de quem está indicado */
     await participante(page, 'tA2', 'ADD NAO', 'inscrito');
@@ -174,6 +178,23 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
     const al = await page.evaluate((k) => { const tr = document.querySelector('#pnlaNaoVao [data-nv="' + k + '"]'); const a = tr && tr.querySelector('[data-nv-inscrita]'); return a ? a.textContent : ''; }, chave(P.ja));
     const semAl = await page.evaluate((k) => { const tr = document.querySelector('#pnlaNaoVao [data-nv="' + k + '"]'); return tr ? !tr.querySelector('[data-nv-inscrita]') : 'sem linha'; }, chave(P.int));
     anota('6. Não vão fazer: quem está indicado e já inscrito aparece com o alerta da turma; quem só tem interesse, não', /inscrita em Turma 2/.test(al) && /retire a indicação/.test(al) && semAl === true, JSON.stringify([al, semAl]));
+    /* 10. Retirar com o motivo da saída e "Saíram da lista" */
+    const kInt = chave(P.int);
+    await page.evaluate((k) => document.querySelector('#pnlaNaoVao [data-nv-rem="' + k + '"]').click(), kInt);
+    await esperarCondicao(page, (k) => !!document.querySelector('#pnlaNaoVao [data-nv="' + k + '"] [data-nv-saida-motivo]'), kInt, { limite: 5000, descricao: 'o seletor do motivo da saída' });
+    const escAntes = (await escritas(page, 'programa-nao-participa')).length;
+    await page.evaluate((k) => document.querySelector('#pnlaNaoVao [data-nv="' + k + '"] [data-sim]').click(), kInt);
+    await page.waitForTimeout(300);
+    const recusou = await page.evaluate((k) => (document.querySelector('#pnlaNaoVao [data-nv="' + k + '"] [data-nv-saida-msg]') || {}).textContent || '', kInt);
+    anota('10. Retirar sem motivo: pede o motivo e não grava', /motivo/i.test(recusou) && (await escritas(page, 'programa-nao-participa')).length === escAntes, recusou);
+    await page.selectOption('#pnlaNaoVao [data-nv="' + kInt + '"] [data-nv-saida-motivo]', 'Já fez');
+    await page.evaluate((k) => document.querySelector('#pnlaNaoVao [data-nv="' + k + '"] [data-sim]').click(), kInt);
+    await esperarEscrita(page, 'programa-nao-participa/' + kInt, 'a retirada manual');
+    const audM = Object.values((await lerNo(page, 'programa-config-auditoria')) || {});
+    anota('10. Retirar com motivo: retira e grava o motivo da saída na auditoria', (await lerNo(page, 'programa-nao-participa/' + kInt)) === null && audM.some((a) => a.campo === 'nao-vai-fazer' && /INT NAOVAI/.test(a.antes) && a.motivo === 'Já fez' && a.depois === ''), JSON.stringify(audM));
+    await esperarCondicao(page, () => document.querySelectorAll('#pnlaNaoVao [data-nv-saida]').length >= 3, null, { limite: 8000, descricao: 'as saídas na lista' });
+    const sai = await page.evaluate(() => Array.from(document.querySelectorAll('#pnlaNaoVao [data-nv-saida]')).map((tr) => Array.from(tr.cells).slice(0, 4).map((c) => c.textContent).join(' | ')));
+    anota('10. "Saíram da lista": a saída automática e a manual, cada uma com o motivo', sai.some((x) => /CONF NAOVAI \| Licença \| Inscrita em "Turma 1" \(retirada automática\)/.test(x)) && sai.some((x) => /INT NAOVAI \| Outro motivo \| Já fez \| adm@previ\.com\.br/.test(x)), JSON.stringify(sai));
     anota('nenhum erro de JavaScript (desktop)', !erros.length, erros.join(' | '));
     await ctx.close();
 

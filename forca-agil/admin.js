@@ -3298,7 +3298,7 @@
       updates['programa-nao-participa-detalhe/' + x.eKey] = null;
       updates['programa-config-auditoria/' + firebase.database().ref('programa-config-auditoria').push().key] = {
         campo: 'nao-vai-fazer', antes: String((nomeDe ? nomeDe(x.eKey) : x.eKey) + ' · ' + (MOTIVO_NAO_VAI[d.motivo] || '')).slice(0, 4000), depois: '',
-        motivo: String('Retirada automática: inscrita em "' + turmaLabel(turmaKey) + '"').slice(0, 500),
+        motivo: String('Inscrita em "' + turmaLabel(turmaKey) + '" (retirada automática)').slice(0, 500),
         em: firebase.database.ServerValue.TIMESTAMP, por: String(sess.email || '').toLowerCase()
       };
     });
