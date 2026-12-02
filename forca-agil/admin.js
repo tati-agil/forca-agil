@@ -5141,9 +5141,17 @@
 
   function exportAllInterests(data, config, checkin) {
     var rows = [];
+    var h = new Date(), hojeISO = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0');
     TURMAS_LIST.forEach(function (t) {
-      var finalizada = !!(config[t.key] && config[t.key].finalizada);
+      var cfgT       = config[t.key] || {};
+      var finalizada = !!cfgT.finalizada;
       var checkinT   = checkin[t.key] || {};
+      /* Resultado (pedido da dona, 02/12): Aprovado/Reprovado pela frequência mínima do EVENTO (a mesma regra do
+         certificado, percentualMinimoDaTurma — ausente = 75%), só para quem confirmou presença (inscrito) numa turma já
+         realizada (encerrada ou com o último dia no passado) e não cancelada; nas outras linhas, em branco. */
+      var diasOrd    = (t.dias || []).slice().sort();
+      var realizada  = !window.faTurmasUtil.turmaCancelada(cfgT) && (cfgT.encerrada || (diasOrd.length && hojeISO > diasOrd[diasOrd.length - 1]));
+      var pctMin     = percentualMinimoDaTurma(t), minDias = minimoDiasDaTurma(t);
       var all = (data[t.key] ? Object.values(data[t.key]) : []).sort(cmpNome);
       /* MUDANÇA 1: exportar apenas não-removidos */
       var active = all.filter(function (r) { return r.removed !== true; });
@@ -5154,10 +5162,12 @@
         t.dias.forEach(function (d) { if (checkinT[d] && checkinT[d][eKey]) diasPresente++; });
         rows.push([t.label].concat(colunasTurma(t), [r.name||'', r.email||'', r.area||'', st,
           r.date ? new Date(r.date).toLocaleString('pt-BR') : '',
-          finalizada ? textoFrequencia(diasPresente, t.dias.length) : '']));
+          (finalizada || realizada) ? textoFrequencia(diasPresente, t.dias.length) : '',
+          pctMin + '%',
+          (realizada && st === 'inscrito') ? (diasPresente >= minDias ? 'Aprovado' : 'Reprovado') : '']));
       });
     });
-    toXls(['Turma'].concat(COLUNAS_TURMA, ['Nome','E-mail','Área','Status','Data Registro','Frequência']),
+    toXls(['Turma'].concat(COLUNAS_TURMA, ['Nome','E-mail','Área','Status','Data Registro','Frequência','Frequência mínima','Resultado']),
       rows, 'turmas-estado-' + new Date().toISOString().slice(0,10) + '.csv');
   }
 
