@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { verificarTela } = require('./padrao-visual-verificacoes');
+const { esperarCondicao } = require('./esperas');
 const XLSX = require(path.join(__dirname, '..', '..', 'forca-agil', 'xlsx.mini.min.js'));
 
 const BASE = process.env.FA_BASE_URL || 'http://127.0.0.1:8811';
@@ -283,6 +284,35 @@ async function rodada(browser, rotulo, ctxOpts) {
     }
     if (v === 'capacidade') { const fixo =await x.page.evaluate(() => { const w = [...document.querySelectorAll('#painelConteudo .table-scroll-wrap')].filter((e) => e.querySelector('.pnl-tabela tbody')).sort((p, q) => q.querySelectorAll('tbody tr').length - p.querySelectorAll('tbody tr').length)[0]; const th = w.querySelector('thead th'); const alt = w.style.maxHeight; w.style.maxHeight = '140px'; w.scrollTop = w.scrollHeight; const rolou = w.scrollTop > 0, d = Math.abs(th.getBoundingClientRect().top - w.getBoundingClientRect().top); w.scrollTop = 0; w.style.maxHeight = alt; return { rolou, d, fundo: getComputedStyle(th).backgroundColor }; }); ok('C capacidade: ao rolar a tabela de turmas, os títulos das colunas continuam à vista, com fundo opaco', fixo.rolou && fixo.d < 2 && !/rgba(.*, 0)|transparent/.test(fixo.fundo), fixo); }
     await foto(x.page, rotulo.slice(0, 3) + '-' + v);
+    if (v === 'mobilizacao') {
+      /* MB8: cada interessada sem inscrição tem um link de verdade para o lugar onde se confirma — a turma do interesse no
+         ADMIN › Eventos (#admin?turma=…&p=…), que abre o evento e a turma e destaca a linha da pessoa, com o botão Confirmar */
+      await x.page.click('[data-pnl-ver="interessada"]'); await x.page.waitForTimeout(150);
+      if (process.env.FA_FOTOS) { const el = await x.page.$('[data-pnl="mob-lista"]'); if (el) await el.screenshot({ path: path.join(process.env.FA_FOTOS, rotulo.slice(0, 3) + '-mobilizacao-interessadas.png') }); }
+      const links = await x.page.$$eval('[data-pnl="mob-lista"] li', (l) => l.map((li) => { const a = li.querySelector('a.pnl-mob-confirmar'); return a && { href: a.getAttribute('href'), cor: getComputedStyle(a).color }; }));
+      const nInt = r.porSit.interessada, corNav = ['rgb(0, 0, 238)', 'rgb(85, 26, 139)'];
+      ok('MB8 cada interessada tem "Confirmar na turma" (nunca na cor do navegador), apontando para a turma e a pessoa', nInt > 0 && links.length === nInt && links.every((a) => a && /^#admin\?turma=tf&p=[^&]+$/.test(a.href) && !corNav.includes(a.cor)), links);
+      const alvo = links[0].href, pessoa = decodeURIComponent(alvo.split('&p=')[1]);
+      await x.page.click('[data-pnl="mob-lista"] a.pnl-mob-confirmar');
+      /* espera a linha destacada E à vista: a carga do ADMIN pode redesenhar a aba mais de uma vez (rede lenta, CI) */
+      const linhaAVista = () => { const tr = document.querySelector('#turma-card-tf tr.turma-linha-destaque'), q = tr && tr.getBoundingClientRect(); return !!(q && q.height && q.top >= 0 && q.bottom <= innerHeight); };
+      await esperarCondicao(x.page, linhaAVista, undefined, { limite: 10000, descricao: 'linha da interessada destacada e à vista na turma do ADMIN' });
+      /* MB10: conteúdo que chega depois ACIMA da turma (lista de espera, avisos — o que acontecia no CI) não tira a linha da tela */
+      await x.page.evaluate(() => { const d = document.createElement('div'); d.id = 'mb10Empurra'; d.style.height = '900px'; const c = document.getElementById('adminInterests'); c.insertBefore(d, c.firstChild); });
+      let mb10 = true;
+      try { await esperarCondicao(x.page, linhaAVista, undefined, { limite: 3000, descricao: 'linha de volta à vista depois de conteúdo novo acima' }); } catch (e) { mb10 = false; }
+      ok('MB10 conteúdo que entra acima da turma logo depois da chegada não tira a linha da pessoa da tela', mb10);
+      await x.page.evaluate(() => { const d = document.getElementById('mb10Empurra'); if (d) d.remove(); });
+      await esperarCondicao(x.page, linhaAVista, undefined, { limite: 3000, descricao: 'linha à vista depois de retirar o conteúdo de teste' });
+      const adm = await x.page.evaluate((pessoa) => {
+        const card = document.getElementById('turma-card-tf'), tr = card && card.querySelector('tr.turma-linha-destaque');
+        const q = tr && tr.getBoundingClientRect();
+        return { hash: location.hash, aba: !!document.querySelector('#adminPanelInteresses.active'), corpo: card && getComputedStyle(card.querySelector('.turma-admin-body')).display,
+          pessoa: !!(tr && tr.querySelector('[data-ekey="' + pessoa + '"]')), confirmar: !!(tr && tr.querySelector('.cf-confirm-btn')), naTela: !!(q && q.top >= 0 && q.bottom <= innerHeight) };
+      }, pessoa);
+      ok('MB9 o link abre ADMIN › Eventos na turma, aberta, com a linha da pessoa destacada e à vista, e o botão Confirmar nela', adm.hash === alvo && adm.aba && adm.corpo !== 'none' && adm.pessoa && adm.confirmar && adm.naTela, adm);
+      await foto(x.page, rotulo.slice(0, 3) + '-mobilizacao-confirmar-admin');
+    }
     if (v === 'capacidade') { const ta = r.turmas.find((t) => t.key === 'ta'), tf = r.turmas.find((t) => t.key === 'tf'); const cel = await x.page.$$eval('#painelConteudo [data-pnl="turmas-programa"] tbody tr', (l) => l.map((tr) => [tr.children[1].textContent, tr.querySelector('[data-pnl="turma-realizados"]').textContent])); const de = (n) => (cel.find((c) => c[0] === n) || [])[1]; ok('C capacidade: coluna Realizaram — encerrada mostra quem realizou nela (núcleo = 8, os de presença nos 2 dias; a tela, 9, com a p20 marcada na etapa U); turma não encerrada mostra —', ta.realizados === 8 && tf.realizados === null && de('Turma A') === '9' && de('Turma F') === '—', { ta: ta.realizados, tf: tf.realizados, cel }); }
     if (v === 'capacidade') { const pd = await texto(x.page, '#painelConteudo [data-pnl="premissa-dia"]'); ok('C capacidade: sem facilitação configurada, a premissa diz a regra padrão (um período por dia; gestores e sem público de cargo sozinhas no dia)', /até 2 turmas de técnicos no mesmo dia/.test(pd) && /ocupa o dia inteiro/.test(pd) && !(await x.page.$('#painelConteudo [data-pnl="premissa-facilitacao"]')), pd); }
     if (v === 'capacidade') {
