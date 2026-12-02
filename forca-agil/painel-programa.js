@@ -168,9 +168,9 @@
       th('Cobertura', 'pnl-nv-com pnl-nv-ini') + th('Gap (real.)', 'pnl-nv-com', 'Gap (realizado) = público − realizou') + th('Gap (proj.)', 'pnl-nv-com', 'Gap (projetado) = público − projetados') +
       th('Público possível', 'pnl-nv-sem pnl-nv-ini') + th('Cobertura', 'pnl-nv-sem') + th('Gap (real.)', 'pnl-nv-sem', 'Gap (realizado) sem quem não vai fazer = público possível − realizou') + th('Gap (proj.)', 'pnl-nv-sem', 'Gap (projetado) sem quem não vai fazer') + '</tr></thead><tbody>' +
       rec.diretorias.map(function (d) {
-        return linha(d, esc(d.nome)) + (podeExportar() ? d.gerenciasTodas : d.gerencias).filter(function (g) { return g.naoVao; }).map(function (g) { return linha(g, '<span class="pnl-ger-nome">' + esc(g.nome) + '</span>', 'pnl-ger'); }).join('');
+        return linha(d, esc(d.nome)) + (podeExportar() ? d.gerenciasTodas : d.gerencias).map(function (g) { return linha(g, '<span class="pnl-ger-nome">' + esc(g.nome) + '</span>', 'pnl-ger'); }).join('');
       }).join('') + linha(T, '<b>Total</b>', '', true) + '</tbody></table></div>' +
-      '<p class="pnl-nota">Não vão fazer = pessoas indicadas pela administração que ainda não realizaram; só aparecem as gerências que têm alguém indicado. <b>Com todos</b>: as contas do público inteiro (as mesmas da tabela de cima). <b>Sem quem não vai fazer</b>: público possível = público − não vão fazer; gap (realizado) = público possível − realizou; gap (projetado) = o gap projetado sem essas pessoas (quem tem vaga já não estava nele). O público, a meta e as outras contas do painel não mudam.</p></article>';
+      '<p class="pnl-nota">Não vão fazer = pessoas indicadas pela administração que ainda não realizaram; todas as gerências aparecem, com ou sem alguém indicado. <b>Com todos</b>: as contas do público inteiro (as mesmas da tabela de cima). <b>Sem quem não vai fazer</b>: público possível = público − não vão fazer; gap (realizado) = público possível − realizou; gap (projetado) = o gap projetado sem essas pessoas (quem tem vaga já não estava nele). O público, a meta e as outras contas do painel não mudam.</p></article>';
   }
   /* 02/12 (pedido da dona): "extremamente claro" — a planilha inteira como uma conta, de cima para baixo: cada pessoa
      em uma linha só (Facilitador > Fez = aprovado > Não vai fazer > Ainda não fez, aberto pela situação). */
