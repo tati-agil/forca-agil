@@ -233,6 +233,25 @@
     if (!(m > 0)) return 0;
     for (var p = 1; ; p *= 10) { var c = p > 1 ? [2, 4, 5, 6, 8, 10] : [2, 4, 6, 8, 10]; for (var i = 0; i < c.length; i++) if (c[i] * p >= m) return c[i] * p; }
   }
+  var GAP_TIT = { gap: 'Falta alcançar', possivel: 'Falta alcançar sem quem não vai fazer', realizou: 'Realizado', potencial: 'Participação potencial', publico: 'Público' };
+  /* quem é cada número da linha da diretoria: realizado = situação realizou; potencial = não realizou e tem vaga até o prazo;
+     falta alcançar = não realizou e sem vaga até o prazo (público − realizado − potencial); sem quem não vai = falta alcançar sem
+     as pessoas indicadas */
+  function pessoasDoGap(dir, tipo) {
+    var r = st.r; if (!r || !r.lista) return [];
+    return r.lista.filter(function (p) {
+      if (p.diretoria !== dir || (st.pub !== 'todos' && p.publico !== st.pub)) return false;
+      var falta = p.situacao !== 'realizou' && !p.vagaAtePrazo;
+      return tipo === 'publico' ? true : tipo === 'realizou' ? p.situacao === 'realizou' : tipo === 'potencial' ? p.situacao !== 'realizou' && !!p.vagaAtePrazo : tipo === 'possivel' ? falta && !p.naoVaiFazer : falta;
+    });
+  }
+  function nomesDoGap(dir, tipo) {
+    var ps = pessoasDoGap(dir, tipo);
+    if (!ps.length) return '<p class="pnl-gaps-nomes-tit">' + esc(GAP_TIT[tipo]) + ' · 0</p>';
+    return '<p class="pnl-gaps-nomes-tit">' + esc(GAP_TIT[tipo]) + ' · ' + ps.length + '</p><ul class="pnl-nomes-lista pnl-gaps-nomes-lista">' + ps.map(function (p) {
+      return '<li data-sit="' + p.situacao + '">' + nomeComSelo(p.nome || p.email, p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(p.gerencia) + ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) + (p.vagaAtePrazo ? ' · ' + esc(p.vagaAtePrazo) : '') + '</span></li>';
+    }).join('') + '</ul>';
+  }
   function blocoGaps(r) {
     var rec = recorte(r), T = rec.total, modo = st.modo === 'cob' ? 'cob' : 'gap';
     var pot = function (o) { return o.projetados - o.realizou; };
@@ -248,6 +267,13 @@
     var fim = linkVista('diretorias', 'Todas as diretorias e gerências' + (st.pub === 'todos' ? '' : ' (' + PUBS[st.pub].toLowerCase() + ')')) + '</article>';
     if (!T.total) return h + '<p class="admin-empty" data-pnl="gaps-vazio">Nenhuma pessoa ' + (st.pub === 'todos' ? '' : 'do público ' + PUBS[st.pub] + ' ') + 'na base oficial.</p>' + fim;
     if (modo === 'gap') {
+      /* 02/12 (pedido da dona): para a administração geral (quem vê nomes no painel), cada número da diretoria abre a lista
+         de quem são as pessoas — as mesmas que o núcleo contou (r.lista no recorte do público). */
+      var verNomes = podeExportar();
+      var num = function (d, tipo, valor, forte) {
+        if (!verNomes) return forte ? '<strong>' + valor + '</strong>' : '<b>' + valor + '</b>';
+        return '<button type="button" class="pnl-gaps-num' + (forte ? ' pnl-gaps-num--apoio' : '') + '" data-pnl-gap-ver="' + esc(d.nome) + '|' + tipo + '" aria-expanded="false" aria-label="' + esc(d.nome) + ': ver ' + GAP_TIT[tipo].toLowerCase() + ' (' + valor + ')">' + valor + '</button>';
+      };
       var max = escalaGap(Math.max.apply(null, rec.diretorias.map(function (d) { return d.gap; }).concat([0])));
       /* espaço reservado para o número na ponta da barra, pelo tamanho do maior número */
       var res = (String(max).length * 0.62 + 0.8).toFixed(2) + 'rem';
@@ -257,10 +283,11 @@
         (max ? '<span class="pnl-gaps-eixo" data-pnl="gaps-eixo"><span style="left:0">0</span><span style="left:50%">' + max / 2 + '</span><span style="left:100%">' + max + '</span></span>' : '') + '</span></div>' +
         dirs.map(function (x) {
           var d = x.d; if (!d.total) return vazia(x);
-          return abre(x) + sigla(d) + '<span class="pnl-gaps-gbar" role="img" aria-label="' + esc(d.nome) + ': faltam alcançar ' + d.gap + ' de ' + d.total + '"><i style="width:calc((100% - var(--pnl-res)) * ' + (max ? d.gap / max : 0) + ')"></i><b>' + d.gap + '</b></span>' +
-            '<span class="pnl-gaps-apoio">Realizado <strong>' + d.realizou + '</strong> · Participação potencial <strong>' + pot(d) + '</strong> · Público <strong>' + d.total + '</strong></span>' + (d.naoVao ? '<span class="pnl-gaps-apoio" data-pnl-gap-possivel="' + d.gapPossivel + '">Sem quem não vai fazer (' + d.naoVao + '): <strong>' + d.gapPossivel + '</strong></span>' : '') + '</div>';
+          return abre(x) + sigla(d) + '<span class="pnl-gaps-gbar"><i role="img" aria-label="' + esc(d.nome) + ': faltam alcançar ' + d.gap + ' de ' + d.total + '" style="width:calc((100% - var(--pnl-res)) * ' + (max ? d.gap / max : 0) + ')"></i>' + num(d, 'gap', d.gap) + '</span>' +
+            '<span class="pnl-gaps-apoio">Realizado ' + num(d, 'realizou', d.realizou, true) + ' · Participação potencial ' + num(d, 'potencial', pot(d), true) + ' · Público ' + num(d, 'publico', d.total, true) + '</span>' + (d.naoVao ? '<span class="pnl-gaps-apoio" data-pnl-gap-possivel="' + d.gapPossivel + '">Sem quem não vai fazer (' + d.naoVao + '): ' + num(d, 'possivel', d.gapPossivel, true) + '</span>' : '') +
+            (verNomes ? '<div class="pnl-gaps-nomes" data-pnl-gap-nomes-de="' + esc(d.nome) + '" hidden></div>' : '') + '</div>';
         }).join('') + '</div>' +
-        '<p class="pnl-nota" data-pnl="gaps-exemplo">Falta alcançar = público − realizado − participação potencial (inscrição ou interesse com vaga numa turma que termina até o prazo).' + (T.naoVao ? ' Sem quem não vai fazer = o mesmo número descontando as pessoas indicadas pela administração; quem tem vaga já não estava nele.' : '') + ' Toque na sigla para ver as gerências.</p>';
+        '<p class="pnl-nota" data-pnl="gaps-exemplo">Falta alcançar = público − realizado − participação potencial (inscrição ou interesse com vaga numa turma que termina até o prazo).' + (T.naoVao ? ' Sem quem não vai fazer = o mesmo número descontando as pessoas indicadas pela administração; quem tem vaga já não estava nele.' : '') + ' Toque na sigla para ver as gerências' + (verNomes ? '; nos números, para ver quem são as pessoas' : '') + '.</p>';
       return h + fim;
     }
     /* divisor da cobertura do recorte: entre a última diretoria abaixo dela e a primeira no nível dela ou acima */
@@ -286,7 +313,10 @@
   function podeExportar() { var A = window.faAuth, s = A && A.getSession(); return !!(s && A.isAdmin(s.email)); }
   /* pub: recorte da exportação (só Diretorias e áreas passa o filtro de público; as outras consultas exportam todos). */
   function rotuloExportar(pub) { return 'Exportar Excel com os nomes' + (pub && pub !== 'todos' ? ' (' + PUBS[pub].toLowerCase() + ')' : ''); }
-  function seloNaoVai(p) { return p.naoVaiFazer ? '<span class="pnl-nomes-sit" data-pnl-nao-vai>não vai fazer</span>' : ''; }
+  /* 02/12 (pedido da dona): o selo "não vai fazer" fica NA MESMA LINHA do nome, em destaque — antes era uma linha discreta
+     entre dois nomes e não dava para saber de quem era */
+  function seloNaoVai(p) { return p.naoVaiFazer ? '<span class="pnl-selo-naovai" data-pnl-nao-vai>não vai fazer</span>' : ''; }
+  function nomeComSelo(nome, p) { return '<span class="pnl-nome-linha"><span>' + esc(nome) + '</span>' + seloNaoVai(p) + '</span>'; }
   function botaoExportar(pub) {
     return podeExportar() ? '<div class="pnl-exportar"><button type="button" class="btn" data-pnl="exportar" data-pub="' + (pub || 'todos') + '">' + rotuloExportar(pub) + '</button><span class="pnl-nota" data-pnl="exportar-msg" role="status"></span></div>' : '';
   }
@@ -472,7 +502,7 @@
           var doGrupo = ps.filter(function (p) { return p.situacao === s; }); if (!doGrupo.length) return '';
           return '<section class="pnl-nomes-sitgrupo" data-pnl-nomes-sit="' + s + '"><h4 style="border-color:' + COR[s] + '">' + esc(SIT_NOME[s] || s) + ' · ' + doGrupo.length + '</h4><ul class="pnl-nomes-lista">' + doGrupo.map(function (p) {
             var turma = p.inscricoes || p.interesses;
-            return '<li data-sit="' + p.situacao + '"><span>' + esc(p.nome || p.email) + '</span>' + seloNaoVai(p) + (turma ? '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(turma) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
+            return '<li data-sit="' + p.situacao + '">' + nomeComSelo(p.nome || p.email, p) + (turma ? '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(turma) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
         }).join('') + '</div></td></tr>';
       });
     });
@@ -510,7 +540,7 @@
         var gs = grupos[d].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
         return '<section class="pnl-mob-grupo" data-pnl-mob-grupo="' + esc(d || '-') + '"><h4>' + esc(rotDir(d)) + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (p) {
           var turma = p.inscricoes || p.interesses, ger = p.gerencia && p.gerencia !== '—' ? p.gerencia : 'sem gerência na base';
-          return '<li data-sit="' + p.situacao + '"><span>' + esc(nomeDe(p)) + '</span>' + seloNaoVai(p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span></li>'; }).join('') + '</ul></section>';
+          return '<li data-sit="' + p.situacao + '">' + nomeComSelo(nomeDe(p), p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span></li>'; }).join('') + '</ul></section>';
       }).join('');
   }
   function mobilizacao(r) {
@@ -724,6 +754,15 @@
       document.querySelectorAll('[data-pnl-ajuda][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); var lin = document.querySelector('[data-pnl-ajuda-de="' + b.getAttribute('data-pnl-ajuda') + '"]'); if (lin) lin.hidden = true; });
       var botao = document.querySelector('[data-pnl-ajuda="' + chave + '"]'), linha = document.querySelector('[data-pnl-ajuda-de="' + chave + '"]');
       if (abrir && linha) { linha.hidden = false; botao.setAttribute('aria-expanded', 'true'); } else if (!abrir && botao && aj !== botao) botao.focus();
+      return;
+    }
+    var gv = e.target.closest && e.target.closest('[data-pnl-gap-ver]');
+    if (gv) {
+      /* um número aberto por diretoria: tocar no aberto fecha; tocar noutro troca a lista */
+      var lin = gv.closest('.pnl-gaps-lin'), caixa = lin && lin.querySelector('[data-pnl-gap-nomes-de]'), par = gv.getAttribute('data-pnl-gap-ver').split('|'), abrirG = gv.getAttribute('aria-expanded') !== 'true';
+      if (!caixa) return;
+      lin.querySelectorAll('[data-pnl-gap-ver]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      if (abrirG) { caixa.innerHTML = nomesDoGap(par[0], par[1]); caixa.hidden = false; gv.setAttribute('aria-expanded', 'true'); } else { caixa.hidden = true; caixa.innerHTML = ''; }
       return;
     }
     var ab = e.target.closest && e.target.closest('[data-pnl-abrir]');

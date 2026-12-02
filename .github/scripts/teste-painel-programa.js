@@ -337,6 +337,12 @@ async function rodada(browser, rotulo, ctxOpts) {
   }
   await x.page.click('#painelConteudo a.avp-voltar-link[href="#painel"]'); await x.page.waitForTimeout(250);
   ok('C voltar leva à visão executiva', !!(await x.page.$('[data-pnl="bloco-cobertura"]')));
+  /* G0 (pedido da dona, 02/12): nos Gaps, tocar num número da diretoria mostra quem são as pessoas — as mesmas que o número conta */
+  {
+    const res = await x.page.evaluate(() => { const out = []; document.querySelectorAll('[data-pnl="bloco-gaps"] [data-pnl-gap-ver]').forEach((b) => { b.click(); const cx = b.closest('.pnl-gaps-lin').querySelector('[data-pnl-gap-nomes-de]'); const o = { k: b.getAttribute('data-pnl-gap-ver'), n: Number(b.textContent), li: cx.hidden ? -1 : cx.querySelectorAll('li').length, exp: b.getAttribute('aria-expanded') }; b.click(); o.fechou = cx.hidden; out.push(o); }); return out; });
+    ok('G0 nos Gaps, cada número da diretoria abre a lista com exatamente essas pessoas e fecha no segundo toque', res.length > 0 && res.every((o) => o.n === o.li && o.exp === 'true' && o.fechou), res.filter((o) => o.n !== o.li || !o.fechou || o.exp !== 'true').slice(0, 3));
+    if (process.env.FA_FOTOS) { const b = (await x.page.$$('[data-pnl="bloco-gaps"] [data-pnl-gap-ver$="|publico"]'))[0]; if (b) { await b.click(); await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'gaps-nomes-' + ctxOpts.viewport.width + '.png') }); await b.click(); } }
+  }
   /* G: o que parece clicável leva a algum lugar — o nome da diretoria nos Gaps e os cartões de Decisões necessárias */
   {
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
@@ -375,6 +381,7 @@ async function rodada(browser, rotulo, ctxOpts) {
   x = await abrir(browser, ctxOpts, { db, user: user(CONV) }, '#painel');
   await esperarPainel(x);
   ok('A3 convidado vê o painel com os mesmos números', (await texto(x.page, '[data-pnl="realizou"]')) === String(esperado(db).realizou));
+  ok('A3b convidado: os números dos Gaps não abrem nomes', !(await x.page.$('[data-pnl-gap-ver], [data-pnl-gap-nomes-de]')));
   ok('A4 convidado não vê o ADMIN', await x.page.evaluate(() => document.getElementById('navAdmin').hidden));
   await x.page.evaluate(() => { location.hash = '#painel?v=mobilizacao'; }); await x.page.waitForTimeout(250);
   await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForTimeout(250);
@@ -447,6 +454,11 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
     ok('NV4 padrão visual', !pv.length, pv.slice(0, 3));
     if (quem === ADM) ok('NV5 Excel marca a pessoa e o nome recebe o selo', (await x.page.evaluate(() => window.faPainelPrograma._planilha('todos')[0].linhas.filter((l) => l[l.length - 1] === 'Sim').map((l) => l[0]).join())) === 'P21' && (await x.page.$$('[data-pnl-nao-vai]')).length === 1);
+    if (quem === ADM) {   /* 02/12: o selo fica na mesma linha do nome (antes ficava entre dois nomes) */
+      const mesma = await x.page.evaluate(() => { const sel = document.querySelector('[data-pnl-nao-vai]'); if (!sel) return false; const nome = sel.previousElementSibling; if (!nome) return false; const a = sel.getBoundingClientRect(), b = nome.getBoundingClientRect(); return sel.parentElement.classList.contains('pnl-nome-linha') && (a.width === 0 || Math.abs(a.top - b.top) < b.height + 4); });
+      ok('NV9 selo "não vai fazer" junto do nome, na mesma linha', mesma);
+      if (process.env.FA_FOTOS) { await x.page.evaluate(() => { let e = document.querySelector('[data-pnl-nao-vai]'); while (e) { if (e.hidden) e.hidden = false; e = e.parentElement; } }); const li = x.page.locator('li:has([data-pnl-nao-vai])').first(); if (await li.isVisible()) await li.locator('xpath=..').screenshot({ path: path.join(process.env.FA_FOTOS, 'selo-nv-' + ctxOpts.viewport.width + '.png') }); }
+    }
     ok('NV6 sem erro de JavaScript', !x.erros.length, x.erros); await x.ctx.close();
   }
 }
