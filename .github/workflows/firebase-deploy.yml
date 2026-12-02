@@ -17,7 +17,11 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # Publica SEMPRE o main mais recente, não o commit que disparou: na pane do GitHub de 02/12/2026 os disparos
+      # chegaram fora de ordem e um commit antigo publicou por cima do mais novo, mesmo com a fila (concurrency).
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
