@@ -537,7 +537,24 @@
           p.interesses.map(function (x) { return { tipo: 'interessada', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x }; })) };
     }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR') || (a.email < b.email ? -1 : 1); });
 
+    /* PESSOAS TREINADAS (decisão da dona, 02/12/2026): os facilitadores aparecem separados e somam no total de treinados.
+       Estar na lista de facilitadores basta (com ou sem presença em turma); cada pessoa conta uma vez (facilitador fica só
+       como facilitador, mesmo que também tenha inscrição de aluno). A cobertura da meta NÃO muda: continua só com os alunos. */
+    var listaFacil = Object.keys(facil).filter(function (k) { return facil[k]; }).map(function (k) {
+      var b = (base || {})[k] || {}, u = users[k] || {};
+      return { email: typeof facil[k] === 'string' ? facil[k] : (b.email || u.email || k), nome: b.nome || u.name || '', naBase: !!(base && base[k]) };
+    }).sort(function (a, b) { return (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'); });
+
+    /* DIVISÃO DA BASE (decisão da dona, 02/12/2026): toda pessoa da planilha cai em UMA categoria, nesta ordem —
+       Facilitador > Fez (aprovado: realizou com a frequência mínima; só inscrito não basta) > Não vai fazer (indicada com
+       motivo e sem ter feito) > Não fez (o resto). A soma das quatro = total da planilha (base vigente). */
+    var nNaoVai = pessoas.filter(function (p) { return p.naoVai; }).length;
+    var divisaoBase = { total: N + excluidosFacil, fez: real, naoVai: nNaoVai, naoFez: N - real - nNaoVai, facilitadores: excluidosFacil };
+
     return {
+      divisaoBase: divisaoBase,
+      treinados: { alunos: real, facilitadores: listaFacil.length, total: real + listaFacil.length },
+      facilitadoresLista: listaFacil,
       realista: realista,
       lista: lista,
       eventosPrograma: Object.keys(eventosPrograma).filter(function (k) { return eventosPrograma[k] && eventos[k]; }).map(function (k) { return { key: k, nome: eventos[k].nome || k, turmas: listaT.filter(function (t) { return t.eventoKey === k; }).length }; })
