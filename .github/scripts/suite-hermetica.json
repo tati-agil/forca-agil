@@ -411,6 +411,18 @@
       "sobre": "Hermético. \"Resultado bloqueado. Para refazer, solicite ao admin o reset do seu progresso\" — pedido no uso real: a própria pessoa precisa conseguir refazer, sem apagar o histórico. Refazer é diferente de resetar (ação do admin, que apaga tudo)."
     },
     {
+      "arquivo": ".github/scripts/teste-treinamento-jogo.js",
+      "nome": "Treinamento do tipo jogo — A Última Transmissão (desktop e 375 px)",
+      "duracao": 30,
+      "sobre": "Hermético. Quem vê o jogo (inscrição confirmada no evento, admin), partida completa na moldura com a CSP publicada, fechar por Voltar/Esc/rota, página aberta direto e criação pelo painel."
+    },
+    {
+      "arquivo": ".github/scripts/teste-treinamento-apresentacao.js",
+      "nome": "Treinamento do tipo apresentação — Missão Porto Lume, só admins (desktop e 375 px)",
+      "duracao": 20,
+      "sobre": "Hermético. Só admin vê (inscrita no evento não), abre na moldura com a CSP publicada, todos os áudios e fontes existem, Esc não fecha, Voltar fecha, aberta direto volta ao site."
+    },
+    {
       "arquivo": ".github/scripts/teste-treinamento-cartao.js",
       "nome": "Treinamento — o cartão fecha, mostra resumo, e abre sem perder progresso (desktop e iPhone)",
       "duracao": 9,
@@ -421,6 +433,12 @@
       "nome": "Abrir e salvar sem editar não corrompe texto com \"&\" (desktop e iPhone)",
       "duracao": 15,
       "sobre": "Hermético. As caixas de texto rico do Roteiro decidem se um valor é HTML novo ou texto puro antigo olhando só se tem alguma tag — nunca se já tem uma entidade (&amp; &nbsp;). Um \"&\" sem tag nenhuma era escapado de novo TODA vez que a atividade era aberta e salva, mesmo sem editar aquele campo — depois de duas rodadas virava um \"&amp;nbsp;\" literal na tela, sem erro algum."
+    },
+    {
+      "arquivo": ".github/scripts/teste-roteiro-colar-imagem.js",
+      "nome": "Imagem colada no roteiro é reduzida e gravada (desktop e iPhone)",
+      "duracao": 15,
+      "sobre": "Hermético. Colar uma imagem (print de tela) num campo de texto rico do Roteiro mostrava a imagem, mas o Salvar a descartava sem aviso (o sanitizador só conhecia tags de texto). Agora a imagem é reduzida no navegador (até 1200 px, JPEG, até ~350 KB) e gravada no próprio campo como data:image; imagem externa continua descartada; colar texto + imagem (Excel) cola só o texto; reabrir mostra a imagem dentro da largura da caixa."
     },
     {
       "arquivo": ".github/scripts/teste-turmas-expansiveis.js",
@@ -583,6 +601,12 @@
       "nome": "Aba Gerentes: os títulos das colunas ficam à vista ao descer a lista, desktop, tela média e celular",
       "duracao": 15,
       "sobre": "No desktop os títulos param logo abaixo do menu, sem rolagem interna; em tela média e no celular a tabela rola por dentro e os títulos param no topo do quadro; fundo opaco; títulos acompanham as colunas na rolagem lateral; sem rolagem lateral da página."
+    },
+    {
+      "arquivo": ".github/scripts/teste-admin-sugestao-cadastrados.js",
+      "nome": "Adicionar administrador: sugestões de Cadastrados conforme se digita, desktop e celular",
+      "duracao": 15,
+      "sobre": "Digitar parte do nome (sem acento) ou do e-mail (com o @previ.com.br já escrito, cursor em qualquer ponto) sugere quem combina, com e-mail e área; quem já é admin aparece marcado e não pode ser escolhido; escolher preenche nome e e-mail; sem cadastro, avisa e o preenchimento à mão continua gravando; 375 px sem rolagem lateral."
     },
     {
       "arquivo": ".github/scripts/teste-cadastro-modal-organizacao.js",
@@ -1308,6 +1332,12 @@
       "nome": "Painel do Programa e ADMIN › Painel do Programa: acesso, números do núcleo, Atualizar dados, consultas e importação (desktop e celular)",
       "duracao": 60,
       "sobre": "A tela de verdade com o Firebase falso: admin e convidado veem o painel, pessoa comum não (leitura lenta não expulsa; leitura que falha avisa); os números dos quatro blocos e as decisões são os do núcleo calculado no Node; Atualizar dados relê o banco, mostra Atualizando e o horário, e falha mantém os números anteriores; consultas em páginas próprias com Voltar; configuração incompleta diz o que falta; ADMIN inclui convidado, valida e grava a configuração com auditoria, e importa a planilha só depois da prévia e da confirmação; padrão visual e sem rolagem lateral."
+    },
+    {
+      "arquivo": ".github/scripts/teste-painel-relatorio.js",
+      "nome": "Painel do Programa › Relatório de pessoas: eventos × situações, situação só nos eventos marcados, Excel e acesso (desktop e celular)",
+      "duracao": 30,
+      "sobre": "Hermético, dados sintéticos com dois eventos do programa e um de fora. Núcleo: com todos os eventos marcados a situação é exatamente a do painel; com um evento só, quem realizou o outro aparece pela situação que tem neste; o evento de fora não conta. Tela: contagens por situação = núcleo; desmarcar evento refaz as contagens com o foco na caixa; escolher situações filtra a lista; nenhum evento ou nenhuma situação diz o que falta; a escolha sobrevive a Atualizar dados; Excel com as abas Relatório e Filtros e as mesmas pessoas; convidado não vê o link nem nomes; padrão visual, sem rolagem lateral nem erro de JS."
     }
   ]
 }

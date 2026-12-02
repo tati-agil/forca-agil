@@ -20,7 +20,7 @@
      segunda inscrição da mesma pessoa) — nunca libera vaga ocupada no sistema; pessoas únicas contam uma vez;
    - máximo com as turmas planejadas = emparelhamento máximo pessoa × vaga respeitando as regras de entrada;
    - calendário: dias úteis (sem sábado, domingo e dias indisponíveis cadastrados), antecedência mínima, limite de turmas
-     simultâneas por público (sobreposição de dia E horário), formato de turma nova configurado ou derivado da turma mais
+     simultâneas por público (mesmo dia, em qualquer horário: um período de oficina por dia), formato de turma nova configurado ou derivado da turma mais
      recente; o máximo de turmas que cabem é EXATO (programação dinâmica) quando o tamanho permite, senão "pelo menos".
    ============================================================ */
 (function (raiz) {
@@ -150,7 +150,7 @@
         cargo: cargo, grupo: grupo, cancelada: U.turmaCancelada(cfg), encerrada: !!cfg.encerrada && !U.turmaCancelada(cfg),
         primeiro: dias[0], ultimo: dias[dias.length - 1], conclusao: cfg.dataConclusao || dias[dias.length - 1],
         diasSemRegistro: dias.filter(function (dd) { return diasComRegistro.indexOf(dd) === -1; }),
-        ocupacao: 0, registrosForaDaBase: 0
+        ocupacao: 0, registrosForaDaBase: 0, realizados: 0
       };
       x.terminaAtePrazo = ehData(prazo) && x.ultimo <= prazo;
       x.passadaAberta = !x.cancelada && !x.encerrada && x.ultimo < hoje;
@@ -191,12 +191,14 @@
     }
 
     /* ---------- pessoas ---------- */
+    /* quem a administração indicou que não vai fazer (férias, licença…): não muda público, meta nem capacidade; só a segunda conta */
+    var naoVai = E.naoParticipa || {};
     var excluidosFacil = 0, pessoas = [];
     Object.keys(base || {}).forEach(function (k) {
       var b = base[k] || {};
       if (facil[k]) { excluidosFacil++; return; }
       pessoas.push({ k: k, email: b.email || '', diretoria: b.diretoria || '—', gerencia: b.gerencia || '—', grupo: publicoDoNivel(b.nivel) || (gerentes[k] ? 'gestores' : 'tecnicos'),
-        cadastro: !!users[k], realizou: null, ausencias: [], naoVerificavel: [], incerto: [], inscricoes: [], interesses: [], realizouComRemocao: false });
+        cadastro: !!users[k], realizou: null, realizacoes: [], ausencias: [], naoVerificavel: [], incerto: [], inscricoes: [], interesses: [], realizouComRemocao: false });
     });
     var N = pessoas.length;
     pessoas.forEach(function (p) {
@@ -212,7 +214,7 @@
           var ck = checkin[t.key] || {};
           var pres = t.dias.filter(function (dd) { return ck[dd] && ck[dd][p.k]; }).length, sem = t.diasSemRegistro.filter(function (dd) { return !(ck[dd] && ck[dd][p.k]); }).length;
           var minimo = Math.round(pres / t.dias.length * 1000) / 10, maximo = Math.round((pres + sem) / t.dias.length * 1000) / 10;
-          if (minimo >= t.pctMin) { if (!p.realizou || t.conclusao < p.realizou.data) p.realizou = { turma: t.key, data: t.conclusao }; if (!registroAtivo(r)) p.realizouComRemocao = true; }
+          if (minimo >= t.pctMin) { t.realizados++; p.realizacoes.push(t.key); /* pessoas da base que realizaram NESTA turma (mesma regra do realizado) */ if (!p.realizou || t.conclusao < p.realizou.data) p.realizou = { turma: t.key, data: t.conclusao }; if (!registroAtivo(r)) p.realizouComRemocao = true; }
           else if (maximo < t.pctMin) p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' });
           else p.naoVerificavel.push(t.key);
           return;
@@ -221,6 +223,7 @@
         if (confirmada(r)) p.inscricoes.push(t.key); else p.interesses.push(t.key);
       });
       p.situacao = p.realizou ? 'realizou' : p.inscricoes.length ? 'inscrita' : p.interesses.length ? 'interessada' : p.cadastro ? 'sem-engajamento' : 'sem-cadastro';
+      p.naoVai = !!naoVai[p.k] && p.situacao !== 'realizou';
     });
     var porSit = { realizou: 0, inscrita: 0, interessada: 0, 'sem-engajamento': 0, 'sem-cadastro': 0 };
     pessoas.forEach(function (p) { porSit[p.situacao]++; });
@@ -309,16 +312,22 @@
         compromissos.push({ dia: dd, ini: t.ini == null ? 0 : t.ini, fim: t.fim == null ? 1440 : t.fim, grupo: t.grupo, turma: t.label });
       });
     });
-    function conta(g, dia, ini, fim) { return compromissos.filter(function (c) { return c.dia === dia && (c.grupo === g || c.grupo === null) && c.ini < fim && ini < c.fim; }).length; }
+    function conta(g, dia, ini, fim) { return compromissos.filter(function (c) { return c.dia === dia && (c.grupo === g || c.grupo === null); }).length; }  /* um período de oficina por dia: mesmo dia = simultâneo, em qualquer horário */
     /* FACILITAÇÃO COMPARTILHADA (opcional, programa-config/facilitacao): os facilitadores são o recurso que limita — turma de
        técnicos usa `tecnicos`, de gestores `gestores`, sem público de cargo `aberta` (ex.: 1, 2, 2 de 2 disponíveis). No mesmo
-       dia e horário, a soma não passa de `disponiveis`. Substitui os limites por público (que tratavam técnicos e gestores
-       como se não disputassem nada). */
-    var fac = cfgP.facilitacao || null, disp = fac ? Math.floor(Number(fac.disponiveis)) : 0, compart = disp > 0;
+       dia (um período de oficina por dia), a soma não passa de `disponiveis`. Substitui os limites por público (que tratavam técnicos e gestores
+       como se não disputassem nada).
+       SEM facilitação configurada vale a regra PADRÃO da oficina (decisão da dona, 16/11/2026): técnicos até o limite de
+       turmas simultâneas de técnicos por dia; turma de gestores ou sem público de cargo (ex.: Despertar) ocupa o dia inteiro —
+       nem outra de gestores nem de técnicos no mesmo dia. É a facilitação com disponíveis = limite de técnicos, técnicos 1,
+       gestores e aberta = o dia todo. Sem limite de técnicos configurado, continua o modo antigo (sem encaixe). */
+    var facCfg = cfgP.facilitacao && Math.floor(Number(cfgP.facilitacao.disponiveis)) > 0 ? cfgP.facilitacao : null, limT = Math.floor(Number(lim.tecnicos));
+    var fac = facCfg || (limT > 0 ? { disponiveis: limT, tecnicos: 1, gestores: limT, aberta: limT, padrao: true } : null);
+    var disp = fac ? Math.floor(Number(fac.disponiveis)) : 0, compart = disp > 0;
     var custoDe = function (grupo) { var v = Math.floor(Number(grupo === 'tecnicos' ? fac.tecnicos : grupo === 'gestores' ? fac.gestores : fac.aberta)); return v > 0 ? v : 1; };
     var reservas = [];
-    function usados(dia, ini, fim) { return compromissos.concat(reservas).filter(function (c) { return c.dia === dia && c.ini < fim && ini < c.fim; }).reduce(function (s, c) { return s + custoDe(c.grupo); }, 0); }
-    if (compart) { var vistosF = {}; compromissos.forEach(function (c) { var u = usados(c.dia, c.ini, c.fim); if (u > disp && !vistosF[c.dia]) { vistosF[c.dia] = 1; alertas.push({ tipo: 'facilitacao-excedida', dia: c.dia, usados: u, disponiveis: disp }); } }); }
+    function usados(dia, ini, fim) { return compromissos.concat(reservas).filter(function (c) { return c.dia === dia; }).reduce(function (s, c) { return s + custoDe(c.grupo); }, 0); }
+    if (compart) { var vistosF = {}; compromissos.forEach(function (c) { var u = usados(c.dia, c.ini, c.fim); if (u > disp && !vistosF[c.dia]) { vistosF[c.dia] = 1; alertas.push({ tipo: 'facilitacao-excedida', dia: c.dia, usados: u, disponiveis: disp, padrao: !!fac.padrao }); } }); }
     if (!compart) GRUPOS.forEach(function (g) {
       var l = lim[g]; if (!(l > 0)) return; var vistos = {};
       compromissos.forEach(function (c) { if (c.grupo !== g && c.grupo !== null) return; var n = conta(g, c.dia, c.ini, c.fim); if (n > l && !vistos[c.dia]) { vistos[c.dia] = 1; alertas.push({ tipo: 'paralelismo-excedido', grupo: g, dia: c.dia, simultaneas: n, limite: l }); } });
@@ -402,10 +411,11 @@
     var nFat = ['capacidade', 'mobilizacao', 'calendario'].filter(function (k) { return fatores[k]; }).length;
 
     /* ---------- diretorias e gerências (gerência com menos de 5 pessoas fica agrupada) ---------- */
-    var CONTAS = ['total', 'realizou', 'inscrita', 'interessada', 'sem-engajamento', 'sem-cadastro', 'inscritosValidos', 'interessadosValidos'];
+    var CONTAS = ['total', 'realizou', 'inscrita', 'interessada', 'sem-engajamento', 'sem-cadastro', 'inscritosValidos', 'interessadosValidos', 'naoVao', 'naoVaoNoGap'];
     var novoCont = function (nome) { var o = { nome: nome }; CONTAS.forEach(function (c) { o[c] = 0; }); return o; };
     var conta = function (o, p) {
       o.total++; o[p.situacao]++;
+      if (p.naoVai) { o.naoVao++; if (!p.vaga) o.naoVaoNoGap++; }
       /* inscrição ou interesse com vaga numa turma que ainda dá para realizar até o prazo (a mesma vaga da capacidade do programa):
          nos dois casos a pessoa ainda precisa comparecer */
       if (p.situacao !== 'realizou' && p.vaga) { if (p.vagaConfirmada) o.inscritosValidos++; else o.interessadosValidos++; }
@@ -414,6 +424,10 @@
       o.pendentes = o.total - o.realizou; o.cobertura = pct1(o.realizou, o.total); o.semMobilizacao = o['sem-engajamento'] + o['sem-cadastro'];
       /* PROJEÇÃO: realizados + inscritos e interessados com vaga até o prazo, se comparecerem; GAP = quem fica sem isso */
       o.projetados = o.realizou + o.inscritosValidos + o.interessadosValidos; o.coberturaProjetada = pct1(o.projetados, o.total); o.gap = o.total - o.projetados;
+      /* SEM QUEM NÃO VAI FAZER: quem foi indicado e ainda não realizou sai do denominador (quem já realizou continua contando) */
+      o.publicoPossivel = o.total - o.naoVao; o.coberturaPossivel = pct1(o.realizou, o.publicoPossivel); o.faltaPossivel = o.publicoPossivel - o.realizou;
+      /* GAP projetado sem essas pessoas: só desconta quem está no gap (quem tem vaga já não estava) */
+      o.gapPossivel = o.gap - o.naoVaoNoGap;
       return o;
     };
     /* Agrega um recorte do público por diretoria e gerência. Todas as diretorias da base aparecem em qualquer recorte (as
@@ -516,22 +530,50 @@
         vagaAtePrazo: p.vaga ? (rotT[p.vaga] || p.vaga) + (p.vagaConfirmada ? ' (inscrição)' : ' (interesse)') : '',
         cabeEmVagaLivre: !p.vaga && p.alocavel ? (rotT[p.alocavel] || p.alocavel) : '',
         ausencias: p.ausencias.map(function (a) { return (rotT[a.turma] || a.turma) + (a.tipo === 'nao-compareceu' ? ' (não compareceu)' : ' (frequência insuficiente)'); }).join('; '),
-        faltouPendente: p.ausencias.length > 0 && p.situacao !== 'realizou' };
+        naoVaiFazer: p.naoVai,
+        faltouPendente: p.ausencias.length > 0 && p.situacao !== 'realizou',
+        /* Relatório de pessoas (nov/2026): os mesmos registros que decidem a situação, com o evento de cada turma */
+        registros: [].concat(
+          p.realizacoes.map(function (x) { return { tipo: 'realizou', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x, data: (T[x] || {}).conclusao || '' }; }),
+          p.inscricoes.map(function (x) { return { tipo: 'inscrita', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x }; }),
+          p.interesses.map(function (x) { return { tipo: 'interessada', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x }; })) };
     }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR') || (a.email < b.email ? -1 : 1); });
 
+    /* PESSOAS TREINADAS (decisão da dona, 02/12/2026): os facilitadores aparecem separados e somam no total de treinados.
+       Estar na lista de facilitadores basta (com ou sem presença em turma); cada pessoa conta uma vez (facilitador fica só
+       como facilitador, mesmo que também tenha inscrição de aluno). A cobertura da meta NÃO muda: continua só com os alunos. */
+    var listaFacil = Object.keys(facil).filter(function (k) { return facil[k]; }).map(function (k) {
+      var b = (base || {})[k] || {}, u = users[k] || {};
+      return { email: typeof facil[k] === 'string' ? facil[k] : (b.email || u.email || k), nome: b.nome || u.name || '', naBase: !!(base && base[k]), diretoria: b.diretoria || '', gerencia: b.gerencia || '' };
+    }).sort(function (a, b) { return (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'); });
+
+    /* DIVISÃO DA BASE (decisão da dona, 02/12/2026): toda pessoa da planilha cai em UMA categoria, nesta ordem —
+       Facilitador > Fez (aprovado: realizou com a frequência mínima; só inscrito não basta) > Não vai fazer (indicada com
+       motivo e sem ter feito) > Não fez (o resto). A soma das quatro = total da planilha (base vigente). */
+    var nNaoVai = pessoas.filter(function (p) { return p.naoVai; }).length;
+    var divisaoBase = { total: N + excluidosFacil, fez: real, naoVai: nNaoVai, naoFez: N - real - nNaoVai, facilitadores: excluidosFacil,
+      /* "ainda não fez" aberto pela situação (quem não vai fazer já está na linha dele; não entra aqui) */
+      naoFezPorSit: { inscrita: 0, interessada: 0, 'sem-engajamento': 0, 'sem-cadastro': 0 } };
+    pessoas.forEach(function (p) { if (p.situacao !== 'realizou' && !p.naoVai) divisaoBase.naoFezPorSit[p.situacao]++; });
+
     return {
+      divisaoBase: divisaoBase,
+      treinados: { alunos: real, facilitadores: listaFacil.length, total: real + listaFacil.length },
+      facilitadoresLista: listaFacil,
       realista: realista,
       lista: lista,
+      eventosPrograma: Object.keys(eventosPrograma).filter(function (k) { return eventosPrograma[k] && eventos[k]; }).map(function (k) { return { key: k, nome: eventos[k].nome || k, turmas: listaT.filter(function (t) { return t.eventoKey === k; }).length }; })
+        .sort(function (a, b) { return (Number((eventos[a.key] || {}).order) || 0) - (Number((eventos[b.key] || {}).order) || 0) || a.nome.localeCompare(b.nome, 'pt-BR'); }),
       hoje: hoje, prazo: prazo, N: N, margem: margem, meta: meta, faltamParaMeta: Math.max(0, meta - porSit.realizou), metaAtingida: porSit.realizou >= meta && N > 0,
       pctMeta: N ? Math.round(meta / N * 1000) / 10 : 0, composicao: composicao, excluidosFacilitadores: excluidosFacil, pendencias: pendencias, alertas: alertas, inconsistencias: inconsistencias,
       porSit: porSit, porGrupo: porGrupo, realizou: real, pendentes: pend.length,
       pct: { realizado: pct1(real, N), potencial: pct1(real + potencial, N), comVaga: pct1(real + comVaga, N), maxPlanejado: pct1(real + maxPlanejado, N), maxExpansao: pct1(real + maxExpansao, N) },
       potencial: potencial, comVaga: comVaga, gapProjetado: N - porSit.realizou - comVaga, maxPlanejado: maxPlanejado, maxExpansao: maxExpansao, deficitVagas: deficitVagas, vagasLivres: vagasLivresTotal, vagasPresas: vagasPresas,
-      cap: cap, formatos: formatos, encaixe: encaixe, uteis: uteis, primeiraData: primeiraData, indisponiveis: indisp, limites: { tecnicos: lim.tecnicos, gestores: lim.gestores }, facilitacao: compart ? { disponiveis: disp, tecnicos: custoDe('tecnicos'), gestores: custoDe('gestores'), aberta: custoDe(null) } : null, antecedencia: antecedencia,
+      cap: cap, formatos: formatos, encaixe: encaixe, uteis: uteis, primeiraData: primeiraData, indisponiveis: indisp, limites: { tecnicos: lim.tecnicos, gestores: lim.gestores }, facilitacao: compart ? { disponiveis: disp, tecnicos: custoDe('tecnicos'), gestores: custoDe('gestores'), aberta: custoDe(null), padrao: !!fac.padrao } : null, antecedencia: antecedencia,
       fatores: fatores, principal: principal, combinado: nFat >= 2, indeterminado: indeterminado,
       diretorias: diretorias, porPublico: porPublico, ausencias: aus, ausenciasPorTurma: ausPorTurma, qualidade: qualidade, evolucao: evolucao, decisoes: dec.slice(0, 3),
       turmas: listaT.map(function (t) { return { key: t.key, label: t.label, evento: t.evento, publico: t.publico, grupo: t.grupo, dias: t.dias, horario: t.horario, vagas: t.vagas, ocupacao: t.ocupacao, inscritos: t.inscritosAtivos,
-        livres: livres[t.key] || 0, valida: validas.indexOf(t) !== -1, cancelada: t.cancelada, encerrada: t.encerrada, passadaAberta: t.passadaAberta, terminaAtePrazo: t.terminaAtePrazo, comecou: t.comecou, qualidade: t.qualidade }; })
+        livres: livres[t.key] || 0, valida: validas.indexOf(t) !== -1, cancelada: t.cancelada, encerrada: t.encerrada, passadaAberta: t.passadaAberta, terminaAtePrazo: t.terminaAtePrazo, comecou: t.comecou, qualidade: t.qualidade, realizados: t.encerrada ? t.realizados : null }; })
     };
   }
 
@@ -581,7 +623,45 @@
     return out;
   }
 
-  var api = { PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
+  /* Cadastro × base: a área que a pessoa declarou no cadastro do site (fa-users.area) contra a gerência e a diretoria da
+     base oficial (o que o painel usa). Mesma ligação do painel: a chave do e-mail. Só consulta; nada é corrigido.
+     Coincide = a área do cadastro é a gerência ou a diretoria da base (sem diferença de maiúsculas, acentos e espaços). */
+  function cadastroXBase(users, pessoas) {
+    users = users || {}; pessoas = pessoas || {};
+    var norm = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase(); };
+    var out = { naBase: 0, comCadastro: 0, coincidem: 0, semArea: [], divergentes: [], pares: [] }, pares = {};
+    Object.keys(pessoas).forEach(function (k) {
+      var p = pessoas[k] || {}, u = users[k]; out.naBase++; if (!u) return; out.comCadastro++;
+      var a = norm(u.area), g = norm(p.gerencia), d = norm(p.diretoria);
+      var item = { nome: String(p.nome || u.name || '').trim(), email: p.email || u.email || '', cadastro: a, gerencia: g, diretoria: d };
+      if (!a) { out.semArea.push(item); return; }
+      if (a === g || a === d) { out.coincidem++; return; }
+      out.divergentes.push(item);
+      var pk = a + '|' + g + '|' + d; (pares[pk] = pares[pk] || { cadastro: a, gerencia: g, diretoria: d, pessoas: 0 }).pessoas++;
+    });
+    var porNome = function (x, y) { return x.nome.localeCompare(y.nome, 'pt-BR'); };
+    out.divergentes.sort(function (x, y) { return x.cadastro.localeCompare(y.cadastro, 'pt-BR') || x.diretoria.localeCompare(y.diretoria, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR') || porNome(x, y); });
+    out.semArea.sort(function (x, y) { return x.diretoria.localeCompare(y.diretoria, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR') || porNome(x, y); });
+    out.pares = Object.keys(pares).map(function (k) { return pares[k]; }).sort(function (x, y) { return y.pessoas - x.pessoas || x.cadastro.localeCompare(y.cadastro, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR'); });
+    return out;
+  }
+
+  /* Relatório de pessoas (aprovado pela dona, nov/2026): a situação considerando SÓ os eventos escolhidos, com a mesma
+     ordem de prioridade do programa (realizou > inscrita > interessada > cadastrada sem engajamento > sem cadastro) e os
+     mesmos registros (os de `lista[i].registros`, que já seguem as regras de calcular). Com todos os eventos do programa
+     escolhidos, devolve exatamente a situação do painel. `turmas` = as turmas da situação, só dos eventos escolhidos. */
+  function situacaoNosEventos(pessoa, eventosEscolhidos) {
+    var sel = {}; (eventosEscolhidos || []).forEach(function (k) { sel[k] = true; });
+    var regs = (pessoa.registros || []).filter(function (x) { return sel[x.eventoKey]; });
+    var ordem = ['realizou', 'inscrita', 'interessada'];
+    for (var i = 0; i < ordem.length; i++) {
+      var doTipo = regs.filter(function (x) { return x.tipo === ordem[i]; });
+      if (doTipo.length) return { situacao: ordem[i], turmas: doTipo.map(function (x) { return x.turma; }) };
+    }
+    return { situacao: pessoa.cadastro ? 'sem-engajamento' : 'sem-cadastro', turmas: [] };
+  }
+
+  var api = { situacaoNosEventos: situacaoNosEventos, PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, cadastroXBase: cadastroXBase, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (raiz) raiz.faProgramaCobertura = api;
 })(typeof window !== 'undefined' ? window : null);

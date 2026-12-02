@@ -15,8 +15,8 @@
   'use strict';
   var NUC = window.faProgramaCobertura;
   var NOS = ['eventos', 'turmas', 'turmas-config', 'turmas-interesse', 'turmas-checkin', 'fa-users', 'fa-gerentes', 'fa-diretores',
-    'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario'];
-  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução' };
+    'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario', 'programa-nao-participa'];
+  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas' };
   var ROT = { realizou: 'Realizou', inscrita: 'Inscrita', interessada: 'Interessada', 'sem-engajamento': 'Cadastrada sem engajamento', 'sem-cadastro': 'Sem cadastro' };
   var COR = { realizou: '#7ee2a8', inscrita: '#7af0e8', interessada: '#5aa0ee', 'sem-engajamento': '#f6be7b', 'sem-cadastro': '#ffa39b' };
   var FATOR = { capacidade: 'Capacidade insuficiente', mobilizacao: 'Mobilização insuficiente', calendario: 'Calendário insuficiente' };
@@ -24,7 +24,8 @@
   var PUBS = { todos: 'Todos', tecnicos: 'Técnicos', gestores: 'Gestores', diretores: 'Diretores', assessores: 'Assessores' };
   /* pub = filtro de público (Gaps por diretoria e Diretorias e áreas); modo = o que o bloco de gaps mostra ('gap' pessoas a
      alcançar | 'cob' cobertura %). Sobrevivem a "Atualizar dados". */
-  var st = { r: null, lidoEm: null, carregando: false, erro: null, base: null, pub: 'todos', modo: 'gap' };
+  var st = { r: null, lidoEm: null, carregando: false, erro: null, base: null, pub: 'todos', modo: 'gap',
+    rel: { ev: null, sit: null } };   /* Relatório de pessoas: eventos e situações escolhidos (null = todos); sobrevivem a "Atualizar dados" */
   function recorte(r) { return (r.porPublico && r.porPublico[st.pub]) || r.porPublico.todos; }
   function filtroPublico() {
     return '<div class="pnl-ordem" role="group" aria-label="Público" data-pnl="filtro-publico">' + Object.keys(PUBS).map(function (k) {
@@ -94,7 +95,7 @@
     var d = l.dados;
     return { hoje: hojeLocal(), eventos: d.eventos, turmas: d.turmas, config: d['turmas-config'], interesse: d['turmas-interesse'], checkin: d['turmas-checkin'],
       users: d['fa-users'], gerentes: d['fa-gerentes'], diretores: d['fa-diretores'], eventosPublico: d['eventos-publico'], turmasPublico: d['turmas-publico'],
-      publicosAtivo: l.ativo, programa: d['programa-config'] || {}, calendario: d['programa-calendario'] || {}, base: l.base };
+      publicosAtivo: l.ativo, programa: d['programa-config'] || {}, calendario: d['programa-calendario'] || {}, naoParticipa: d['programa-nao-participa'] || {}, base: l.base };
   }
   function atualizar() {
     if (st.carregando) return;
@@ -143,6 +144,52 @@
       '<text x="' + Math.min(540, Math.max(120, x(p.maxExpansao))) + '" y="26" fill="#7af0e8" text-anchor="middle">Com as que cabem ' + f1(p.maxExpansao) + '%</text>' +
       '<text x="' + Math.min(634, x(r.pctMeta)) + '" y="100" fill="#f5c518" text-anchor="end">Meta ' + f1(r.pctMeta) + '%</text></g></svg>';
   }
+  /* Segunda conta: sem quem a administração indicou que não vai fazer. O público, a meta e a capacidade não mudam. */
+  function naoVaoResumo(r) {
+    var t = r.porPublico.todos.total; if (!t.naoVao) return '';
+    return '<p class="pnl-sub" data-pnl="nao-vao">' + (t.naoVao === 1 ? '1 pessoa não vai' : t.naoVao + ' pessoas não vão') + ' fazer. ' + (t.naoVao === 1 ? 'Sem ela' : 'Sem elas') + ': <b>' + f1(t.coberturaPossivel) + '%</b> realizado, <b>' + (t.faltaPossivel === 1 ? 'falta 1 pessoa' : 'faltam ' + t.faltaPossivel + ' pessoas') + '</b></p>';
+  }
+  /* 02/12 (pedido da dona): os números de quem não vai fazer saem da tabela "Situação por diretoria" e ficam só aqui, com
+     as duas informações lado a lado e separadas — "Com todos" (o público inteiro) e "Sem quem não vai fazer". */
+  function naoVaoTabela(rec) {
+    var T = rec.total; if (!T.naoVao) return '';
+    var linha = function (o, nome, cls, neg) {
+      var b = function (x) { return neg ? '<b>' + x + '</b>' : x; };
+      var td = function (v, c, k) { return '<td class="pnl-n' + (c ? ' ' + c : '') + '"' + (neg && k ? ' data-pnl="' + k + '"' : '') + '>' + b(v) + '</td>'; };
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + (neg ? ' data-pnl="nao-vao-total"' : '') + '><td>' + nome + '</td>' +
+        td(o.total) + td(o.naoVao) + td(o.realizou) +
+        td(o.total ? f1(o.cobertura) + '%' : '—', 'pnl-nv-com pnl-nv-ini') + td(o.total - o.realizou, 'pnl-nv-com', 'nv-gap-real-total') + td(o.gap, 'pnl-nv-com', 'nv-gap-total') +
+        td(o.publicoPossivel, 'pnl-nv-sem pnl-nv-ini') + td(o.publicoPossivel ? f1(o.coberturaPossivel) + '%' : '—', 'pnl-nv-sem') + td(o.faltaPossivel, 'pnl-nv-sem', 'gap-real-possivel-total') + td(o.gapPossivel, 'pnl-nv-sem', 'gap-possivel-total') + '</tr>';
+    };
+    var th = function (c, cls, tit) { return '<th class="pnl-n' + (cls ? ' ' + cls : '') + '"' + (tit ? ' title="' + tit + '"' : '') + '>' + c + '</th>'; };
+    return '<article class="pnl-card" data-pnl="nao-vao-tabela"><h2>Com e sem quem não vai fazer' + (st.pub === 'todos' ? '' : ' · ' + esc(PUBS[st.pub])) + '</h2><div class="table-scroll-wrap"><table class="admin-table pnl-tabela pnl-tabela-nv"><thead>' +
+      '<tr class="pnl-nv-grupos"><th rowspan="2">Diretoria</th><th class="pnl-n" rowspan="2">Público</th><th class="pnl-n" rowspan="2">Não vão fazer</th><th class="pnl-n" rowspan="2">Realizou</th>' +
+      '<th colspan="3" class="pnl-nv-com pnl-nv-ini" scope="colgroup">Com todos</th><th colspan="4" class="pnl-nv-sem pnl-nv-ini" scope="colgroup">Sem quem não vai fazer</th></tr><tr>' +
+      th('Cobertura', 'pnl-nv-com pnl-nv-ini') + th('Gap (real.)', 'pnl-nv-com', 'Gap (realizado) = público − realizou') + th('Gap (proj.)', 'pnl-nv-com', 'Gap (projetado) = público − projetados') +
+      th('Público possível', 'pnl-nv-sem pnl-nv-ini') + th('Cobertura', 'pnl-nv-sem') + th('Gap (real.)', 'pnl-nv-sem', 'Gap (realizado) sem quem não vai fazer = público possível − realizou') + th('Gap (proj.)', 'pnl-nv-sem', 'Gap (projetado) sem quem não vai fazer') + '</tr></thead><tbody>' +
+      rec.diretorias.map(function (d) {
+        return linha(d, esc(d.nome)) + (podeExportar() ? d.gerenciasTodas : d.gerencias).filter(function (g) { return g.naoVao; }).map(function (g) { return linha(g, '<span class="pnl-ger-nome">' + esc(g.nome) + '</span>', 'pnl-ger'); }).join('');
+      }).join('') + linha(T, '<b>Total</b>', '', true) + '</tbody></table></div>' +
+      '<p class="pnl-nota">Não vão fazer = pessoas indicadas pela administração que ainda não realizaram; só aparecem as gerências que têm alguém indicado. <b>Com todos</b>: as contas do público inteiro (as mesmas da tabela de cima). <b>Sem quem não vai fazer</b>: público possível = público − não vão fazer; gap (realizado) = público possível − realizou; gap (projetado) = o gap projetado sem essas pessoas (quem tem vaga já não estava nele). O público, a meta e as outras contas do painel não mudam.</p></article>';
+  }
+  /* 02/12 (pedido da dona): "extremamente claro" — a planilha inteira como uma conta, de cima para baixo: cada pessoa
+     em uma linha só (Facilitador > Fez = aprovado > Não vai fazer > Ainda não fez, aberto pela situação). */
+  function contaBase(r) {
+    var d = r.divisaoBase; if (!d) return '';
+    var li = function (sinal, rot, v, k, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span><b' + (k ? ' data-pnl="' + k + '"' : '') + '>' + v + '</b></li>'; };
+    var s = d.naoFezPorSit || {};
+    return '<div class="pnl-conta" data-pnl="divisao-base"><p class="pnl-conta-tit">Quem está na planilha (base oficial)</p><ul>' +
+      li('', 'Total da planilha', d.total, 'base-total', 'pnl-conta-tot') +
+      li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez') +
+      li('+', 'Facilitadores', d.facilitadores, 'base-facilitadores') +
+      li('+', 'Não vai fazer <small>(indicado com motivo)</small>', d.naoVai, 'base-nao-vai') +
+      li('+', 'Ainda não fez', d.naoFez, 'base-nao-fez') +
+      li('', 'inscritas numa turma', s.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
+      li('', 'interessadas', s.interessada || 0, 'base-nf-interessada', 'pnl-conta-sub') +
+      li('', 'cadastradas sem engajamento', s['sem-engajamento'] || 0, 'base-nf-sem-engajamento', 'pnl-conta-sub') +
+      li('', 'sem cadastro no site', s['sem-cadastro'] || 0, 'base-nf-sem-cadastro', 'pnl-conta-sub') +
+      '</ul></div>';
+  }
   function executiva(r) {
     var c = r.cap, nec = (c.tecnicos.necessarias || 0) + (c.gestores.necessarias || 0), cabem = (c.tecnicos.abrir || 0) + (c.gestores.abrir || 0);
     var semTurma = Math.max(0, r.meta - r.realizou - r.maxExpansao), ang = r.N ? r.realizou / r.N * 314.16 : 0;
@@ -153,7 +200,9 @@
       '<circle cx="60" cy="60" r="50" fill="none" stroke="#7ee2a8" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + ang + ' 314.2" transform="rotate(-90 60 60)"/>' +
       '<text x="60" y="64" text-anchor="middle" fill="#eaf1ff" font-family="Anton, sans-serif" font-size="24">' + pct(r.realizou, r.N) + '</text></svg>' +
       '<div><div class="pnl-big"><span data-pnl="realizou">' + r.realizou + '</span> <small>de <span data-pnl="publico">' + r.N + '</span></small></div><p class="pnl-sub">pessoas do público-alvo realizaram</p>' +
-      '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>';
+      '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
+      /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
+      (r.treinados ? '<p class="pnl-sub" data-pnl="treinados">Pessoas treinadas: <b data-pnl="treinados-total">' + r.treinados.total + '</b> · alunos que realizaram <b>' + r.treinados.alunos + '</b> + facilitadores <b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b> <small>(facilitadores não entram na cobertura)</small></p>' : '') + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>' + contaBase(r);
     if (r.qualidade.alertaExecutivo) h += '<div class="pnl-alerta" data-pnl="alerta-qualidade"><b>Registro de presença:</b> ' + r.qualidade.naoVerificaveisPendentes + ' pessoas estão em turma sem check-in completo; a realização delas não pode ser verificada.</div>';
     h += linkVista('mobilizacao', 'Quem falta e em que situação') + '</article>';
     /* 2. viabilidade */
@@ -183,7 +232,7 @@
       var miolo = '<b>' + esc(x.titulo) + '</b><span>' + esc(x.texto) + '</span><span class="pnl-decisao-pe"><span class="pnl-tag">' + esc(x.tag) + '</span>' + (href ? '<span class="pnl-decisao-ir">' + esc(d[2]) + ' →</span>' : '') + '</span>';
       return '<li data-pnl-decisao="' + x.tipo + '"' + (href ? ' class="pnl-decisao--link"><a class="pnl-decisao-link" href="' + href + '">' + miolo + '</a>' : '>' + miolo) + '</li>'; }).join('') + '</ol>'
       : '<p class="admin-empty">Nenhuma decisão pendente pelos dados atuais.</p>') + '</article>';
-    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).map(function (v) { return linkVista(v, VISTAS[v]); }).join('') + '</nav>';
+    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).filter(function (v) { return v !== 'relatorio' || podeExportar(); }).map(function (v) { return linkVista(v, VISTAS[v]); }).join('') + '</nav>';
     return h;
   }
 
@@ -209,6 +258,25 @@
     if (!(m > 0)) return 0;
     for (var p = 1; ; p *= 10) { var c = p > 1 ? [2, 4, 5, 6, 8, 10] : [2, 4, 6, 8, 10]; for (var i = 0; i < c.length; i++) if (c[i] * p >= m) return c[i] * p; }
   }
+  var GAP_TIT = { gap: 'Falta alcançar', possivel: 'Falta alcançar sem quem não vai fazer', realizou: 'Realizado', potencial: 'Participação potencial', publico: 'Público' };
+  /* quem é cada número da linha da diretoria: realizado = situação realizou; potencial = não realizou e tem vaga até o prazo;
+     falta alcançar = não realizou e sem vaga até o prazo (público − realizado − potencial); sem quem não vai = falta alcançar sem
+     as pessoas indicadas */
+  function pessoasDoGap(dir, tipo) {
+    var r = st.r; if (!r || !r.lista) return [];
+    return r.lista.filter(function (p) {
+      if (p.diretoria !== dir || (st.pub !== 'todos' && p.publico !== st.pub)) return false;
+      var falta = p.situacao !== 'realizou' && !p.vagaAtePrazo;
+      return tipo === 'publico' ? true : tipo === 'realizou' ? p.situacao === 'realizou' : tipo === 'potencial' ? p.situacao !== 'realizou' && !!p.vagaAtePrazo : tipo === 'possivel' ? falta && !p.naoVaiFazer : falta;
+    });
+  }
+  function nomesDoGap(dir, tipo) {
+    var ps = pessoasDoGap(dir, tipo);
+    if (!ps.length) return '<p class="pnl-gaps-nomes-tit">' + esc(GAP_TIT[tipo]) + ' · 0</p>';
+    return '<p class="pnl-gaps-nomes-tit">' + esc(GAP_TIT[tipo]) + ' · ' + ps.length + '</p><ul class="pnl-nomes-lista pnl-gaps-nomes-lista">' + ps.map(function (p) {
+      return '<li data-sit="' + p.situacao + '">' + nomeComSelo(p.nome || p.email, p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(p.gerencia) + ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) + (p.vagaAtePrazo ? ' · ' + esc(p.vagaAtePrazo) : '') + '</span></li>';
+    }).join('') + '</ul>';
+  }
   function blocoGaps(r) {
     var rec = recorte(r), T = rec.total, modo = st.modo === 'cob' ? 'cob' : 'gap';
     var pot = function (o) { return o.projetados - o.realizou; };
@@ -224,19 +292,27 @@
     var fim = linkVista('diretorias', 'Todas as diretorias e gerências' + (st.pub === 'todos' ? '' : ' (' + PUBS[st.pub].toLowerCase() + ')')) + '</article>';
     if (!T.total) return h + '<p class="admin-empty" data-pnl="gaps-vazio">Nenhuma pessoa ' + (st.pub === 'todos' ? '' : 'do público ' + PUBS[st.pub] + ' ') + 'na base oficial.</p>' + fim;
     if (modo === 'gap') {
+      /* 02/12 (pedido da dona): para a administração geral (quem vê nomes no painel), cada número da diretoria abre a lista
+         de quem são as pessoas — as mesmas que o núcleo contou (r.lista no recorte do público). */
+      var verNomes = podeExportar();
+      var num = function (d, tipo, valor, forte) {
+        if (!verNomes) return forte ? '<strong>' + valor + '</strong>' : '<b>' + valor + '</b>';
+        return '<button type="button" class="pnl-gaps-num' + (forte ? ' pnl-gaps-num--apoio' : '') + '" data-pnl-gap-ver="' + esc(d.nome) + '|' + tipo + '" aria-expanded="false" aria-label="' + esc(d.nome) + ': ver ' + GAP_TIT[tipo].toLowerCase() + ' (' + valor + ')">' + valor + '</button>';
+      };
       var max = escalaGap(Math.max.apply(null, rec.diretorias.map(function (d) { return d.gap; }).concat([0])));
       /* espaço reservado para o número na ponta da barra, pelo tamanho do maior número */
       var res = (String(max).length * 0.62 + 0.8).toFixed(2) + 'rem';
       h += '<div class="pnl-gaps-resumo" data-pnl="gaps-total"><b>' + T.gap + '</b><span class="pnl-gaps-rt">' + (T.gap === 1 ? 'pessoa falta' : 'pessoas faltam') + ' alcançar ' + ENTRE[st.pub] + '</span>' +
-        '<span class="pnl-gaps-rs">de ' + T.total + ' · ' + T.realizou + ' ' + (T.realizou === 1 ? 'realizou' : 'realizaram') + ' · ' + pot(T) + ' com participação potencial</span></div>' +
+        '<span class="pnl-gaps-rs">de ' + T.total + ' · ' + T.realizou + ' ' + (T.realizou === 1 ? 'realizou' : 'realizaram') + ' · ' + pot(T) + ' com participação potencial</span>' + (T.naoVao ? '<span class="pnl-gaps-rs" data-pnl="gaps-possivel">Sem quem não vai fazer (' + T.naoVao + '): <strong>' + T.gapPossivel + '</strong></span>' : '') + '</div>' +
         '<div class="pnl-gaps-lista" data-pnl="gaps-linhas" data-escala="' + max + '" style="--pnl-res:' + res + '"><div class="pnl-gaps-lin pnl-gaps-cab" aria-hidden="true"><span>Diretoria</span><span>Falta alcançar (pessoas)' +
         (max ? '<span class="pnl-gaps-eixo" data-pnl="gaps-eixo"><span style="left:0">0</span><span style="left:50%">' + max / 2 + '</span><span style="left:100%">' + max + '</span></span>' : '') + '</span></div>' +
         dirs.map(function (x) {
           var d = x.d; if (!d.total) return vazia(x);
-          return abre(x) + sigla(d) + '<span class="pnl-gaps-gbar" role="img" aria-label="' + esc(d.nome) + ': faltam alcançar ' + d.gap + ' de ' + d.total + '"><i style="width:calc((100% - var(--pnl-res)) * ' + (max ? d.gap / max : 0) + ')"></i><b>' + d.gap + '</b></span>' +
-            '<span class="pnl-gaps-apoio">Realizado <strong>' + d.realizou + '</strong> · Participação potencial <strong>' + pot(d) + '</strong> · Público <strong>' + d.total + '</strong></span></div>';
+          return abre(x) + sigla(d) + '<span class="pnl-gaps-gbar"><i role="img" aria-label="' + esc(d.nome) + ': faltam alcançar ' + d.gap + ' de ' + d.total + '" style="width:calc((100% - var(--pnl-res)) * ' + (max ? d.gap / max : 0) + ')"></i>' + num(d, 'gap', d.gap) + '</span>' +
+            '<span class="pnl-gaps-apoio">Realizado ' + num(d, 'realizou', d.realizou, true) + ' · Participação potencial ' + num(d, 'potencial', pot(d), true) + ' · Público ' + num(d, 'publico', d.total, true) + '</span>' + (d.naoVao ? '<span class="pnl-gaps-apoio" data-pnl-gap-possivel="' + d.gapPossivel + '">Sem quem não vai fazer (' + d.naoVao + '): ' + num(d, 'possivel', d.gapPossivel, true) + '</span>' : '') +
+            (verNomes ? '<div class="pnl-gaps-nomes" data-pnl-gap-nomes-de="' + esc(d.nome) + '" hidden></div>' : '') + '</div>';
         }).join('') + '</div>' +
-        '<p class="pnl-nota" data-pnl="gaps-exemplo">Falta alcançar = público − realizado − participação potencial (inscrição ou interesse com vaga numa turma que termina até o prazo). Toque na sigla para ver as gerências.</p>';
+        '<p class="pnl-nota" data-pnl="gaps-exemplo">Falta alcançar = público − realizado − participação potencial (inscrição ou interesse com vaga numa turma que termina até o prazo).' + (T.naoVao ? ' Sem quem não vai fazer = o mesmo número descontando as pessoas indicadas pela administração; quem tem vaga já não estava nele.' : '') + ' Toque na sigla para ver as gerências' + (verNomes ? '; nos números, para ver quem são as pessoas' : '') + '.</p>';
       return h + fim;
     }
     /* divisor da cobertura do recorte: entre a última diretoria abaixo dela e a primeira no nível dela ou acima */
@@ -262,6 +338,10 @@
   function podeExportar() { var A = window.faAuth, s = A && A.getSession(); return !!(s && A.isAdmin(s.email)); }
   /* pub: recorte da exportação (só Diretorias e áreas passa o filtro de público; as outras consultas exportam todos). */
   function rotuloExportar(pub) { return 'Exportar Excel com os nomes' + (pub && pub !== 'todos' ? ' (' + PUBS[pub].toLowerCase() + ')' : ''); }
+  /* 02/12 (pedido da dona): o selo "não vai fazer" fica NA MESMA LINHA do nome, em destaque — antes era uma linha discreta
+     entre dois nomes e não dava para saber de quem era */
+  function seloNaoVai(p) { return p.naoVaiFazer ? '<span class="pnl-selo-naovai" data-pnl-nao-vai>não vai fazer</span>' : ''; }
+  function nomeComSelo(nome, p) { return '<span class="pnl-nome-linha"><span>' + esc(nome) + '</span>' + seloNaoVai(p) + '</span>'; }
   function botaoExportar(pub) {
     return podeExportar() ? '<div class="pnl-exportar"><button type="button" class="btn" data-pnl="exportar" data-pub="' + (pub || 'todos') + '">' + rotuloExportar(pub) + '</button><span class="pnl-nota" data-pnl="exportar-msg" role="status"></span></div>' : '';
   }
@@ -276,8 +356,8 @@
   }
   /* Abas: Todas + uma por categoria do painel. Devolvida pronta para gravar (e conferível nos testes). */
   function planilhaExportacao(r, pub) {
-    var cab = ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Público', 'Situação', 'Realizou em', 'Data da realização', 'Inscrição em', 'Interesse em', 'Vaga até o prazo', 'Cabe em vaga livre de', 'Ausências'];
-    var linha = function (p) { return [p.nome, p.email, p.diretoria, p.gerencia, PUB_NOME[p.publico] || p.publico, SIT_NOME[p.situacao] || p.situacao, p.realizouEm, p.realizouData ? br(p.realizouData) + '/' + p.realizouData.slice(0, 4) : '', p.inscricoes, p.interesses, p.vagaAtePrazo, p.cabeEmVagaLivre, p.ausencias]; };
+    var cab = ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Público', 'Situação', 'Realizou em', 'Data da realização', 'Inscrição em', 'Interesse em', 'Vaga até o prazo', 'Cabe em vaga livre de', 'Ausências', 'Não vai fazer'];
+    var linha = function (p) { return [p.nome, p.email, p.diretoria, p.gerencia, PUB_NOME[p.publico] || p.publico, SIT_NOME[p.situacao] || p.situacao, p.realizouEm, p.realizouData ? br(p.realizouData) + '/' + p.realizouData.slice(0, 4) : '', p.inscricoes, p.interesses, p.vagaAtePrazo, p.cabeEmVagaLivre, p.ausencias, p.naoVaiFazer ? 'Sim' : '']; };
     var doRecorte = !pub || pub === 'todos' ? r.lista : r.lista.filter(function (p) { return p.publico === pub; });
     var so = function (f) { return doRecorte.filter(f).map(linha); };
     return [
@@ -289,7 +369,16 @@
       ['Realizaram', so(function (p) { return p.situacao === 'realizou'; })],
       ['Faltaram e seguem pendentes', so(function (p) { return p.faltouPendente; })],
       ['Com ausência (histórico)', so(function (p) { return !!p.ausencias; })]
-    ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; });
+    ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; }).concat(
+      /* 02/12: aba dos facilitadores (fora do público; somam no total de treinados) — só no arquivo de todos os públicos */
+      /* 02/12 (pedido da dona): a planilha inteira, uma linha por pessoa, com a categoria da conta "Quem está na planilha" */
+      (!pub || pub === 'todos') && r.divisaoBase ? [{ nome: 'Planilha por categoria', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Categoria', 'Situação', 'Turma'],
+        linhas: r.lista.map(function (p) {
+          var cat = p.situacao === 'realizou' ? 'Fez' : p.naoVaiFazer ? 'Não vai fazer' : 'Ainda não fez';
+          return [p.nome, p.email, p.diretoria, p.gerencia, cat, SIT_NOME[p.situacao] || p.situacao, p.realizouEm || p.inscricoes || p.interesses || ''];
+        }).concat((r.facilitadoresLista || []).filter(function (f) { return f.naBase; }).map(function (f) { return [f.nome, f.email, f.diretoria, f.gerencia, 'Facilitador', '', '']; })) }] : []).concat(
+      (!pub || pub === 'todos') && r.facilitadoresLista && r.facilitadoresLista.length ? [{ nome: 'Facilitadores', cab: ['Nome', 'E-mail', 'Na base oficial'],
+        linhas: r.facilitadoresLista.map(function (f) { return [f.nome, f.email, f.naBase ? 'Sim' : 'Não']; }) }] : []);
   }
   function exportar(btn) {
     var msg = document.querySelector('[data-pnl="exportar-msg"]'), r = st.r, pub = btn.getAttribute('data-pub') || 'todos';
@@ -299,16 +388,107 @@
     carregarXlsx(function (erro) {
       if (erro || !window.XLSX) { fim('Não foi possível gerar o arquivo agora. Tente de novo.'); return; }
       try {
-        var X = window.XLSX, wb = X.utils.book_new();
-        planilhaExportacao(r, pub).forEach(function (a) {
-          var ws = X.utils.aoa_to_sheet([a.cab].concat(a.linhas));
-          ws['!cols'] = a.cab.map(function (c, i) { return { wch: Math.min(48, Math.max.apply(null, [String(c).length + 2].concat(a.linhas.map(function (l) { return String(l[i] == null ? '' : l[i]).length + 2; })))) }; });
-          ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: a.linhas.length, c: a.cab.length - 1 } }) };
-          X.utils.book_append_sheet(wb, ws, a.nome);
-        });
-        X.writeFile(wb, 'painel-programa-pessoas-' + (pub === 'todos' ? '' : pub + '-') + r.hoje + '.xlsx');
+        gravarXlsx(planilhaExportacao(r, pub), 'painel-programa-pessoas-' + (pub === 'todos' ? '' : pub + '-') + r.hoje + '.xlsx');
         fim('Arquivo gerado com os dados lidos em ' + (st.lidoEm ? new Date(st.lidoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—') + '.');
       } catch (e) { fim('Não foi possível gerar o arquivo agora. Tente de novo.'); }
+    });
+  }
+  function gravarXlsx(abas, arquivo) {
+    var X = window.XLSX, wb = X.utils.book_new();
+    abas.forEach(function (a) {
+      var ws = X.utils.aoa_to_sheet([a.cab].concat(a.linhas));
+      ws['!cols'] = a.cab.map(function (c, i) { return { wch: Math.min(48, Math.max.apply(null, [String(c).length + 2].concat(a.linhas.map(function (l) { return String(l[i] == null ? '' : l[i]).length + 2; })))) }; });
+      ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: a.linhas.length, c: a.cab.length - 1 } }) };
+      X.utils.book_append_sheet(wb, ws, a.nome);
+    });
+    X.writeFile(wb, arquivo);
+  }
+
+  /* ---------- Relatório de pessoas (#painel?v=relatorio; só admin geral) ----------
+     Escolhe eventos do programa e situações. A situação de cada pessoa considera SÓ os eventos marcados
+     (faProgramaCobertura.situacaoNosEventos: mesma ordem e mesmos registros do painel). Com todos os eventos marcados, é a
+     situação do painel. A tela e o Excel saem da mesma lista (relDados). */
+  var REL_SITS = ['realizou', 'inscrita', 'interessada', 'sem-engajamento', 'sem-cadastro'];
+  function relEventos(r) {
+    var todos = r.eventosPrograma.map(function (e) { return e.key; });
+    return st.rel.ev === null ? todos : st.rel.ev.filter(function (k) { return todos.indexOf(k) >= 0; });
+  }
+  function relSituacoes() { return st.rel.sit === null ? REL_SITS.slice() : st.rel.sit.slice(); }
+  function relTrocarSituacao(s) {
+    if (s === 'todas') { st.rel.sit = null; return; }
+    var atual = relSituacoes(), i = atual.indexOf(s);
+    if (st.rel.sit === null) atual = [s];   /* com "Todas" ligado, tocar numa situação mostra só ela */
+    else if (i >= 0) atual.splice(i, 1); else atual.push(s);
+    st.rel.sit = atual.length === REL_SITS.length ? null : REL_SITS.filter(function (x) { return atual.indexOf(x) >= 0; });
+  }
+  function relDados(r) {
+    var ev = relEventos(r), sits = relSituacoes(), cont = {};
+    REL_SITS.forEach(function (x) { cont[x] = 0; });
+    var todas = ev.length ? r.lista.map(function (p) { var s = NUC.situacaoNosEventos(p, ev); cont[s.situacao]++; return { p: p, sit: s.situacao, turmas: s.turmas }; }) : [];
+    return { ev: ev, sits: sits, cont: cont, linhas: todas.filter(function (x) { return sits.indexOf(x.sit) >= 0; }) };
+  }
+  function relRedesenhar(focoSel) {
+    render();
+    var alvo = focoSel && document.querySelector(focoSel); if (alvo) alvo.focus({ preventScroll: true });
+  }
+  function relatorio(r) {
+    if (!podeExportar()) return '<article class="pnl-card"><h2>Relatório de pessoas</h2><p class="pnl-nota">O relatório com nomes é só da administração geral.</p></article>';
+    var d = relDados(r), nomesEv = {}; r.eventosPrograma.forEach(function (e) { nomesEv[e.key] = e.nome; });
+    var todasSits = st.rel.sit === null, todosEv = st.rel.ev === null;
+    var h = '<article class="pnl-card" data-pnl="relatorio"><h2>Escolha os eventos e as situações</h2>' +
+      '<p class="pnl-nota">A situação considera só os eventos marcados: quem realizou outro evento aparece pela situação que tem nestes. Com todos os eventos marcados, é a mesma situação do painel.</p>' +
+      '<fieldset class="pnl-rel-eventos" data-pnl="rel-eventos"><legend>Eventos do programa</legend>' +
+      '<div class="pnl-ordem pnl-rel-acoes"><button type="button" class="btn btn--sm" data-pnl-rel-todos="sim"' + (todosEv ? ' disabled' : '') + '>Marcar todos</button><button type="button" class="btn btn--sm" data-pnl-rel-todos="nao"' + (d.ev.length ? '' : ' disabled') + '>Desmarcar todos</button></div>' +
+      r.eventosPrograma.map(function (e) { return '<label class="pnl-rel-check"><input type="checkbox" data-pnl-rel-ev="' + esc(e.key) + '"' + (d.ev.indexOf(e.key) >= 0 ? ' checked' : '') + ' /> ' + esc(e.nome) + ' <small>(' + e.turmas + (e.turmas === 1 ? ' turma' : ' turmas') + ')</small></label>'; }).join('') +
+      '</fieldset>' +
+      '<div class="pnl-rel-sits"><span class="pnl-rel-rot" id="pnlRelSitRot">Situações</span><div class="pnl-ordem" role="group" aria-labelledby="pnlRelSitRot" data-pnl="rel-situacoes">' +
+      '<button type="button" class="btn btn--sm" data-pnl-rel-sit="todas" aria-pressed="' + todasSits + '">Todas (' + (d.ev.length ? r.lista.length : 0) + ')</button>' +
+      REL_SITS.map(function (x) { return '<button type="button" class="btn btn--sm" data-pnl-rel-sit="' + x + '" aria-pressed="' + (!todasSits && d.sits.indexOf(x) >= 0) + '"><span class="pnl-rel-cor" style="background:' + COR[x] + '" aria-hidden="true"></span>' + esc(SIT_NOME[x]) + ' (' + d.cont[x] + ')</button>'; }).join('') +
+      '</div></div>';
+    if (!d.ev.length) return h + '<p class="pnl-nota" role="status" data-pnl="rel-contagem">Marque pelo menos um evento.</p></article>';
+    if (!d.sits.length) return h + '<p class="pnl-nota" role="status" data-pnl="rel-contagem">Escolha pelo menos uma situação.</p></article>';
+    var qtd = function (n) { return n + (n === 1 ? ' pessoa' : ' pessoas'); }, nomeDe = function (x) { return x.p.nome || x.p.email || ''; };
+    var grupos = {}; d.linhas.forEach(function (x) { var dd = x.p.diretoria && x.p.diretoria !== '—' ? x.p.diretoria : ''; (grupos[dd] = grupos[dd] || []).push(x); });
+    var dirs = Object.keys(grupos).sort(function (a, b) { return (!a) - (!b) || a.localeCompare(b, 'pt-BR'); });
+    h += '<p class="pnl-rel-total" role="status" data-pnl="rel-contagem"><b>' + qtd(d.linhas.length) + '</b> · ' + esc(todosEv ? 'todos os eventos do programa' : d.ev.map(function (k) { return nomesEv[k]; }).join(', ')) + '</p>';
+    h += botaoRelatorio();
+    h += d.linhas.length ? '<div class="pnl-mob-lista" data-pnl="rel-lista">' + dirs.map(function (dd) {
+      var gs = grupos[dd].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
+      return '<section class="pnl-mob-grupo"><h4>' + esc(dd || 'Sem diretoria na base') + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (x) {
+        var ger = x.p.gerencia && x.p.gerencia !== '—' ? x.p.gerencia : 'sem gerência na base';
+        return '<li data-sit="' + x.sit + '"><span>' + esc(nomeDe(x)) + '</span><span class="pnl-nomes-sit" style="border-color:' + COR[x.sit] + '">' + esc(SIT_NOME[x.sit]) + ' · ' + esc(ger) + (x.turmas.length ? ' · ' + esc(x.turmas.join('; ')) : '') + '</span></li>';
+      }).join('') + '</ul></section>';
+    }).join('') + '</div>' : '<p class="pnl-nota">Nenhuma pessoa nesta combinação.</p>';
+    return h + '</article>';
+  }
+  function botaoRelatorio() {
+    return '<div class="pnl-exportar"><button type="button" class="btn" data-pnl="rel-exportar">Exportar Excel deste relatório</button><span class="pnl-nota" data-pnl="rel-exportar-msg" role="status"></span></div>';
+  }
+  /* Duas abas: as pessoas (as mesmas da tela, na mesma ordem) e os filtros usados. */
+  function planilhaRelatorio(r) {
+    var d = relDados(r), nomesEv = {}; r.eventosPrograma.forEach(function (e) { nomesEv[e.key] = e.nome; });
+    var nomeDe = function (x) { return x.p.nome || x.p.email || ''; };
+    var linhas = d.linhas.slice().sort(function (a, b) { return (a.p.diretoria || '').localeCompare(b.p.diretoria || '', 'pt-BR') || nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); })
+      .map(function (x) { return [x.p.nome, x.p.email, x.p.diretoria, x.p.gerencia, PUB_NOME[x.p.publico] || x.p.publico, SIT_NOME[x.sit] || x.sit, x.turmas.join('; ')]; });
+    return [
+      { nome: 'Relatório', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Público', 'Situação nos eventos escolhidos', 'Turmas (nos eventos escolhidos)'], linhas: linhas },
+      { nome: 'Filtros', cab: ['Filtro', 'Valor'], linhas: [
+        ['Eventos', st.rel.ev === null ? 'Todos os eventos do programa' : d.ev.map(function (k) { return nomesEv[k]; }).join('; ')],
+        ['Situações', st.rel.sit === null ? 'Todas' : d.sits.map(function (x) { return SIT_NOME[x]; }).join('; ')],
+        ['Pessoas', String(linhas.length)],
+        ['Dados lidos em', st.lidoEm ? new Date(st.lidoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'],
+        ['Regra', 'A situação considera só os eventos escolhidos, na ordem realizou > inscrita > interessada > cadastrada sem engajamento > sem cadastro.']] }
+    ];
+  }
+  function exportarRelatorio(btn) {
+    var msg = document.querySelector('[data-pnl="rel-exportar-msg"]'), r = st.r, rot = btn.textContent;
+    var fim = function (t) { btn.disabled = false; btn.textContent = rot; if (msg) msg.textContent = t || ''; };
+    if (!r || !r.lista || !podeExportar()) return;
+    btn.disabled = true; btn.textContent = 'Gerando…'; if (msg) msg.textContent = '';
+    carregarXlsx(function (erro) {
+      if (erro || !window.XLSX) { fim('Não foi possível gerar o arquivo agora. Tente de novo.'); return; }
+      try { gravarXlsx(planilhaRelatorio(r), 'painel-relatorio-pessoas-' + r.hoje + '.xlsx'); fim('Arquivo gerado com os dados lidos em ' + (st.lidoEm ? new Date(st.lidoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—') + '.'); }
+      catch (e) { fim('Não foi possível gerar o arquivo agora. Tente de novo.'); }
     });
   }
   function GRUPOS_TXT(re) {
@@ -321,16 +501,18 @@
     /* colunas de situação: inscrita e interessada somadas numa só (as duas ainda precisam comparecer; a soma fecha o público) */
     var COLS = [['realizou', 'Realizou'], ['insInt', 'Inscrita ou interessada'], ['sem-engajamento', 'Cadastrada sem engajamento'], ['sem-cadastro', 'Sem cadastro']];
     var val = function (o, c) { return c === 'insInt' ? o.inscrita + o.interessada : o[c]; };
-    var rec = recorte(r), nomes = podeExportar(), nCol = 2 + COLS.length + 3;
+    var rec = recorte(r), nomes = podeExportar(), nv = rec.total.naoVao > 0, nCol = 2 + COLS.length + 4;  /* 02/12: as colunas de quem não vai fazer ficam só na tabela de baixo */
     var h = '<article class="pnl-card" data-pnl="diretorias"><h2>Situação por diretoria' + (st.pub === 'todos' ? '' : ' · ' + esc(PUBS[st.pub])) + '</h2>' + filtroPublico() +
       '<div class="table-scroll-wrap"><table class="admin-table pnl-tabela"><thead><tr><th>Diretoria</th><th class="pnl-n">Público</th>' +
-      COLS.map(function (c) { return '<th class="pnl-n">' + c[1] + '</th>'; }).join('') + '<th class="pnl-n">Cobertura (realizado)</th><th class="pnl-n" title="Com inscritos e interessados">Projetada</th><th class="pnl-n" title="Pessoas sem inscrição nem interesse">Gap</th></tr></thead><tbody>';
+      COLS.map(function (c) { return '<th class="pnl-n">' + c[1] + '</th>'; }).join('') + '<th class="pnl-n">Cobertura (realizado)</th><th class="pnl-n" title="Com inscritos e interessados">Projetada</th><th class="pnl-n" title="Público − realizou">Gap (realizado)</th><th class="pnl-n" title="Público − realizados − inscritos e interessados com vaga">Gap (projetado)</th></tr></thead><tbody>';
+    /* Dois gaps (pedido da dona, 14/11): o do realizado (quem ainda não realizou) e o do projetado (quem falta mesmo
+       contando inscritos e interessados com vaga) — cada um ao lado da sua cobertura. */
     // A mesma linha serve para a diretoria, para cada gerência dela (que abre logo abaixo, com as mesmas colunas) e para o total.
     var linha = function (o, nome, attrs, neg) {
       var b = function (x) { return neg ? '<b>' + x + '</b>' : x; };
       var cor = !o.total || neg ? '' : ' style="background:' + (o.cobertura < 15 ? 'rgba(255,59,48,.30)' : o.cobertura < 30 ? 'rgba(246,190,123,.25)' : 'rgba(126,226,168,.18)') + '"';
       return '<tr' + attrs + '><td>' + nome + '</td><td class="pnl-n">' + b(o.total) + '</td>' + COLS.map(function (c) { return '<td class="pnl-n">' + b(val(o, c[0])) + '</td>'; }).join('') +
-        '<td class="pnl-n"' + cor + '>' + b(o.total ? f1(o.cobertura) + '%' : '—') + '</td><td class="pnl-n"' + (neg ? ' data-pnl="proj-total"' : '') + '>' + b(o.total ? f1(o.coberturaProjetada) + '%' : '—') + '</td><td class="pnl-n"' + (neg ? ' data-pnl="gap-total"' : '') + '>' + b(o.gap) + '</td></tr>';
+        '<td class="pnl-n"' + cor + '>' + b(o.total ? f1(o.cobertura) + '%' : '—') + '</td><td class="pnl-n"' + (neg ? ' data-pnl="proj-total"' : '') + '>' + b(o.total ? f1(o.coberturaProjetada) + '%' : '—') + '</td><td class="pnl-n"' + (neg ? ' data-pnl="gap-real-total"' : '') + '>' + b(o.total - o.realizou) + '</td><td class="pnl-n"' + (neg ? ' data-pnl="gap-total"' : '') + '>' + b(o.gap) + '</td></tr>';
     };
     var ordemSit = Object.keys(ROT);
     var pessoasDe = function (dir, ger) {
@@ -344,13 +526,18 @@
         if (!nomes) { h += linha(g, '<span class="pnl-ger-nome">' + esc(g.nome) + '</span>', ' class="pnl-ger" data-pnl-ger="' + i + '" hidden'); return; }
         var id = i + '-' + j, ps = pessoasDe(d.nome, g.nome);
         h += linha(g, '<button type="button" class="pnl-ger-nome pnl-ger-abrir" data-pnl-nomes="' + id + '" aria-expanded="false"><span aria-hidden="true">▸</span> ' + esc(g.nome) + '</button>', ' class="pnl-ger" data-pnl-ger="' + i + '" hidden');
-        h += '<tr class="pnl-nomes" data-pnl-nomes-de="' + id + '" data-pnl-nomes-dir="' + i + '" hidden><td colspan="' + nCol + '"><ul class="pnl-nomes-lista">' + ps.map(function (p) {
-          return '<li data-sit="' + p.situacao + '"><span>' + esc(p.nome || p.email) + '</span><span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(SIT_NOME[p.situacao] || p.situacao) + (p.inscricoes || p.interesses ? ' · ' + esc(p.inscricoes || p.interesses) : '') + '</span></li>'; }).join('') + '</ul></td></tr>';
+        /* Agrupadas por situação (na ordem das colunas), com o nome em ordem alfabética dentro de cada grupo. */
+        h += '<tr class="pnl-nomes" data-pnl-nomes-de="' + id + '" data-pnl-nomes-dir="' + i + '" hidden><td colspan="' + nCol + '"><div class="pnl-nomes-grupos">' + ordemSit.map(function (s) {
+          var doGrupo = ps.filter(function (p) { return p.situacao === s; }); if (!doGrupo.length) return '';
+          return '<section class="pnl-nomes-sitgrupo" data-pnl-nomes-sit="' + s + '"><h4 style="border-color:' + COR[s] + '">' + esc(SIT_NOME[s] || s) + ' · ' + doGrupo.length + '</h4><ul class="pnl-nomes-lista">' + doGrupo.map(function (p) {
+            var turma = p.inscricoes || p.interesses;
+            return '<li data-sit="' + p.situacao + '">' + nomeComSelo(p.nome || p.email, p) + (turma ? '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(turma) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
+        }).join('') + '</div></td></tr>';
       });
     });
     h += linha(rec.total, '<b>Total</b>', '', true) + '</tbody></table></div>' +
-      '<p class="pnl-nota">Cada pessoa aparece numa situação só; as linhas somam o público' + (st.pub === 'todos' ? '' : ' de ' + PUBS[st.pub].toLowerCase()) + '. Projetada = realizados + inscritos e interessados com vaga numa turma que termina até o prazo, se comparecerem com a frequência mínima (interesse ainda precisa da confirmação; inscrição em turma depois do prazo, em turma passada sem encerrar ou em andamento sem chance de atingir o mínimo não entra). Gap = público − projetados. Toque na diretoria para ver as gerências, com as mesmas colunas' +
-      (nomes ? '; toque na gerência para ver as pessoas e a situação de cada uma.' : '; gerências com menos de 5 pessoas aparecem agrupadas.') + '</p>' + botaoExportar(st.pub) + '</article>';
+      '<p class="pnl-nota">Cada pessoa aparece numa situação só; as linhas somam o público' + (st.pub === 'todos' ? '' : ' de ' + PUBS[st.pub].toLowerCase()) + '. Gap (realizado) = público − realizou; Gap (projetado) = público − projetados' + (nv ? ' (as contas sem quem não vai fazer estão na tabela abaixo)' : '') + '. Projetada = realizados + inscritos e interessados com vaga numa turma que termina até o prazo, se comparecerem com a frequência mínima (interesse ainda precisa da confirmação; inscrição em turma depois do prazo, em turma passada sem encerrar ou em andamento sem chance de atingir o mínimo não entra). Toque na diretoria para ver as gerências, com as mesmas colunas' +
+      (nomes ? '; toque na gerência para ver as pessoas e a situação de cada uma.' : '; gerências com menos de 5 pessoas aparecem agrupadas.') + '</p>' + botaoExportar(st.pub) + '</article>' + naoVaoTabela(rec);
     return h;
   }
   /* Mobilização: cada número leva às pessoas dele (só admin geral, como a exportação; convidados ficam com os números).
@@ -391,7 +578,7 @@
         var gs = grupos[d].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
         return '<section class="pnl-mob-grupo" data-pnl-mob-grupo="' + esc(d || '-') + '"><h4>' + esc(rotDir(d)) + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (p) {
           var turma = p.inscricoes || p.interesses, ger = p.gerencia && p.gerencia !== '—' ? p.gerencia : 'sem gerência na base';
-          return '<li data-sit="' + p.situacao + '"><span>' + esc(nomeDe(p)) + '</span><span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span>' + (cat === 'interessada' ? linksConfirmar(p) : '') + '</li>'; }).join('') + '</ul></section>';
+          return '<li data-sit="' + p.situacao + '">' + nomeComSelo(nomeDe(p), p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span>' + (cat === 'interessada' ? linksConfirmar(p) : '') + '</li>'; }).join('') + '</ul></section>';
       }).join('');
   }
   function mobilizacao(r) {
@@ -425,13 +612,37 @@
       r.ausenciasPorTurma.map(function (x) { return '<tr><td>' + esc(x.turma) + '</td><td class="pnl-n">' + x.ausencias + '</td><td>' + ({ completo: 'completo', parcial: 'incompleto', 'sem-registro': 'sem check-in' }[x.qualidade] || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
     return h + botaoExportar() + '</article>';
   }
+  var AJUDA_CAP = {
+    pendentes: 'Pessoas do público que ainda não realizaram a formação.',
+    comInscricao: 'Pendentes com inscrição confirmada numa turma planejada: a vaga já é delas.',
+    comVaga: 'Pendentes que já ocupam uma vaga numa turma planejada, por inscrição confirmada ou por interesse registrado.',
+    alocaveis: 'Pendentes sem vaga própria que ainda caberiam nas vagas livres das turmas planejadas, respeitando quem pode entrar em cada turma (regras de entrada).',
+    maximo: 'O máximo de pendentes que as turmas já planejadas conseguem atender: os que têm vaga própria mais os que cabem nas vagas livres.',
+    deficitVagas: 'Pendentes que ficam sem lugar mesmo enchendo todas as turmas planejadas (pendentes − máximo). É o que falta para chegar a 100% do público.',
+    margemUsada: 'Quantas pessoas deste público a margem configurada no ADMIN deixa de fora da meta (a margem é quantas pessoas do público podem não realizar sem comprometer a meta). Ela é descontada do déficit de vagas, primeiro no público com o maior déficit. Com margem 0, a meta é 100% e o déficit para a meta é igual ao déficit de vagas.',
+    deficitMeta: 'Pessoas que ainda precisam de vaga para a meta ser atingida: déficit de vagas − margem aplicada. São elas que as turmas extras precisam cobrir.',
+    necessarias: 'Turmas novas precisas para cobrir o déficit para a meta: o déficit dividido pelas vagas por turma do formato deste público, arredondado para cima.',
+    cabem: 'Quantas turmas novas ainda cabem nos dias úteis livres até a data final, pela regra do calendário (um período por dia; no máximo 2 turmas de técnicos juntas; gestores e turmas sem público de cargo sozinhas no dia). "(pelo menos)" quando o cálculo não é exato.',
+    abrir: 'O menor entre as turmas necessárias e as que cabem: o que dá para abrir de fato até a data final.',
+    deficitCalendario: 'Turmas que faltam para chegar à meta e que não cabem mais no calendário (necessárias − a abrir). Acima de 0, a meta não é alcançável só abrindo turmas: seria preciso estender a data, aumentar as vagas por turma ou ter mais facilitação.',
+    'realista-esperado': 'Quantos pendentes devem realizar nas turmas planejadas se a ocupação real for a configurada no ADMIN (e não 100%): o máximo nas turmas planejadas × a ocupação.',
+    'realista-falta': 'Quantos ainda faltariam para a meta nesse cenário: pendentes − margem aplicada − os que realizam pelo cenário realista.',
+    'realista-turmasExtras': 'Turmas novas precisas para cobrir os que faltariam, contando que cada turma nova também só enche pela ocupação configurada (vagas por turma × ocupação).'
+  };
   function capacidade(r) {
     var c = r.cap, h = '<article class="pnl-card"><h2>Do déficit de vagas ao déficit de calendário</h2><div class="table-scroll-wrap"><table class="admin-table pnl-tabela"><thead><tr><th></th><th class="pnl-n">Técnicos</th><th class="pnl-n">Gestores</th><th class="pnl-n">Diretores</th><th class="pnl-n">Assessores</th></tr></thead><tbody>';
     var L = [['Pendentes', 'pendentes'], ['Com vaga por inscrição confirmada', 'comInscricao'], ['Com vaga própria (inscrição ou interesse)', 'comVaga'], ['Cabem nas vagas livres (pelas regras de entrada)', 'alocaveis'],
       ['Máximo nas turmas planejadas', 'maximo'], ['Déficit de vagas (para 100%)', 'deficitVagas'], ['Margem aplicada', 'margemUsada'], ['Déficit para a meta', 'deficitMeta'], ['Turmas extras necessárias (para a meta)', 'necessarias'], ['Turmas novas que cabem no calendário', 'cabem'], ['Turmas a abrir (necessárias que cabem)', 'abrir'], ['Déficit de calendário (turmas)', 'deficitCalendario']];
-    L.forEach(function (l) { var v = function (g) { var x = c[g][l[1]]; return x == null ? 'indeterminado' : x + (l[1] === 'cabem' && x != null && !c[g].cabemExato ? ' (pelo menos)' : ''); }; h += '<tr><td>' + l[0] + '</td>' + ['tecnicos', 'gestores', 'diretores', 'assessores'].map(function (g) { return '<td class="pnl-n">' + ((g === 'diretores' || g === 'assessores') && /necessarias|cabem|abrir|deficitCalendario/.test(l[1]) ? '—' : v(g)) + '</td>'; }).join('') + '</tr>'; });
+    /* ⓘ por linha (17/11, pedido dela): a explicação fica numa linha escondida logo abaixo, uma aberta por vez — o mesmo
+       componente das ajudas de campo do ADMIN (.ajuda-campo-btn / .ajuda-campo). */
+    var rotulo = function (txt, k) { return '<td><span class="pnl-rotulo-ajuda">' + esc(txt) + ' <button type="button" class="ajuda-campo-btn" data-pnl-ajuda="' + k + '" aria-expanded="false" aria-controls="pnlAjuda-' + k + '" aria-label="Explicação: ' + esc(txt) + '" title="Explicação">ⓘ</button></span></td>'; };
+    var explicacao = function (k) { return '<tr class="pnl-ajuda-linha" data-pnl-ajuda-de="' + k + '" hidden><td colspan="5"><div class="ajuda-campo" id="pnlAjuda-' + k + '" role="note"><p>' + AJUDA_CAP[k] + '</p><button type="button" class="ajuda-campo-fechar" data-pnl-ajuda-fecha="' + k + '">Fechar explicação</button></div></td></tr>'; };
+    L.forEach(function (l) {
+      var v = function (g) { var x = c[g][l[1]]; return x == null ? 'indeterminado' : x + (l[1] === 'cabem' && x != null && !c[g].cabemExato ? ' (pelo menos)' : ''); };
+      h += '<tr>' + rotulo(l[0], l[1]) + ['tecnicos', 'gestores', 'diretores', 'assessores'].map(function (g) { return '<td class="pnl-n">' + ((g === 'diretores' || g === 'assessores') && /necessarias|cabem|abrir|deficitCalendario/.test(l[1]) ? '—' : v(g)) + '</td>'; }).join('') + '</tr>' + explicacao(l[1]);
+    });
     if (r.realista) [['Realista (' + r.realista.ocupacao + '%): realizam nas turmas planejadas', 'esperado'], ['Realista: faltariam', 'falta'], ['Realista: turmas extras', 'turmasExtras']].forEach(function (l) {
-      h += '<tr class="pnl-realista-linha" data-pnl="realista-' + l[1] + '"><td>' + esc(l[0]) + '</td>' + ['tecnicos', 'gestores', 'diretores', 'assessores'].map(function (g) { var x = r.realista.porGrupo[g][l[1]]; return '<td class="pnl-n">' + ((g === 'diretores' || g === 'assessores') && l[1] === 'turmasExtras' ? '—' : x == null ? 'indeterminado' : x) + '</td>'; }).join('') + '</tr>';
+      h += '<tr class="pnl-realista-linha" data-pnl="realista-' + l[1] + '">' + rotulo(l[0], 'realista-' + l[1]) + ['tecnicos', 'gestores', 'diretores', 'assessores'].map(function (g) { var x = r.realista.porGrupo[g][l[1]]; return '<td class="pnl-n">' + ((g === 'diretores' || g === 'assessores') && l[1] === 'turmasExtras' ? '—' : x == null ? 'indeterminado' : x) + '</td>'; }).join('') + '</tr>' + explicacao('realista-' + l[1]);
     });
     var semPrev = ['diretores', 'assessores'].filter(function (g) { return c[g] && c[g].semTurmaPrevista > 0; });
     h += '</tbody></table></div><p class="pnl-nota">Vagas livres = vagas − registros ativos (interesse e inscrição, inclusive de quem está fora da base): nenhuma vaga ocupada no sistema é liberada pelo cálculo. ' + (r.vagasPresas ? r.vagasPresas + ' vagas estão presas por inscrição duplicada.' : '') + ' Diretores e assessores não entram em turma de técnicos nem de gestores: só em turma sem público de cargo; turma extra só é estimada para técnicos e gestores.' + (semPrev.length ? ' <b>Sem turma prevista: ' + semPrev.map(function (g) { return c[g].semTurmaPrevista + ' ' + NOMEG[g]; }).join(' e ') + '.</b>' : '') + '</p></article>';
@@ -440,19 +651,21 @@
     var opcoes = function (vals) { return '<option value="">Todos</option>' + vals.filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (v) { return '<option>' + esc(v) + '</option>'; }).join(''); };
     var filtro = function (id, rot, campo, vals) { return '<div class="avp-filtro"><label class="avp-filtro-rotulo" for="pnlF' + id + '">' + rot + '</label><select class="avp-select" id="pnlF' + id + '" data-pnl-filtro="' + campo + '">' + opcoes(vals) + '</select></div>'; };
     h += '<article class="pnl-card" data-pnl="turmas-programa"><h2>Turmas do programa</h2><div class="avp-filters">' + filtro('Ev', 'Evento', 'ev', r.turmas.map(function (t) { return t.evento || '—'; })) + filtro('Pub', 'Público', 'pub', r.turmas.map(pubDe)) + filtro('Sit', 'Situação', 'sit', r.turmas.map(sitDe)) +
-      '</div><p class="pnl-nota" data-pnl="turmas-contagem" aria-live="polite">' + r.turmas.length + ' de ' + r.turmas.length + ' turmas</p><div class="table-scroll-wrap"><table class="admin-table pnl-tabela"><thead><tr><th>Evento</th><th>Turma</th><th>Datas</th><th>Público</th><th class="pnl-n">Vagas</th><th class="pnl-n">Ocupação</th><th class="pnl-n">Livres</th><th>Situação</th></tr></thead><tbody>' +
+      '</div><p class="pnl-nota" data-pnl="turmas-contagem" aria-live="polite">' + r.turmas.length + ' de ' + r.turmas.length + ' turmas</p><div class="table-scroll-wrap"><table class="admin-table pnl-tabela"><thead><tr><th>Evento</th><th>Turma</th><th>Datas</th><th>Público</th><th class="pnl-n">Vagas</th><th class="pnl-n">Ocupação</th><th class="pnl-n" title="Pessoas da base que realizaram nesta turma (frequência mínima atingida)">Realizaram</th><th class="pnl-n">Livres</th><th>Situação</th></tr></thead><tbody>' +
       r.turmas.map(function (t) {
         var sit = sitDe(t);
-        return '<tr data-ev="' + esc(t.evento || '—') + '" data-pub="' + esc(pubDe(t)) + '" data-sit="' + esc(sit) + '"><td data-pnl="turma-evento">' + esc(t.evento || '—') + '</td><td>' + esc(t.label) + '</td><td>' + t.dias.map(br).join(', ') + (t.horario ? ' · ' + esc(t.horario) : '') + '</td><td>' + esc(pubDe(t)) + '</td><td class="pnl-n">' + (t.vagas || '—') + '</td><td class="pnl-n">' + t.ocupacao + '</td><td class="pnl-n">' + (t.valida ? t.livres : '—') + '</td><td>' + sit + '</td></tr>';
+        return '<tr data-ev="' + esc(t.evento || '—') + '" data-pub="' + esc(pubDe(t)) + '" data-sit="' + esc(sit) + '"><td data-pnl="turma-evento">' + esc(t.evento || '—') + '</td><td>' + esc(t.label) + '</td><td>' + t.dias.map(br).join(', ') + (t.horario ? ' · ' + esc(t.horario) : '') + '</td><td>' + esc(pubDe(t)) + '</td><td class="pnl-n">' + (t.vagas || '—') + '</td><td class="pnl-n">' + t.ocupacao + '</td><td class="pnl-n" data-pnl="turma-realizados">' + (t.realizados == null ? '—' : t.realizados) + '</td><td class="pnl-n">' + (t.valida ? t.livres : '—') + '</td><td>' + sit + '</td></tr>';
       }).join('') + '</tbody></table></div></article>';
     h += calendario(r);
     var al = r.alertas.filter(function (a) { return /paralelismo|facilitacao|horario|indisponivel|vagas|lotacao|conflito|datas/.test(a.tipo); });
     if (al.length) h += '<article class="pnl-card"><h2>Alertas de planejamento</h2><ul class="pnl-lista">' + al.map(function (a) { return '<li>' + esc(textoAlerta(a)) + '</li>'; }).join('') + '</ul></article>';
     var f = r.formatos;
     h += '<article class="pnl-card"><h2>Premissas desta simulação</h2><ul class="pnl-lista">' +
-      (r.facilitacao ? '<li data-pnl="premissa-facilitacao">Facilitadores disponíveis: <b>' + r.facilitacao.disponiveis + '</b> ao mesmo tempo. Turma de técnicos usa <b>' + r.facilitacao.tecnicos + '</b>, de gestores <b>' + r.facilitacao.gestores + '</b>, sem público de cargo <b>' + r.facilitacao.aberta + '</b>. Simultâneo = mesmo dia com horários que se sobrepõem.</li>' +
+      (r.facilitacao && r.facilitacao.padrao ? '<li data-pnl="premissa-dia">Um período de oficina por dia: até <b>' + r.facilitacao.disponiveis + '</b> turmas de técnicos no mesmo dia (em qualquer horário); turma de gestores ou sem público de cargo (ex.: Despertar) ocupa o dia inteiro — nem outra de gestores nem de técnicos no mesmo dia.</li>' +
+        '<li>Turmas extras de gestores são encaixadas primeiro; as de técnicos, no que sobra. Para outro número de facilitadores, configure a facilitação compartilhada em ADMIN › Painel do Programa.</li>'
+      : r.facilitacao ? '<li data-pnl="premissa-facilitacao">Facilitadores disponíveis: <b>' + r.facilitacao.disponiveis + '</b> ao mesmo tempo. Turma de técnicos usa <b>' + r.facilitacao.tecnicos + '</b>, de gestores <b>' + r.facilitacao.gestores + '</b>, sem público de cargo <b>' + r.facilitacao.aberta + '</b>. Simultâneo = mesmo dia, em qualquer horário (há um período de oficina por dia).</li>' +
         '<li>Turmas extras de gestores são encaixadas primeiro; as de técnicos, no que sobra (técnicos e gestores disputam os mesmos facilitadores).</li>'
-      : '<li>Turmas simultâneas: até <b>' + (r.limites.tecnicos || '—') + '</b> de técnicos e <b>' + (r.limites.gestores || '—') + '</b> de gestores. Simultâneo = mesmo dia com horários que se sobrepõem.</li>' +
+      : '<li>Turmas simultâneas: até <b>' + (r.limites.tecnicos || '—') + '</b> de técnicos e <b>' + (r.limites.gestores || '—') + '</b> de gestores. Simultâneo = mesmo dia, em qualquer horário (há um período de oficina por dia).</li>' +
         '<li>Premissa: turmas de técnicos e de gestores não disputam os mesmos facilitadores e salas (configure a facilitação compartilhada em ADMIN se disputam).</li>') +
       (r.margem ? '<li>Margem de ' + r.margem + ' pessoas: a meta é ' + r.meta + ' (público ' + r.N + ' − margem). A margem reduz primeiro o déficit do público que tem o maior déficit.</li>' : '') +
       ['tecnicos', 'gestores'].map(function (g) { var x = f[g]; return '<li>Turma nova de ' + NOMEG[g] + ': ' + (x ? x.encontros + ' encontros em dias úteis seguidos, ' + esc(x.horario) + ', ' + x.vagas + ' vagas (' + (x.origem === 'configurado' ? 'formato configurado no ADMIN' : 'como a turma mais recente, ' + esc(x.ref)) + ').' : 'sem formato: configure no ADMIN.') + '</li>'; }).join('') +
@@ -462,7 +675,8 @@
   }
   function textoAlerta(a) {
     switch (a.tipo) {
-      case 'facilitacao-excedida': return 'Já planejado: ' + a.usados + ' facilitadores necessários ao mesmo tempo em ' + brAno(a.dia) + ' (disponíveis: ' + a.disponiveis + ').';
+      case 'facilitacao-excedida': if (a.padrao) return 'Já planejado: mais turmas do que o dia comporta em ' + brAno(a.dia) + ' (até ' + a.disponiveis + ' de técnicos por dia; gestores ou sem público de cargo, sozinhas no dia).';
+        return 'Já planejado: ' + a.usados + ' facilitadores necessários ao mesmo tempo em ' + brAno(a.dia) + ' (disponíveis: ' + a.disponiveis + ').';
       case 'paralelismo-excedido': return 'Já planejado: ' + a.simultaneas + ' turmas de ' + NOMEG[a.grupo] + ' ao mesmo tempo em ' + brAno(a.dia) + ' (limite ' + a.limite + ').';
       case 'turma-sem-horario': return a.turma + ': sem horário registrado (conta como o dia inteiro ocupado).';
       case 'encontro-em-dia-indisponivel': return a.turma + ': encontro em ' + brAno(a.dia) + ', dia sem expediente cadastrado.';
@@ -477,8 +691,12 @@
     if (!r.uteis.length) return '<article class="pnl-card"><h2>Calendário útil</h2><p class="pnl-nota">Sem dias úteis entre a primeira data possível e o prazo.</p></article>';
     var marca = {}; function m(dia, txt, cls, qt, dica) { (marca[dia] = marca[dia] || []).push('<span class="pnl-t ' + cls + '" title="' + esc((qt ? qt.titulo + ' · ' : '') + (dica || txt)) + '">' + (qt ? '<b class="pnl-t-qt" data-pnl="cal-ocupacao">' + esc(qt.curto) + '</b> ' : '') + esc(txt) + '</span>'); }
     var temCancelada = false;
+    /* início: a semana da primeira turma (as já realizadas também aparecem, esmaecidas como os dias que passaram) */
+    var inicioIso = r.primeiraData;
     r.turmas.forEach(function (t) {
-      if (t.encerrada) return;
+      var d0 = !t.cancelada && (t.dias || []).slice().sort()[0];
+      if (d0 && d0 < inicioIso) inicioIso = d0;
+      var fim = t.encerrada ? ' · encerrada' : '';
       // Turma cancelada continua no calendário, riscada e marcada, para não parecer dia livre nem turma que conta.
       if (t.cancelada) { (t.dias || []).forEach(function (d) { temCancelada = true; m(d, 'Cancelada · ' + t.label, 'pnl-t--cancel'); }); return; }
       // Interessados + inscritos (registros ativos) sobre as vagas, para ver de relance quanto cada turma já tem.
@@ -488,20 +706,24 @@
       var ds = t.dias.slice().sort(), n = ds.length, cls = t.grupo === 'gestores' ? 'pnl-t--g' : 'pnl-t--t';
       ds.forEach(function (d, i) {
         var enc = n > 1 ? ' · ' + (i + 1) + 'º de ' + n : '';
-        m(d, t.label + enc + (t.horario ? ' · ' + t.horario : ''), cls + (i ? ' pnl-t--cont' : ''), i ? null : qt, (t.evento ? t.evento + ' · ' : '') + t.label + enc + (t.horario ? ' · ' + t.horario : '') + (i ? ' (mesmas pessoas do 1º encontro: ' + qt.curto + ')' : ''));
+        m(d, t.label + enc + (t.horario ? ' · ' + t.horario : ''), cls + (i ? ' pnl-t--cont' : ''), i ? null : qt, (t.evento ? t.evento + ' · ' : '') + t.label + enc + (t.horario ? ' · ' + t.horario : '') + (i ? ' (mesmas pessoas do 1º encontro: ' + qt.curto + ')' : '') + fim);
       });
     });
     ['tecnicos', 'gestores'].forEach(function (g) { (r.cap[g].turmasAbrir || []).forEach(function (dias, i) { dias.forEach(function (d) { m(d, 'Nova ' + (g === 'gestores' ? 'G' : 'T') + (i + 1), g === 'gestores' ? 'pnl-t--ng' : 'pnl-t--nt'); }); }); });
-    var ini = new Date(+r.primeiraData.slice(0, 4), +r.primeiraData.slice(5, 7) - 1, +r.primeiraData.slice(8)); ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7));
+    var ini = new Date(+inicioIso.slice(0, 4), +inicioIso.slice(5, 7) - 1, +inicioIso.slice(8)); ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7));
     var h = '<article class="pnl-card" data-pnl="calendario"><h2>Calendário útil até ' + br(r.prazo) + ' (simulação)</h2>' +
       '<div class="pnl-cal-visao" role="group" aria-label="Turmas simuladas no calendário"><button type="button" class="btn btn--sm" data-pnl-sim="com" aria-pressed="true">Com simulação</button><button type="button" class="btn btn--sm" data-pnl-sim="sem" aria-pressed="false">Sem simulação</button></div>' +
       '<div class="table-scroll-wrap"><div class="pnl-cal">' + ['seg', 'ter', 'qua', 'qui', 'sex'].map(function (x) { return '<div class="pnl-cal-cab">' + x + '</div>'; }).join('');
+    /* semana inteiramente anterior à primeira data possível e sem nenhuma turma não aparece (o calendário não vira agosto a dezembro) */
+    var semana = '', semTurma = true, passada = true;
     for (var x = new Date(ini); ; x.setDate(x.getDate() + 1)) {
       var w = x.getDay(), iso = x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
-      if (iso > r.prazo && w === 1) break;
+      if (w === 1) { if (!(semTurma && passada)) h += semana; semana = ''; semTurma = true; passada = true; if (iso > r.prazo) break; }
       if (w === 0 || w === 6) continue;
       var ind = r.indisponiveis[iso], fora = iso < r.primeiraData || iso > r.prazo;
-      h += '<div class="pnl-dia' + (ind ? ' pnl-dia--ind' : '') + (fora ? ' pnl-dia--fora' : '') + '"><b>' + br(iso) + '</b>' + (ind ? '<span class="pnl-nota">' + esc(ind) + '</span>' : '') + (marca[iso] || []).join('') + '</div>';
+      if (marca[iso]) semTurma = false;
+      if (iso >= r.primeiraData) passada = false;
+      semana += '<div class="pnl-dia' + (ind ? ' pnl-dia--ind' : '') + (fora ? ' pnl-dia--fora' : '') + '"><b>' + br(iso) + '</b>' + (ind ? '<span class="pnl-nota">' + esc(ind) + '</span>' : '') + (marca[iso] || []).join('') + '</div>';
     }
     return h + '</div></div><div class="pnl-leg"><span><i class="pnl-t--t"></i>Turma de técnicos</span><span><i class="pnl-t--g"></i>Turma de gestores</span><span class="pnl-leg-sim"><i class="pnl-t--nt"></i>Nova de técnicos (simulada)</span><span class="pnl-leg-sim"><i class="pnl-t--ng"></i>Nova de gestores (simulada)</span><span><i class="pnl-dia--ind"></i>Dia sem expediente</span><span><b class="pnl-t-qt">18/20</b>&nbsp;interessados + inscritos / vagas (só no 1º encontro; "2º de 5" = mesma turma, mesmas pessoas)</span>' + (temCancelada ? '<span data-pnl="leg-cancelada"><i class="pnl-t--cancel"></i>Turma cancelada (não conta)</span>' : '') + '</div></article>';
   }
@@ -545,17 +767,42 @@
     else {
       if (r.pendencias.length) h += avisoPendencias(r);
       if (r.composicao && !r.composicao.fecha) h += '<div class="pnl-alerta" role="alert" data-pnl="composicao"><b>A conta do público não fecha.</b> Total configurado: ' + r.composicao.total + '. Situação não ativa ' + r.composicao.situacaoInativa + ' + cargo não compatível ' + r.composicao.cargoIncompativel + ' + base importada ' + r.composicao.base + (r.composicao.facilitadores ? ' (público ' + r.composicao.publico + ' + ' + r.composicao.facilitadores + ' facilitador' + (r.composicao.facilitadores === 1 ? '' : 'es') + ')' : '') + ' = ' + r.composicao.soma + ' (diferença de ' + Math.abs(r.composicao.diferenca) + ' pessoa' + (Math.abs(r.composicao.diferenca) === 1 ? '' : 's') + '). Confira a base importada e os parâmetros em ADMIN › Painel do Programa.</div>';
-      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao })[v](r);
+      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio })[v](r);
     }
     el.innerHTML = h;
     aplicarFoco();
   }
 
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var b = document.querySelector('[data-pnl-ajuda][aria-expanded="true"]'), lin = b && document.querySelector('[data-pnl-ajuda-de="' + b.getAttribute('data-pnl-ajuda') + '"]');
+    if (!b) return;
+    if (lin) lin.hidden = true;
+    b.setAttribute('aria-expanded', 'false'); b.focus();
+  });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pnl="atualizar"]');
     if (b && $('page-painel') && !$('page-painel').hidden) { e.preventDefault(); atualizar(); return; }
     var sim = e.target.closest && e.target.closest('[data-pnl-sim]');
     if (sim) { var cal = sim.closest('[data-pnl="calendario"]'), sem = sim.getAttribute('data-pnl-sim') === 'sem'; if (cal) { cal.classList.toggle('pnl-cal--sem-sim', sem); cal.querySelectorAll('[data-pnl-sim]').forEach(function (b) { b.setAttribute('aria-pressed', (b.getAttribute('data-pnl-sim') === 'sem') === sem ? 'true' : 'false'); }); } return; }
+    var aj = e.target.closest && e.target.closest('[data-pnl-ajuda], [data-pnl-ajuda-fecha]');
+    if (aj) {
+      e.preventDefault();
+      var chave = aj.getAttribute('data-pnl-ajuda') || aj.getAttribute('data-pnl-ajuda-fecha'), abrir = aj.hasAttribute('data-pnl-ajuda') && aj.getAttribute('aria-expanded') !== 'true';
+      document.querySelectorAll('[data-pnl-ajuda][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); var lin = document.querySelector('[data-pnl-ajuda-de="' + b.getAttribute('data-pnl-ajuda') + '"]'); if (lin) lin.hidden = true; });
+      var botao = document.querySelector('[data-pnl-ajuda="' + chave + '"]'), linha = document.querySelector('[data-pnl-ajuda-de="' + chave + '"]');
+      if (abrir && linha) { linha.hidden = false; botao.setAttribute('aria-expanded', 'true'); } else if (!abrir && botao && aj !== botao) botao.focus();
+      return;
+    }
+    var gv = e.target.closest && e.target.closest('[data-pnl-gap-ver]');
+    if (gv) {
+      /* um número aberto por diretoria: tocar no aberto fecha; tocar noutro troca a lista */
+      var lin = gv.closest('.pnl-gaps-lin'), caixa = lin && lin.querySelector('[data-pnl-gap-nomes-de]'), par = gv.getAttribute('data-pnl-gap-ver').split('|'), abrirG = gv.getAttribute('aria-expanded') !== 'true';
+      if (!caixa) return;
+      lin.querySelectorAll('[data-pnl-gap-ver]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+      if (abrirG) { caixa.innerHTML = nomesDoGap(par[0], par[1]); caixa.hidden = false; gv.setAttribute('aria-expanded', 'true'); } else { caixa.hidden = true; caixa.innerHTML = ''; }
+      return;
+    }
     var ab = e.target.closest && e.target.closest('[data-pnl-abrir]');
     if (ab) {
       var aberto = ab.getAttribute('aria-expanded') !== 'true', di = ab.getAttribute('data-pnl-abrir'); ab.setAttribute('aria-expanded', aberto ? 'true' : 'false'); ab.firstChild.textContent = aberto ? '▾' : '▸';
@@ -586,10 +833,23 @@
       var nb = document.querySelector('[data-pnl-modo="' + st.modo + '"]'); if (nb) nb.focus({ preventScroll: true });
       return;
     }
+    var rs = e.target.closest && e.target.closest('[data-pnl-rel-sit]');
+    if (rs) { relTrocarSituacao(rs.getAttribute('data-pnl-rel-sit')); relRedesenhar('[data-pnl-rel-sit="' + rs.getAttribute('data-pnl-rel-sit') + '"]'); return; }
+    var rt = e.target.closest && e.target.closest('[data-pnl-rel-todos]');
+    if (rt) { st.rel.ev = rt.getAttribute('data-pnl-rel-todos') === 'sim' ? null : []; relRedesenhar('[data-pnl-rel-todos="' + rt.getAttribute('data-pnl-rel-todos') + '"]'); return; }
+    var rx = e.target.closest && e.target.closest('[data-pnl="rel-exportar"]');
+    if (rx) { e.preventDefault(); exportarRelatorio(rx); return; }
     var ex = e.target.closest && e.target.closest('[data-pnl="exportar"]');
     if (ex) { e.preventDefault(); exportar(ex); return; }
     var a = e.target.closest && e.target.closest('[data-pnl-admin]');
     if (a) { e.preventDefault(); location.hash = '#admin'; setTimeout(function () { var t = document.querySelector('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]'); if (t) t.click(); }, 300); }
+  });
+  /* Relatório de pessoas: marcar ou desmarcar um evento refaz a situação de todos (só nos eventos marcados). */
+  document.addEventListener('change', function (e) {
+    var cb = e.target.closest && e.target.closest('[data-pnl-rel-ev]'); if (!cb || !st.r) return;
+    var marcados = []; document.querySelectorAll('[data-pnl-rel-ev]').forEach(function (x) { if (x.checked) marcados.push(x.getAttribute('data-pnl-rel-ev')); });
+    st.rel.ev = marcados.length === st.r.eventosPrograma.length ? null : marcados;
+    relRedesenhar('[data-pnl-rel-ev="' + cb.getAttribute('data-pnl-rel-ev') + '"]');
   });
   /* Filtro Diretoria da lista de pessoas da Mobilização: mostra só o grupo escolhido (vazio = todos). */
   document.addEventListener('change', function (e) {
@@ -618,5 +878,5 @@
 
   function init() { primeiraLeitura(); }
   if (window.faRouter && window.faRouter.onPageInit) window.faRouter.onPageInit('painel', init);
-  window.faPainelPrograma = { atualizar: atualizar, _estado: function () { return st; }, _escalaGap: escalaGap, _evolucao: evolucao, _planilha: function (pub) { return st.r ? planilhaExportacao(st.r, pub) : null; } };
+  window.faPainelPrograma = { atualizar: atualizar, _estado: function () { return st; }, _escalaGap: escalaGap, _evolucao: evolucao, _planilha: function (pub) { return st.r ? planilhaExportacao(st.r, pub) : null; }, _relatorio: function () { return st.r ? planilhaRelatorio(st.r) : null; } };
 })();

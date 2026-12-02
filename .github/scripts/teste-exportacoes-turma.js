@@ -16,6 +16,9 @@
  *   6. nenhum erro de JavaScript não tratado;
  *   8. a frequência mínima é o parâmetro do EVENTO (aqui 50%): o CSV da turma diz "Atingiu critério (50%)" e "Sim" com 1 de 2;
  *   9. Excel "Turmas e parâmetros": evento sem o campo de lista de espera aparece "Aceita lista de espera = Sim" (como no site);
+ *  11. "Estado atual": colunas "Frequência mínima" (a do evento) e "Resultado" — Aprovado/Reprovado só para inscrito em
+ *      turma já realizada (aqui TURMA Z, dias passados, mínimo 50%: 1 de 2 = Aprovado, 0 de 2 = Reprovado); turma futura
+ *      ou quem não é inscrito sai em branco;
  *  10. "Tirar da lista" → turma como Inscrita tira a inscrição da pessoa em outra turma (com aviso), como o Confirmar;
  *   7. "📊 Turmas e parâmetros": Excel com as abas Turmas (uma linha por turma, com os parâmetros dela e do evento) e
  *      Eventos (uma linha por evento) — sem pessoas: nenhum nome nem e-mail, só contagens. */
@@ -30,11 +33,12 @@ const BASE  = process.env.FA_BASE_URL || 'http://127.0.0.1:8811';
 const FALSO = fs.readFileSync(path.join(__dirname, 'firebase-falso.js'), 'utf8');
 const chave = (e) => e.toLowerCase().replace(/[@.]/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 64);
 
-const ADM = 'adm@previ.com.br', P1 = 'presente@previ.com.br', ESP = 'na.fila@previ.com.br';
+const ADM = 'adm@previ.com.br', P1 = 'presente@previ.com.br', ESP = 'na.fila@previ.com.br', APR = 'aprovada@previ.com.br', REP = 'reprovada@previ.com.br';
 const COLS = ['Turma', 'Data da turma', 'Horário', 'Sala', 'Público'];
 
 function banco() {
-  const users = { [chave(ADM)]: { name: 'ADMIN', email: ADM, area: 'INFOR' }, [chave(P1)]: { name: 'PRESENTE UM', email: P1, area: 'GECAT' }, [chave(ESP)]: { name: 'NA FILA', email: ESP, area: 'GECAT' } };
+  const users = { [chave(ADM)]: { name: 'ADMIN', email: ADM, area: 'INFOR' }, [chave(P1)]: { name: 'PRESENTE UM', email: P1, area: 'GECAT' }, [chave(ESP)]: { name: 'NA FILA', email: ESP, area: 'GECAT' },
+    [chave(APR)]: { name: 'APROVADA', email: APR, area: 'GEBEN' }, [chave(REP)]: { name: 'REPROVADA', email: REP, area: 'GEBEN' } };
   return {
     'fa-users': users, 'fa-admins': { [chave(ADM)]: { email: ADM, name: 'ADMIN' } }, 'fa-diretores': {}, 'fa-facilitadores': {}, 'fa-gerentes': {},
     'fa-users-log': {}, 'fa-progress': {}, 'fa-reset-signal': {},
@@ -45,16 +49,19 @@ function banco() {
     },
     turmas: {
       tX: { label: 'TURMA X', eventoKey: 'evX', order: 1, dias: ['2027-11-05', '2027-11-03'], horarioInicio: '09:30', horarioFim: '12:00', sala: 'Sala de Treinamento GETHO' },
-      tY: { label: 'TURMA Y', eventoKey: 'evY', order: 2, dias: ['2027-12-01'] }
+      tY: { label: 'TURMA Y', eventoKey: 'evY', order: 2, dias: ['2027-12-01'] },
+      tZ: { label: 'TURMA Z', eventoKey: 'evX', order: 3, dias: ['2026-11-04', '2026-11-02'] }   /* já realizada (dias passados) */
     },
     'turmas-interesse': {
       tX: { [chave(P1)]: { name: 'PRESENTE UM', email: P1, area: 'GECAT', status: 'inscrito', confirmedByAdmin: ADM, removed: false, date: '2026-10-20T10:00:00.000Z' },
         [chave(ESP)]: { name: 'NA FILA', email: ESP, area: 'GECAT', status: 'inscrito', confirmedByAdmin: ADM, removed: false, date: '2026-10-20T11:00:00.000Z' } },
-      tY: { [chave(P1)]: { name: 'PRESENTE UM', email: P1, area: 'GECAT', status: 'interessado', removed: false, date: '2026-10-21T10:00:00.000Z' } }
+      tY: { [chave(P1)]: { name: 'PRESENTE UM', email: P1, area: 'GECAT', status: 'interessado', removed: false, date: '2026-10-21T10:00:00.000Z' } },
+      tZ: { [chave(APR)]: { name: 'APROVADA', email: APR, area: 'GEBEN', status: 'inscrito', confirmedByAdmin: ADM, removed: false, date: '2026-10-25T10:00:00.000Z' },
+        [chave(REP)]: { name: 'REPROVADA', email: REP, area: 'GEBEN', status: 'inscrito', confirmedByAdmin: ADM, removed: false, date: '2026-10-25T11:00:00.000Z' } }
     },
     'turmas-interesse-log': { tX: { [chave(P1)]: { l1: { name: 'PRESENTE UM', email: P1, area: 'GECAT', action: 'registrado', date: '2026-10-20T10:00:00.000Z' } } } },
-    'turmas-config': { tX: { finalizada: true } },
-    'turmas-checkin': { tX: { '2027-11-03': { [chave(P1)]: { name: 'PRESENTE UM', source: 'qr' } } } },
+    'turmas-config': { tX: { finalizada: true }, tZ: { finalizada: true } },
+    'turmas-checkin': { tX: { '2027-11-03': { [chave(P1)]: { name: 'PRESENTE UM', source: 'qr' } } }, tZ: { '2026-11-02': { [chave(APR)]: { name: 'APROVADA', source: 'qr' } } } },
     'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {},
     'turmas-sorteio': { tX: { s1: { ganhadores: [{ name: 'PRESENTE UM', email: P1 }], quando: '2026-10-22T10:00:00.000Z', sorteadoPorNome: 'ADMIN' } } },
     avaliacoes: {}, pedidos: {}, holocron: {}
@@ -120,6 +127,12 @@ function lerCsv(texto) {
     anota('1. Estado atual: os valores da turma', valoresX(lx), JSON.stringify(lx));
     anota('1. Estado atual: frequência "1 de 2 (50%)", nunca "1/2"', lx['Frequência'] === '1 de 2 (50%)', lx['Frequência']);
     anota('1. Estado atual: evento sem "Quem participa" sai como "Empregados"; turma sem sala, sala vazia', ly['Público'] === 'Empregados' && ly['Sala'] === '' && ly['Horário'] === '09:00–13:00', JSON.stringify(ly));
+    const za = estado.linhas.find((l) => l.Turma === 'TURMA Z' && l.Nome === 'APROVADA') || {}, zr = estado.linhas.find((l) => l.Turma === 'TURMA Z' && l.Nome === 'REPROVADA') || {};
+    anota('11. Estado atual: colunas "Frequência mínima" e "Resultado" no fim', JSON.stringify(estado.cab.slice(-3)) === JSON.stringify(['Frequência', 'Frequência mínima', 'Resultado']), estado.cab.join(' | '));
+    anota('11. turma realizada, mínimo do evento 50%: 1 de 2 = Aprovado, 0 de 2 = Reprovado',
+      za['Frequência'] === '1 de 2 (50%)' && za['Frequência mínima'] === '50%' && za.Resultado === 'Aprovado' && zr['Frequência'] === '0 de 2 (0%)' && zr.Resultado === 'Reprovado', JSON.stringify([za, zr]));
+    anota('11. turma futura e quem não é inscrito: Resultado em branco; evento sem mínimo = 75%',
+      lx.Resultado === '' && ly.Resultado === '' && ly['Frequência mínima'] === '75%', JSON.stringify([lx.Resultado, ly.Resultado, ly['Frequência mínima']]));
 
     /* 7. Turmas e parâmetros (Excel, sem pessoas) */
     {
@@ -129,7 +142,7 @@ function lerCsv(texto) {
       const wb = XLSX.read(fs.readFileSync(arq), { type: 'buffer' }); fs.unlinkSync(arq);
       const tur = XLSX.utils.sheet_to_json(wb.Sheets.Turmas || {}, { defval: '' }), evs = XLSX.utils.sheet_to_json(wb.Sheets.Eventos || {}, { defval: '' });
       const x = tur.find((l) => l.Turma === 'TURMA X') || {};
-      anota('7. "Turmas e parâmetros": abas Turmas e Eventos, uma linha por turma e por evento', JSON.stringify(wb.SheetNames) === JSON.stringify(['Turmas', 'Eventos']) && tur.length === 2 && evs.length === 2, wb.SheetNames.join(',') + ' ' + tur.length + '/' + evs.length);
+      anota('7. "Turmas e parâmetros": abas Turmas e Eventos, uma linha por turma e por evento', JSON.stringify(wb.SheetNames) === JSON.stringify(['Turmas', 'Eventos']) && tur.length === 3 && evs.length === 2, wb.SheetNames.join(',') + ' ' + tur.length + '/' + evs.length);
       anota('7. a linha da turma traz os parâmetros dela e do evento',
         x.Evento === 'EPISÓDIO X' && x['Data da turma'] === '03/11/2027, 05/11/2027' && x['Horário'] === '09:30–12:00' && x.Sala === 'Sala de Treinamento GETHO' &&
         x['Situação'] === 'Inscrições encerradas' && x.Vagas === 'Sem limite' && x['Ocupadas (interesse + inscrição)'] === 2 && x['Inscritas confirmadas'] === 2 &&

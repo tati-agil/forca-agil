@@ -68,6 +68,15 @@ console.log('\n== A. público e classificação ==');
   ok('A2 soma das 5 situações = público', Object.values(r.porSit).reduce((a, b) => a + b, 0) === r.N && !r.inconsistencias.length, r.inconsistencias);
   r = calc(cenario((E) => { E.programa.facilitadores = { [k(S)]: S }; }));
   ok('A3 facilitador configurado sai do público, da cobertura e das pendências', r.N === 3 && r.excluidosFacilitadores === 1);
+  {
+    const sem = calc(cenario());
+    r = calc(cenario((E) => { E.programa.facilitadores = { [k(S)]: S, [k('fora@previ.com.br')]: 'fora@previ.com.br' }; }));
+    /* decisão da dona (02/12/2026): facilitadores separados e somados no total de treinados; estar na lista basta; cobertura só dos alunos */
+    ok('A3b pessoas treinadas = alunos que realizaram + facilitadores da lista (dentro ou fora da base)',
+      r.treinados.alunos === r.realizou && r.treinados.facilitadores === 2 && r.treinados.total === r.realizou + 2, r.treinados);
+    ok('A3c lista de facilitadores diz quem está na base oficial', r.facilitadoresLista.length === 2 && r.facilitadoresLista.find((f) => f.email === S).naBase === true && r.facilitadoresLista.find((f) => f.email === 'fora@previ.com.br').naBase === false, r.facilitadoresLista);
+    ok('A3d sem facilitadores: total treinado = realizados', sem.treinados.facilitadores === 0 && sem.treinados.total === sem.realizou);
+  }
   r = calc(cenario((E) => { E.gerentes[k(Q)] = { email: Q }; }));
   ok('A4 gestor = está em fa-gerentes; técnicos + gestores = público', r.porGrupo.gestores.total === 1 && r.porGrupo.tecnicos.total === 3);
   r = calc(cenario((E) => { delete E.users[k(S)]; }));
@@ -186,7 +195,7 @@ console.log('\n== H. calendário e simultaneidade ==');
   r = calc(cenario(janela));
   ok('H5 terceira turma de técnicos no mesmo horário é recusada', r.cap.tecnicos.cabem === 0, r.cap.tecnicos);
   r = calc(cenario((E) => { janela(E); E.programa.formatos = { tecnicos: { encontros: 2, horarioInicio: '13:00', horarioFim: '17:00', vagas: 10 } }; }));
-  ok('H6 horários que só se encostam (13h/13h) não são simultâneos: 2 turmas novas à tarde', r.cap.tecnicos.cabem === 2, r.cap.tecnicos);
+  ok('H6 um período de oficina por dia: turma à tarde no mesmo dia de duas de manhã também é simultânea (nenhuma cabe)', r.cap.tecnicos.cabem === 0, r.cap.tecnicos);
   r = calc(cenario((E) => { E.turmas.g1 = { label: 'G1', eventoKey: 'evG', dias: ['2026-11-24', '2026-11-25'], horarioInicio: '09:00', horarioFim: '13:00' }; E.gerentes[k(P1)] = {}; E.gerentes[k(Q)] = {}; for (let i = 0; i < 12; i++) { E.base.pessoas['g' + i] = { email: 'g' + i + '@previ.com.br', diretoria: 'D3', gerencia: 'G9' }; E.gerentes['g' + i] = {}; } }));
   ok('H7 segunda turma de gestores sobreposta é recusada', !r.cap.gestores.turmasAbrir.some((t) => t.indexOf('2026-11-24') !== -1 || t.indexOf('2026-11-25') !== -1) && r.cap.gestores.abrir > 0);
   /* FACILITAÇÃO COMPARTILHADA: 2 facilitadores; técnicos usa 1, gestores 2, sem público de cargo 2 */
@@ -194,7 +203,7 @@ console.log('\n== H. calendário e simultaneidade ==');
   const FMT = { tecnicos: { encontros: 2, horarioInicio: '09:00', horarioFim: '12:00', vagas: 10 }, gestores: { encontros: 2, horarioInicio: '09:00', horarioFim: '12:00', vagas: 5 } };
   const jan2 = (E) => { E.hoje = '2026-11-23'; E.programa.prazo = '2026-11-25'; E.programa.formatos = FMT; E.gerentes[k(P1)] = {}; E.gerentes[k(Q)] = {}; };
   r = calc(cenario((E) => { jan2(E); }));
-  ok('H13 sem facilitação: técnicos e gestores não disputam (1 de técnicos e 1 de gestores cabem ao lado da turma C)', r.cap.tecnicos.cabem === 1 && r.cap.gestores.cabem === 1 && r.facilitacao === null, [r.cap.tecnicos.cabem, r.cap.gestores.cabem]);
+  ok('H13 sem facilitação = regra padrão: turma C de técnicos usa 1 das 2 vagas do dia → 1 de técnicos cabe; gestores (dia inteiro) não cabem', r.cap.tecnicos.cabem === 1 && r.cap.gestores.cabem === 0 && r.facilitacao.padrao === true && r.facilitacao.disponiveis === 2, [r.cap.tecnicos.cabem, r.cap.gestores.cabem, r.facilitacao]);
   r = calc(cenario((E) => { jan2(E); E.programa.facilitacao = FAC; }));
   ok('H14 com facilitação: turma C de técnicos usa 1 dos 2 → turma de gestores (2) não cabe; 1 de técnicos cabe', r.cap.gestores.cabem === 0 && r.cap.tecnicos.cabem === 1 && r.facilitacao.disponiveis === 2, [r.cap.tecnicos.cabem, r.cap.gestores.cabem]);
   r = calc(cenario((E) => { jan2(E); delete E.turmas.c; E.programa.facilitacao = FAC; }));
@@ -203,10 +212,12 @@ console.log('\n== H. calendário e simultaneidade ==');
   ok('H16 turma sem público de cargo (usa os 2) bloqueia os dias: nada de técnicos nem de gestores', r.cap.tecnicos.cabem === 0 && r.cap.gestores.cabem === 0, [r.cap.tecnicos.cabem, r.cap.gestores.cabem]);
   r = calc(cenario((E) => { jan2(E); E.turmas.g1 = { label: 'G1', eventoKey: 'evG', dias: ['2026-11-24', '2026-11-25'], horarioInicio: '09:00', horarioFim: '13:00' }; E.programa.facilitacao = FAC; }));
   ok('H17 já planejado acima dos facilitadores (C de técnicos + G1 de gestores = 3 de 2): alerta', r.alertas.some((a) => a.tipo === 'facilitacao-excedida' && a.dia === '2026-11-24' && a.usados === 3 && a.disponiveis === 2), r.alertas.filter((a) => /facilit|paralel/.test(a.tipo)));
+r = calc(cenario((E) => { jan2(E); delete E.turmas.c; E.turmas.g1 = { label: 'G1', eventoKey: 'evG', dias: ['2026-11-24', '2026-11-25'], horarioInicio: '09:00', horarioFim: '12:00' }; E.programa.formatos = { tecnicos: { encontros: 1, horarioInicio: '14:00', horarioFim: '16:30', vagas: 10 }, gestores: FMT.gestores }; E.programa.facilitacao = FAC; }));  ok('H18 um período por dia: turma de gestores de manhã (2 facilitadores) bloqueia técnicos à tarde no mesmo dia', r.cap.tecnicos.cabem === 0 && !r.cap.tecnicos.turmasAbrir.length, r.cap.tecnicos);
   r = calc(cenario((E) => { delete E.turmas.c.horarioInicio; delete E.turmas.c.horarioFim; }));
   ok('H8 turma sem horário ocupa o dia todo e gera aviso', r.alertas.some((a) => a.tipo === 'turma-sem-horario'));
   r = calc(cenario((E) => { E.turmas.c3 = { label: 'C3', eventoKey: 'evT', dias: ['2026-11-24'], horarioInicio: '09:00', horarioFim: '13:00' }; E.turmas.c4 = { label: 'C4', eventoKey: 'evT', dias: ['2026-11-24'], horarioInicio: '10:00', horarioFim: '12:00' }; }));
-  ok('H9 turmas já planejadas acima do limite: alerta, sem descartar', r.alertas.some((a) => a.tipo === 'paralelismo-excedido') && r.turmas.some((t) => t.key === 'c4' && t.valida));
+  ok('H9 turmas já planejadas acima do limite: alerta, sem descartar', r.alertas.some((a) => a.tipo === 'facilitacao-excedida' && a.padrao && a.dia === '2026-11-24') && r.turmas.some((t) => t.key === 'c4' && t.valida));
+r = calc(cenario((E) => { E.hoje = '2026-11-23'; E.programa.prazo = '2026-11-25'; E.programa.formatos = { tecnicos: { encontros: 1, horarioInicio: '14:00', horarioFim: '16:30', vagas: 10 } }; delete E.turmas.c; E.eventos.evD = { nome: 'Despertar', vagasPorTurma: 20 }; E.programa.eventos.evD = true; E.turmas.d1 = { label: 'D1', eventoKey: 'evD', dias: ['2026-11-24', '2026-11-25'], horarioInicio: '09:00', horarioFim: '13:00' }; }));  ok('H19 regra padrão: dia de turma sem público de cargo (Despertar) não recebe turma de técnicos, nem à tarde', r.uteis.length === 2 && r.cap.tecnicos.cabem === 0 && r.facilitacao.padrao, [r.cap.tecnicos, r.uteis]);
   r = calc(cenario((E) => { E.turmas = {}; E.config = {}; }));
   ok('H10 sem turma-modelo nem formato: turmas necessárias = indeterminado, não zero', r.cap.tecnicos.necessarias === null && r.indeterminado === true);
   /* programação dinâmica exata = força bruta, e nunca abaixo do guloso */
@@ -336,6 +347,25 @@ console.log('\n== J. prévia da importação da base ==');
   ok('J9 nível da planilha: conta os quatro públicos e guarda o nível', pn.porPublico.tecnicos === 2 && pn.porPublico.gestores === 1 && pn.porPublico.diretores === 1 && pn.porPublico.assessores === 1 && pn.pessoas[k('c@previ.com.br')].nivel === 'diretor', pn.porPublico);
   ok('J10 aponta gerente da planilha fora da lista do site, quem está na lista com outro nível e nível desconhecido', pn.gerenteForaDaLista.length === 1 && pn.naListaNaoGerente.length === 1 && (pn.problemas.nivelDesconhecido || []).length === 1);
   ok('J8 sigla em maiúsculas, e-mail em minúsculas', pr.pessoas[k('ana@previ.com.br')].diretoria === 'DIRAD' && pr.pessoas[k('bia@previ.com.br')].email === 'bia@previ.com.br');
+}
+
+console.log('\n== NV. não vão fazer ==');
+{
+  const faz = (E) => { reg(E, 'a', P1, INS); pres(E, 'a', ['2026-09-01', '2026-09-02'], P1); };
+  const a = calc(cenario(faz)), b = calc(cenario((E) => { faz(E); E.naoParticipa = { [k(P1)]: true, [k(Q)]: true, [k('fora@previ.com.br')]: true }; }));
+  const t = b.porPublico.todos.total, d1 = b.diretorias.find((d) => d.nome === 'D1');
+  ok('NV1 quem não vai sai do denominador; quem já realizou e quem não está na base não descontam', t.total === 4 && t.naoVao === 1 && t.publicoPossivel === 3 && t.realizou === 1 && t.coberturaPossivel === 33.3 && t.faltaPossivel === 2, t);
+  ok('NV2 por diretoria e gerência', d1.naoVao === 1 && d1.coberturaPossivel === 100 && d1.faltaPossivel === 0 && d1.gerenciasTodas.reduce((s, g) => s + g.naoVao, 0) === 1, d1);
+  ok('NV3 público, meta, cobertura, gaps e capacidade não mudam', a.N === b.N && a.meta === b.meta && JSON.stringify(a.pct) === JSON.stringify(b.pct) && JSON.stringify(a.porSit) === JSON.stringify(b.porSit) && JSON.stringify(a.cap) === JSON.stringify(b.cap) && a.porPublico.todos.total.gap === t.gap && !b.inconsistencias.length);
+  ok('NV6 gap possível desconta só quem está no gap, no total e na soma das diretorias', t.gapPossivel === t.gap - b.lista.filter((p) => p.naoVaiFazer && !p.vagaAtePrazo).length && b.diretorias.reduce((s, d) => s + d.gapPossivel, 0) === t.gapPossivel && t.gapPossivel <= t.faltaPossivel && a.porPublico.todos.total.gapPossivel === a.porPublico.todos.total.gap, t);
+  ok('NV4 sem indicação, as duas contas são iguais', a.porPublico.todos.total.coberturaPossivel === a.porPublico.todos.total.cobertura && a.porPublico.todos.total.naoVao === 0);
+  ok('NV5 a lista marca a pessoa', b.lista.filter((p) => p.naoVaiFazer).map((p) => p.email).join() === Q);
+  /* divisão da base (decisão da dona, 02/12/2026): Facilitador > Fez (aprovado) > Não vai fazer > Não fez; soma = planilha.
+     P1 fez e está na lista de "não vai" → Fez; Q só "não vai" → Não vai fazer; S facilitador e também na lista de "não vai" → Facilitador; R2 → Não fez */
+  const c = calc(cenario((E) => { faz(E); E.naoParticipa = { [k(P1)]: true, [k(Q)]: true, [k(S)]: true }; E.programa.facilitadores = { [k(S)]: S }; reg(E, 'a', R2, INS); })), dv = c.divisaoBase;
+  ok('NV7 cada pessoa da planilha em uma categoria só, e a soma = total da planilha', dv.total === 4 && dv.fez === 1 && dv.naoVai === 1 && dv.facilitadores === 1 && dv.naoFez === 1 && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, dv);
+  ok('NV7b "ainda não fez" aberto por situação soma o próprio "ainda não fez"', Object.values(dv.naoFezPorSit).reduce((a, b) => a + b, 0) === dv.naoFez, dv.naoFezPorSit);
+  ok('NV8 fez = aprovado: inscrito em turma encerrada sem a frequência mínima não conta como fez (vira ausência, fica em não fez)', c.lista.find((p) => p.email === R2).situacao !== 'realizou' && !!c.lista.find((p) => p.email === R2).ausencias && dv.fez === 1, c.lista.map((p) => p.email + ':' + p.situacao));
 }
 
 console.log('\n' + oks + ' ok, ' + falhas + ' falha(s)');

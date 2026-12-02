@@ -1,6 +1,6 @@
 /* ============================================================
    Força Ágil — ADMIN › PAINEL DO PROGRAMA
-   Quatro seções, todas de edição de verdade para quem vê a aba (qualquer admin geral) — as mesmas pessoas que as regras do
+   Cinco seções, todas de edição de verdade para quem vê a aba (qualquer admin geral) — as mesmas pessoas que as regras do
    banco deixam gravar (fa-painel-convidados, programa-config, programa-calendario, programa-publico-alvo,
    programa-config-auditoria; teste-rules-programa-painel.js):
      1. Convidados: quem vê o painel além do admin geral (só consulta).
@@ -8,6 +8,8 @@
         simultâneas e formato de turma nova — cada alteração vai para a auditoria (só acréscimo).
      3. Dias sem expediente: o calendário útil do painel.
      4. Base oficial: importação da planilha com PRÉVIA e confirmação; cada importação é uma versão nova (a anterior fica).
+     5. Não vão fazer: pessoas da base que não vão fazer o programa e o motivo (programa-nao-participa, só a marca, que o
+        painel lê; programa-nao-participa-detalhe, motivo e data de volta, só do admin geral).
    Toda gravação confere o erro do Firebase e mostra o resultado; nada fecha como se tivesse dado certo.
    ============================================================ */
 (function () {
@@ -37,8 +39,9 @@
       '<section class="pnla-secao" id="pnlaConvidados"><h4>Convidados</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaConfig"><h4>Configuração do programa</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaCalendario"><h4>Dias sem expediente</h4><p class="loading-msg">Carregando…</p></section>' +
+      '<section class="pnla-secao" id="pnlaNaoVao"><h4>Não vão fazer</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaBase"><h4>Base oficial do público-alvo</h4><p class="loading-msg">Carregando…</p></section>';
-    convidados(); configuracao(); calendario(); base();
+    convidados(); configuracao(); calendario(); naoVao(); base();
   }
 
   /* Sugestões ao digitar no nome ou no e-mail: pessoas com conta no site (fa-users, já lido junto com os convidados),
@@ -144,13 +147,13 @@
         '<label class="pnla-campo"><span>Data-limite da meta</span><input type="date" id="pnlaPrazo" value="' + esc(cfg.prazo || '') + '" /><small>Até quando 100% do público precisa ter realizado. Turmas que terminam depois não contam na viabilidade.</small></label>' +
         '<label class="pnla-campo"><span>Antecedência mínima de turma nova (dias úteis)</span><input type="number" id="pnlaAntecedencia" min="0" max="60" step="1" value="' + esc(cfg.antecedenciaDiasUteis == null ? '' : cfg.antecedenciaDiasUteis) + '" /><small>Quantos dias úteis depois de hoje uma turma extra poderia começar (convocação e inscrição). 0 = a partir do próximo dia útil.</small></label>' +
         '<label class="pnla-campo"><span>Turmas simultâneas de técnicos (máximo)</span><input type="number" id="pnlaLimT" min="1" max="10" step="1" value="' + esc(lim.tecnicos || '') + '" /></label>' +
-        '<label class="pnla-campo"><span>Turmas simultâneas de gestores (máximo)</span><input type="number" id="pnlaLimG" min="1" max="10" step="1" value="' + esc(lim.gestores || '') + '" /><small>Simultâneas = no mesmo dia com horários que se sobrepõem.</small></label>' +
+        '<label class="pnla-campo"><span>Turmas simultâneas de gestores (máximo)</span><input type="number" id="pnlaLimG" min="1" max="10" step="1" value="' + esc(lim.gestores || '') + '" /><small>Simultâneas = no mesmo dia, em qualquer horário (há um período de oficina por dia). Sem facilitação compartilhada preenchida, vale a regra padrão: até o limite de técnicos por dia, e turma de gestores ou sem público de cargo ocupa o dia inteiro (o limite de gestores fica sem efeito).</small></label>' +
         '</div><fieldset class="pnla-eventos" data-pnla="facilitacao"><legend>Facilitação compartilhada (opcional)</legend><div class="pnla-campos">' +
         '<label class="pnla-campo"><span>Facilitadores disponíveis ao mesmo tempo</span><input type="number" id="pnlaFacDisp" min="1" max="20" step="1" value="' + esc(fac.disponiveis || '') + '" /></label>' +
         '<label class="pnla-campo"><span>Facilitadores por turma de técnicos</span><input type="number" id="pnlaFacTec" min="1" max="20" step="1" value="' + esc(fac.tecnicos || '') + '" /></label>' +
         '<label class="pnla-campo"><span>Facilitadores por turma de gestores</span><input type="number" id="pnlaFacGes" min="1" max="20" step="1" value="' + esc(fac.gestores || '') + '" /></label>' +
         '<label class="pnla-campo"><span>Facilitadores por turma sem público de cargo</span><input type="number" id="pnlaFacAberta" min="1" max="20" step="1" value="' + esc(fac.aberta || '') + '" /></label>' +
-        '</div><small>Preenchido, substitui os limites de turmas simultâneas: no mesmo dia e horário, a soma dos facilitadores das turmas não passa do disponível (ex.: 2 disponíveis; técnicos 1, gestores 2, sem público de cargo 2 = ou duas de técnicos ou uma de gestores). Em branco = usa os limites acima.</small></fieldset>' +
+        '</div><small>Preenchido, substitui os limites de turmas simultâneas: no mesmo dia (em qualquer horário), a soma dos facilitadores das turmas não passa do disponível (ex.: 2 disponíveis; técnicos 1, gestores 2, sem público de cargo 2 = ou duas de técnicos ou uma de gestores). Em branco = usa os limites acima.</small></fieldset>' +
         '<fieldset class="pnla-eventos"><legend>Eventos que fazem parte do programa</legend>' + (evs.length ? evs.map(function (k) {
           return '<label class="pnla-check"><input type="checkbox" data-pnla-evento="' + esc(k) + '"' + ((cfg.eventos || {})[k] ? ' checked' : '') + ' /> ' + esc(eventos[k].nome || k) + '</label>'; }).join('') : '<p class="admin-empty">Nenhum evento cadastrado.</p>') +
         '<small>Só turmas desses eventos contam na cobertura e na capacidade. Realizar um deles basta para a pessoa contar como atendida.</small></fieldset>' +
@@ -277,6 +280,72 @@
     }, function (e) { el.innerHTML = '<h4>Dias sem expediente</h4><p class="pnla-msg pnla-msg--erro" role="alert">Não foi possível carregar (' + esc(e && (e.code || e.message)) + ').</p>'; });
   }
 
+  /* ---------- 5. não vão fazer ---------- */
+  var MOTIVOS = { ferias: 'Férias', licenca: 'Licença', outro: 'Outro motivo' };
+  function naoVao() {
+    var el = $('pnlaNaoVao'); if (!el) return;
+    var um = function (p) { return db().ref(p).once('value').then(function (s) { return s.val(); }); };
+    Promise.all([um('programa-nao-participa'), um('programa-nao-participa-detalhe'), um('programa-config/prazo'),
+      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; })]).then(function (x) {
+      var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {};
+      var nome = function (k) { var p = pessoas[k] || {}; return p.nome || p.email || k; };
+      var ks = Object.keys(marc).sort(function (a, b) { return nome(a).localeCompare(nome(b), 'pt-BR'); });
+      var h = '<h4>Não vão fazer <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Indique quem está na base oficial e não vai fazer o programa. O painel mantém as contas de hoje e mostra também o percentual sem essas pessoas. Quem já realizou continua contando como realizou. O motivo só aparece aqui, para o admin geral; nenhuma inscrição é alterada.</p>';
+      h += ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Nome</th><th>Diretoria</th><th>Gerência</th><th>Motivo</th><th>Volta em</th><th>Indicado por</th><th></th></tr></thead><tbody>' + ks.map(function (k) {
+        var p = pessoas[k], d = det[k] || {}, antes = d.volta && prazo && d.volta <= prazo;
+        return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
+          (antes ? ' <span class="pnla-atencao">volta até a data-limite: ainda pode fazer</span>' : '') + '</td><td>' + esc(d.por || '') + ' · ' + quando(d.em) + '</td><td class="pnla-acoes"><button type="button" class="admin-del-btn" data-nv-rem="' + esc(k) + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Ninguém indicado.</p>';
+      h += Object.keys(pessoas).length ? '<div class="admin-colab-form"><div class="admin-colab-row"><input id="pnlaNvNome" type="text" autocomplete="off" placeholder="Buscar por nome ou e-mail na base" aria-label="Pessoa da base oficial" />' +
+        '<select id="pnlaNvMotivo" class="avp-select" aria-label="Motivo"><option value="">Motivo…</option>' + Object.keys(MOTIVOS).map(function (m) { return '<option value="' + m + '">' + MOTIVOS[m] + '</option>'; }).join('') + '</select>' +
+        '<label class="pnla-campo"><span>Volta em (opcional)</span><input id="pnlaNvVolta" type="date" /></label><button type="button" class="btn btn--primary" id="pnlaNvAdd">Indicar</button></div>' +
+        '<ul id="pnlaNvSug" class="pnla-sug" role="listbox" aria-label="Pessoas da base oficial" hidden></ul><p id="pnlaNvMsg" class="pnla-msg"></p></div>' : '<p class="pnla-ajuda">Importe a base oficial para indicar pessoas.</p>';
+      el.innerHTML = h;
+      var nvNome = $('pnlaNvNome'), ul = $('pnlaNvSug'), escolhida = null;
+      if (nvNome) {
+        var fechar = function () { ul.hidden = true; ul.innerHTML = ''; };
+        nvNome.addEventListener('input', function () {
+          escolhida = null;
+          var q = norm(nvNome.value).trim(); if (q.length < 2) { fechar(); return; }
+          var a = Object.keys(pessoas).filter(function (k) { return !marc[k] && (norm(pessoas[k].nome).indexOf(q) !== -1 || String(pessoas[k].email || '').toLowerCase().indexOf(q) !== -1); })
+            .sort(function (m, n) { return nome(m).localeCompare(nome(n), 'pt-BR'); }).slice(0, 8);
+          ul.innerHTML = a.length ? a.map(function (k) { return '<li><button type="button" role="option" data-sug="' + esc(k) + '"><b>' + esc(nome(k)) + '</b><span>' + esc([pessoas[k].gerencia, pessoas[k].diretoria].filter(Boolean).join(' · ')) + '</span></button></li>'; }).join('') : '<li class="pnla-sug-vazio">Ninguém na base com esse nome ou e-mail (ou já foi indicado).</li>';
+          ul.hidden = false;
+        });
+        nvNome.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
+        ul.addEventListener('click', function (e) {
+          var b = e.target.closest && e.target.closest('[data-sug]'); if (!b) return;
+          escolhida = b.getAttribute('data-sug'); nvNome.value = nome(escolhida); fechar(); $('pnlaNvMotivo').focus();
+        });
+        $('pnlaNvAdd').addEventListener('click', function () {
+          var m = $('pnlaNvMsg'), mot = $('pnlaNvMotivo').value, volta = $('pnlaNvVolta').value, k = escolhida, btn = this;
+          if (!k) { msg(m, 'Escolha a pessoa na lista que aparece ao digitar.', true); return; }
+          if (!MOTIVOS[mot]) { msg(m, 'Escolha o motivo.', true); return; }
+          var d = { motivo: mot, em: TS(), por: eu() }; if (volta) d.volta = volta;
+          var upd = {}; upd['programa-nao-participa/' + k] = true; upd['programa-nao-participa-detalhe/' + k] = d;
+          upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', '', nome(k) + ' · ' + MOTIVOS[mot] + (volta ? ' · volta em ' + brAno(volta) : ''));
+          btn.disabled = true;
+          db().ref().update(upd, function (err) {
+            btn.disabled = false;
+            if (err) { msg(m, 'Não foi possível indicar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
+            naoVao(); setTimeout(function () { msg($('pnlaNvMsg'), nome(k) + ': indicação salva. O painel considera no próximo "Atualizar dados".'); }, 50);
+          });
+        });
+      }
+      el.querySelectorAll('[data-nv-rem]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-nv-rem'), td = b.parentNode, d = det[k] || {};
+          td.innerHTML = '<span class="pnla-confirma">Retirar a indicação?</span> <button type="button" class="admin-del-btn" data-sim>Confirmar</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button>';
+          td.querySelector('[data-nao]').addEventListener('click', naoVao);
+          td.querySelector('[data-sim]').addEventListener('click', function () {
+            var upd = {}; upd['programa-nao-participa/' + k] = null; upd['programa-nao-participa-detalhe/' + k] = null;
+            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', nome(k) + ' · ' + (MOTIVOS[d.motivo] || ''), '');
+            db().ref().update(upd, function (err) { if (err) { td.innerHTML = '<span class="pnla-msg pnla-msg--erro" role="alert">Não foi possível retirar (' + esc(err.code || err.message) + ').</span>'; return; } naoVao(); });
+          });
+        });
+      });
+    }).catch(function (e) { el.innerHTML = '<h4>Não vão fazer</h4><p class="pnla-msg pnla-msg--erro" role="alert">Não foi possível carregar (' + esc(e && (e.code || e.message)) + ').</p>'; });
+  }
+
   /* ---------- 4. base oficial (prévia + confirmação) ---------- */
   var COLUNAS = { nome: ['ANNOME', 'NOME'], email: ['ANEMAIL', 'EMAIL', 'E-MAIL'], gerencia: ['GERENCIA'], diretoria: ['DIRETORIA'] };
   var OPCIONAIS = { nivel: ['NIVEL', 'PUBLICO'] };   /* técnico, gerente, diretor ou assessor; sem a coluna, gestor = lista de Gerentes do site */
@@ -307,13 +376,50 @@
          resolve baixando exatamente o que ele usa; para corrigir, edita-se esse arquivo e importa-se de novo. */
       var h = '<h4>Base oficial do público-alvo</h4>' + (ver ? '<p class="pnla-ajuda" data-pnla="base-vigente">Vigente: <b>versão ' + vig + '</b> · ' + ver.total + ' pessoas · arquivo <b>' + esc(ver.origem) + '</b> · importada em ' + quando(ver.importadaEm) + ' por ' + esc(ver.importadaPor) + '. Versões anteriores ficam guardadas.</p>' +
         '<div class="pnla-botoes"><button type="button" class="btn btn--sm" id="pnlaBaixarBase">Baixar a base vigente (Excel)</button></div><p id="pnlaBaixarMsg" class="pnla-msg"></p>' +
-        '<p class="pnla-ajuda">O arquivo baixado é exatamente o que o painel usa (versão ' + vig + '). Para corrigir alguém: edite a primeira aba, salve e importe aqui; a prévia mostra quem entra, sai ou muda antes de gravar.</p>' : '<p class="pnla-ajuda">Nenhuma base importada: o painel não calcula sem ela.</p>') +
+        '<p class="pnla-ajuda">O arquivo baixado é exatamente o que o painel usa (versão ' + vig + '). Para corrigir alguém: edite a primeira aba, salve e importe aqui; a prévia mostra quem entra, sai ou muda antes de gravar.</p>' +
+        '<div class="pnla-previa pnla-cxb" data-pnla="cxb"><h5>Cadastro × base</h5><p class="pnla-ajuda">O painel mostra cada pessoa na gerência e na diretoria da base oficial, não na área que ela informou no cadastro do site. Esta conferência lista quem tem as duas diferentes. Só consulta: nada é corrigido.</p>' +
+        '<div class="pnla-botoes"><button type="button" class="btn btn--sm" id="pnlaCxb">Conferir cadastro × base</button></div><p id="pnlaCxbMsg" class="pnla-msg"></p><div id="pnlaCxbRes"></div></div>' : '<p class="pnla-ajuda">Nenhuma base importada: o painel não calcula sem ela.</p>') +
         '<p class="pnla-ajuda">Planilha (.xlsx ou .csv) com as colunas <b>nome</b> (ou ANNOME), <b>e-mail</b> (ou ANEMAIL), <b>gerência</b> e <b>diretoria</b>, na primeira aba. Primeiro aparece a prévia; nada é gravado até você confirmar. Nada é corrigido nem excluído: os pontos estranhos são só sinalizados.</p>' +
         '<label class="pnla-arquivo">Escolher planilha<input type="file" id="pnlaArquivo" accept=".xlsx,.csv" /></label><p id="pnlaBaseMsg" class="pnla-msg"></p><div id="pnlaPrevia"></div>';
       el.innerHTML = h;
       $('pnlaArquivo').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (f) ler(f, v); });
-      if (ver) $('pnlaBaixarBase').addEventListener('click', function () { baixarBase(vig, ver); });
+      if (ver) { $('pnlaBaixarBase').addEventListener('click', function () { baixarBase(vig, ver); }); $('pnlaCxb').addEventListener('click', function () { conferirCadastro(vig, ver); }); }
     }, function (e) { el.innerHTML = '<h4>Base oficial do público-alvo</h4><p class="pnla-msg pnla-msg--erro" role="alert">Não foi possível carregar (' + esc(e && (e.code || e.message)) + ').</p>'; });
+  }
+  /* Cadastro × base (só leitura): lê fa-users na hora e compara a área do cadastro com a gerência/diretoria da versão
+     vigente (critério em programa-cobertura-nucleo.js cadastroXBase). Resumo por combinação, lista com os nomes e Excel. */
+  function conferirCadastro(vig, ver) {
+    var m = $('pnlaCxbMsg'), res = $('pnlaCxbRes'), b = $('pnlaCxb'); b.disabled = true; res.innerHTML = ''; msg(m, 'Lendo os cadastros…');
+    db().ref('fa-users').once('value').then(function (s) {
+      b.disabled = false; m.textContent = ''; m.className = 'pnla-msg';
+      var c = NUC.cadastroXBase(s.val() || {}, ver.pessoas || {});
+      var linhaP = function (p) { return '<tr><td>' + esc(p.nome) + '</td><td>' + esc(p.email) + '</td><td>' + esc(p.cadastro || '—') + '</td><td>' + esc(p.gerencia || '—') + '</td><td>' + esc(p.diretoria || '—') + '</td></tr>'; };
+      var cab = '<thead><tr><th>Nome</th><th>E-mail</th><th>Área no cadastro</th><th>Gerência na base</th><th>Diretoria na base</th></tr></thead>';
+      res.innerHTML = '<p class="pnla-ajuda" data-pnla="cxb-resumo">Base versão ' + vig + ': ' + c.naBase + ' pessoas, ' + c.comCadastro + ' com cadastro no site. <b>' + c.divergentes.length + '</b> com a área do cadastro diferente da base; ' + c.coincidem + ' coincidem; ' + c.semArea.length + ' sem área no cadastro.</p>' +
+        (c.divergentes.length ? '<div class="table-scroll-wrap"><table class="admin-table" data-pnla="cxb-pares"><thead><tr><th>Área no cadastro</th><th>Gerência na base</th><th>Diretoria na base</th><th class="pnl-n">Pessoas</th></tr></thead><tbody>' +
+          c.pares.map(function (p) { return '<tr><td>' + esc(p.cadastro) + '</td><td>' + esc(p.gerencia || '—') + '</td><td>' + esc(p.diretoria || '—') + '</td><td class="pnl-n">' + p.pessoas + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+          '<details data-pnla="cxb-nomes"><summary>Ver as ' + c.divergentes.length + ' pessoas</summary><div class="table-scroll-wrap"><table class="admin-table">' + cab + '<tbody>' + c.divergentes.map(linhaP).join('') + '</tbody></table></div></details>' : '<p class="pnla-msg pnla-msg--ok">Nenhuma diferença entre a área do cadastro e a base.</p>') +
+        (c.semArea.length ? '<details data-pnla="cxb-semarea"><summary>Sem área no cadastro (' + c.semArea.length + ')</summary><div class="table-scroll-wrap"><table class="admin-table">' + cab + '<tbody>' + c.semArea.map(linhaP).join('') + '</tbody></table></div></details>' : '') +
+        (c.divergentes.length || c.semArea.length ? '<div class="pnla-botoes"><button type="button" class="btn btn--sm" id="pnlaCxbXlsx">Baixar a conferência (Excel)</button></div><p id="pnlaCxbXlsxMsg" class="pnla-msg"></p>' : '') +
+        '<p class="pnla-ajuda">Para o painel mudar, corrija a base (baixar, editar, importar). Para o cadastro mudar, corrija em ADMIN › Cadastrados.</p>';
+      var bx = $('pnlaCxbXlsx'); if (bx) bx.addEventListener('click', function () { baixarCxb(vig, c); });
+    }, function (e) { b.disabled = false; msg(m, 'Não foi possível ler os cadastros (' + (e && (e.code || e.message)) + ').', true); });
+  }
+  function baixarCxb(vig, c) {
+    var m = $('pnlaCxbXlsxMsg');
+    carregarXlsx(function (falha) {
+      if (falha) { msg(m, 'Não foi possível carregar o gerador de planilhas. Recarregue a página.', true); return; }
+      try {
+        var X = window.XLSX, wb = X.utils.book_new(), cab = ['Nome', 'E-mail', 'Área no cadastro', 'Gerência na base', 'Diretoria na base'];
+        var lin = function (p) { return [p.nome, p.email, p.cadastro, p.gerencia, p.diretoria]; };
+        X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([cab].concat(c.divergentes.map(lin))), 'Diferentes');
+        X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Área no cadastro', 'Gerência na base', 'Diretoria na base', 'Pessoas']].concat(c.pares.map(function (p) { return [p.cadastro, p.gerencia, p.diretoria, p.pessoas]; }))), 'Resumo');
+        X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([cab].concat(c.semArea.map(lin))), 'Sem área no cadastro');
+        var d = new Date(), hoje = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        X.writeFile(wb, 'cadastro-x-base-versao-' + vig + '-' + hoje + '.xlsx');
+        msg(m, 'Arquivo gerado: ' + c.divergentes.length + ' diferentes, ' + c.semArea.length + ' sem área.');
+      } catch (e) { msg(m, 'Não foi possível gerar o arquivo (' + (e && e.message) + ').', true); }
+    });
   }
   /* Planilha da versão vigente, no mesmo formato que o importador lê (primeira aba, colunas ANNOME, ANEMAIL, GERENCIA,
      DIRETORIA, nivel): baixar, corrigir e importar de novo devolve as mesmas pessoas. Só leitura; nada é gravado. */
@@ -405,7 +511,7 @@
       $('pnlaImportar').disabled = true; msg(m, 'Gravando…');
       db().ref().update(upd, function (err) {
         if (err) { $('pnlaImportar').disabled = false; msg(m, 'Não foi possível gravar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
-        base(); setTimeout(function () { msg($('pnlaBaseMsg'), 'Versão ' + n + ' importada e vigente (' + pr.validas + ' pessoas).'); }, 50);
+        base(); naoVao(); setTimeout(function () { msg($('pnlaBaseMsg'), 'Versão ' + n + ' importada e vigente (' + pr.validas + ' pessoas).'); }, 50);
       });
     });
   }

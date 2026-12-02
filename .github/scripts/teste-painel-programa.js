@@ -195,6 +195,15 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('N1 realizados = núcleo', (await texto(x.page, '[data-pnl="realizou"]')) === String(r.realizou), [await texto(x.page, '[data-pnl="realizou"]'), r.realizou]);
   ok('N2 público = núcleo (base vigente)', (await texto(x.page, '[data-pnl="publico"]')) === String(r.N));
   ok('N3 pendentes = núcleo', (await texto(x.page, '[data-pnl="pendentes"]')) === String(r.pendentes));
+  ok('N3b pessoas treinadas (alunos + facilitadores) = núcleo', (await texto(x.page, '[data-pnl="treinados-total"]')) === String(r.treinados.total) && (await texto(x.page, '[data-pnl="treinados-facilitadores"]')) === String(r.treinados.facilitadores), [await texto(x.page, '[data-pnl="treinados"]'), r.treinados]);
+  { const dv = r.divisaoBase, t = async (s) => texto(x.page, '[data-pnl="' + s + '"]');
+    ok('N3c base oficial = fez + não fez + não vai fazer + facilitadores (núcleo)', (await t('base-total')) === String(dv.total) && (await t('base-fez')) === String(dv.fez) && (await t('base-nao-fez')) === String(dv.naoFez) && (await t('base-nao-vai')) === String(dv.naoVai) && (await t('base-facilitadores')) === String(dv.facilitadores) && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, [await t('divisao-base'), dv]); }
+  { const dv = r.divisaoBase, nf = dv.naoFezPorSit, t = async (s) => Number(await texto(x.page, '[data-pnl="' + s + '"]'));
+    ok('N3d "Quem está na planilha": ainda não fez aberto em inscritas, interessadas, sem engajamento e sem cadastro, somando', (await t('base-nf-inscrita')) === nf.inscrita && (await t('base-nf-interessada')) === nf.interessada && (await t('base-nf-sem-engajamento')) === nf['sem-engajamento'] && (await t('base-nf-sem-cadastro')) === nf['sem-cadastro'] && nf.inscrita + nf.interessada + nf['sem-engajamento'] + nf['sem-cadastro'] === dv.naoFez, nf);
+    const aba = await x.page.evaluate(() => (window.faPainelPrograma._planilha('todos').find((a) => a.nome === 'Planilha por categoria') || { linhas: [] }).linhas.map((l) => l[4]));
+    const conta = (c) => aba.filter((x) => x === c).length;
+    ok('N3e Excel: aba "Planilha por categoria" com uma linha por pessoa da planilha e as mesmas contas', aba.length === dv.total && conta('Fez') === dv.fez && conta('Facilitador') === dv.facilitadores && conta('Não vai fazer') === dv.naoVai && conta('Ainda não fez') === dv.naoFez, [aba.length, dv]); }
+  if (process.env.FA_FOTOS) await x.page.locator('[data-pnl="bloco-cobertura"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'cobertura-' + ctxOpts.viewport.width + '.png') });
   ok('N4 os quatro blocos', (await x.page.$$('[data-pnl^="bloco-"]')).length === 4);
   ok('N5 decisões = as do núcleo (no máximo três, na mesma ordem)', JSON.stringify(await x.page.$$eval('[data-pnl-decisao]', (l) => l.map((e) => e.getAttribute('data-pnl-decisao')))) === JSON.stringify(r.decisoes.map((d) => d.tipo)));
   { const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r); ok('N7 bloco 3 abre no modo Pessoas a alcançar; o total do resumo é o GAP do núcleo e os GAPs das diretorias somam ele', (await x.page.getAttribute('[data-pnl="bloco-gaps"]', 'data-modo')) === 'gap' && (await x.page.getAttribute('[data-pnl-modo="gap"]', 'aria-pressed')) === 'true' && (await texto(x.page, '[data-pnl="gaps-total"]')).startsWith(String(rp.gapProjetado)) && (await x.page.$$eval('[data-pnl="bloco-gaps"] [data-pnl-dir]', (l) => l.reduce((a, e) => a + +e.getAttribute('data-gap'), 0))) === rp.gapProjetado); }
@@ -304,19 +313,49 @@ async function rodada(browser, rotulo, ctxOpts) {
       ok('MB9 o link abre ADMIN › Eventos na turma, aberta, com a linha da pessoa destacada e à vista, e o botão Confirmar nela', adm.hash === alvo && adm.aba && adm.corpo !== 'none' && adm.pessoa && adm.confirmar && adm.naTela, adm);
       await foto(x.page, rotulo.slice(0, 3) + '-mobilizacao-confirmar-admin');
     }
+    if (v === 'capacidade') { const ta = r.turmas.find((t) => t.key === 'ta'), tf = r.turmas.find((t) => t.key === 'tf'); const cel = await x.page.$$eval('#painelConteudo [data-pnl="turmas-programa"] tbody tr', (l) => l.map((tr) => [tr.children[1].textContent, tr.querySelector('[data-pnl="turma-realizados"]').textContent])); const de = (n) => (cel.find((c) => c[0] === n) || [])[1]; ok('C capacidade: coluna Realizaram — encerrada mostra quem realizou nela (núcleo = 8, os de presença nos 2 dias; a tela, 9, com a p20 marcada na etapa U); turma não encerrada mostra —', ta.realizados === 8 && tf.realizados === null && de('Turma A') === '9' && de('Turma F') === '—', { ta: ta.realizados, tf: tf.realizados, cel }); }
+    if (v === 'capacidade') { const pd = await texto(x.page, '#painelConteudo [data-pnl="premissa-dia"]'); ok('C capacidade: sem facilitação configurada, a premissa diz a regra padrão (um período por dia; gestores e sem público de cargo sozinhas no dia)', /até 2 turmas de técnicos no mesmo dia/.test(pd) && /ocupa o dia inteiro/.test(pd) && !(await x.page.$('#painelConteudo [data-pnl="premissa-facilitacao"]')), pd); }
+    if (v === 'capacidade') {
+      const sel = '#painelConteudo [data-pnl-ajuda-de="deficitCalendario"]', btn = '#painelConteudo [data-pnl-ajuda="deficitCalendario"]', vis = () => x.page.$eval(sel, (e) => !e.hidden && e.offsetHeight > 0);
+      const n = await x.page.$eval('#painelConteudo [data-pnl-ajuda]', (b) => b.closest('table').querySelectorAll('tbody tr:not(.pnl-ajuda-linha)').length), nb = await x.page.$$eval('#painelConteudo [data-pnl-ajuda]', (l) => l.length), antes = await vis();
+      await x.page.click(btn); const aberta = await vis(), txt = await texto(x.page, sel), exp = await x.page.$eval(btn, (e) => e.getAttribute('aria-expanded'));
+      await x.page.click('#painelConteudo [data-pnl-ajuda="margemUsada"]'); const troca = !(await vis()) && await x.page.$eval('#painelConteudo [data-pnl-ajuda-de="margemUsada"]', (e) => !e.hidden);
+      await x.page.keyboard.press('Escape'); const esc = await x.page.$eval('#painelConteudo [data-pnl-ajuda-de="margemUsada"]', (e) => e.hidden);
+      await x.page.click(btn); await x.page.click(sel + ' .ajuda-campo-fechar'); const fechou = !(await vis());
+      ok('C capacidade: ⓘ em cada linha da tabela de capacidade — fechado de início; abre a explicação embaixo (déficit de calendário), uma por vez, fecha no Esc e no "Fechar explicação"', n === nb && nb >= 12 && !antes && aberta && exp === 'true' && /não cabem mais no calendário/.test(txt) && troca && esc && fechou, { n, nb, antes, aberta, exp, txt, troca, esc, fechou });
+    }
     if (v === 'capacidade') { const tf = r.turmas.find((t) => t.key === 'tf'); const qts = await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--t', (l) => l.filter((e) => /Turma F/.test(e.textContent) && e.querySelector('[data-pnl="cal-ocupacao"]')).map((e) => e.querySelector('[data-pnl="cal-ocupacao"]').textContent)); const encs = await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--t', (l) => l.filter((e) => /Turma F/.test(e.textContent)).map((e) => e.textContent)); ok('C capacidade: turma de 2 encontros — número só no 1º (= núcleo), o 2º diz "2º de 2" sem número; nome inteiro, sem corte', qts.length === 1 && qts[0] === tf.ocupacao + '/' + tf.vagas && encs.length === 2 && /1º de 2/.test(encs[0]) && /2º de 2/.test(encs[1]) && !encs[1].includes(tf.ocupacao + '/'), [qts, encs]); }
-    if (v === 'capacidade') { const canc = await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--cancel', (l) => l.map((e) => [e.textContent, getComputedStyle(e).textDecorationLine])); ok('C capacidade: turma cancelada aparece no calendário riscada e com legenda própria', canc.length === 1 && canc[0][0] === 'Cancelada · Turma C' && /line-through/.test(canc[0][1]) && !!(await x.page.$('[data-pnl="leg-cancelada"]')) && !(await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--t', (l) => l.some((e) => /Turma C/.test(e.textContent)))), canc); }
+    if (v === 'capacidade') { const cal = await x.page.$$eval('#painelConteudo .pnl-cal .pnl-dia', (l) => l.map((e) => ({ fora: e.classList.contains('pnl-dia--fora'), t: [...e.querySelectorAll('.pnl-t')].map((s) => s.textContent + ' | ' + s.title) }))); const semanas = []; for (let i = 0; i < cal.length; i += 5) semanas.push(cal.slice(i, i + 5)); const ta = cal.flatMap((d) => d.t).filter((s) => /Turma A/.test(s)); const vazia = semanas.filter((s) => s.every((d) => d.fora && !d.t.length)).length; ok('C capacidade: turmas já realizadas (encerradas) aparecem no calendário, com "encerrada" na dica; semana passada sem turma não aparece', ta.length === 2 && ta.every((s) => /encerrada/.test(s)) && cal[0].fora && vazia === 0 && cal.length % 5 === 0, { ta, vazia, n: cal.length }); }
+    if (v === 'capacidade') { const canc =await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--cancel', (l) => l.map((e) => [e.textContent, getComputedStyle(e).textDecorationLine])); ok('C capacidade: turma cancelada aparece no calendário riscada e com legenda própria', canc.length === 1 && canc[0][0] === 'Cancelada · Turma C' && /line-through/.test(canc[0][1]) && !!(await x.page.$('[data-pnl="leg-cancelada"]')) && !(await x.page.$$eval('#painelConteudo .pnl-cal .pnl-t--t', (l) => l.some((e) => /Turma C/.test(e.textContent)))), canc); }
     if (v === 'diretorias') {
       const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
       const t = await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="diretorias"] .table-scroll-wrap'), th = [...w.querySelectorAll('thead th')].map((e) => e.textContent), tot = [...w.querySelectorAll('tbody tr')].pop(); return { cabe: w.scrollWidth <= w.clientWidth + 1, th, ii: +tot.children[th.indexOf('Inscrita ou interessada')].textContent, preso: getComputedStyle(w.querySelector('tbody tr > td')).position }; });
-      ok('C diretorias: inscrita e interessada numa coluna só (= soma do núcleo), "Cobertura (realizado)"; no computador a tabela cabe no cartão, no celular a coluna Diretoria fica presa ao rolar', t.th.length === 9 && t.th.includes('Cobertura (realizado)') && t.ii === rp.porSit.inscrita + rp.porSit.interessada && t.preso === 'sticky' && (ctxOpts.viewport.width < 1000 || t.cabe), t);
+      ok('C diretorias: inscrita e interessada numa coluna só (= soma do núcleo), "Cobertura (realizado)"; no computador a tabela cabe no cartão, no celular a coluna Diretoria fica presa ao rolar', t.th.length === 10 /* dois gaps (14/11) */ && t.th.includes('Cobertura (realizado)') && t.ii === rp.porSit.inscrita + rp.porSit.interessada && t.preso === 'sticky' && (ctxOpts.viewport.width < 1000 || t.cabe), t);
+      if (ctxOpts.viewport.width >= 1180) {
+        /* 15/11: no computador a tabela rolava por dentro do quadro; quando a rolagem passava para a página, o quadro inteiro
+           (com os títulos) sumia embaixo do menu e as linhas ficavam sem cabeçalho. Agora rola com a página e os títulos param
+           logo abaixo do menu. Abre tudo para a tabela ficar mais alta que a tela, rola a PÁGINA até o meio dela e mede. */
+        await x.page.$$eval('[data-pnl-abrir]', (l) => l.forEach((b) => b.click()));
+        await x.page.$$eval('.pnl-ger-abrir', (l) => l.forEach((b) => b.click()));
+        const fx = await x.page.evaluate(() => new Promise((ok) => {
+          const w = document.querySelector('[data-pnl="diretorias"] .table-scroll-wrap'), t = w.querySelector('table'), r0 = t.getBoundingClientRect();
+          const el = document.scrollingElement; el.scrollTo({ top: el.scrollTop + r0.top + r0.height / 2 - 300, behavior: 'instant' });
+          setTimeout(() => { const th = t.querySelector('thead th'), tb = t.getBoundingClientRect(); ok({ alta: r0.height > innerHeight, meio: tb.top < 0 && tb.bottom > innerHeight / 2, th: Math.round(th.getBoundingClientRect().top), nav: Math.round(document.querySelector('.nav').getBoundingClientRect().bottom), fundo: getComputedStyle(th).backgroundColor, cabe: w.scrollWidth <= w.clientWidth + 1 }); }, 300);
+        }));
+        ok('C diretorias (computador): rolando a página até o meio da tabela, os títulos ficam à vista logo abaixo do menu, com fundo opaco, e a tabela segue cabendo no cartão', fx.alta && fx.meio && Math.abs(fx.th - fx.nav) <= 1 && !/rgba(.*, 0)|transparent/.test(fx.fundo) && fx.cabe, fx);
+        await x.page.$$eval('[data-pnl-abrir][aria-expanded="true"]', (l) => l.forEach((b) => b.click()));
+        await x.page.evaluate(() => document.scrollingElement.scrollTo({ top: 0, behavior: 'instant' }));
+      }
     }
-    if (v === 'diretorias') { const pc = (v, n) => (Math.round(v / n * 1000) / 10).toFixed(1).replace('.', ',') + '%'; const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r); ok('C diretorias: total projetado (inscritos e interessados) e gap = núcleo', (await texto(x.page, '[data-pnl="proj-total"]')) === pc(rp.realizou + rp.comVaga, rp.N) && (await texto(x.page, '[data-pnl="gap-total"]')) === String(rp.N - rp.realizou - rp.comVaga), [await texto(x.page, '[data-pnl="proj-total"]'), await texto(x.page, '[data-pnl="gap-total"]')]); const fechadas = await x.page.$$eval('tr.pnl-ger', (l) => l.every((e) => e.hidden)); await x.page.click('[data-pnl-abrir="0"]'); const ger = await x.page.$$eval('tr.pnl-ger[data-pnl-ger="0"]', (l) => l.map((e) => ({ vis: !e.hidden && e.getBoundingClientRect().height > 0, cols: e.children.length, total: +e.children[1].textContent }))); const cab = await x.page.$$eval('#painelConteudo .pnl-tabela thead th', (l) => l.length); ok('C diretorias: gerências começam fechadas; ao tocar na diretoria abrem como linhas com as mesmas colunas, somando o público dela', fechadas && ger.length === rp.diretorias[0].gerenciasTodas.length && ger.every((g) => g.vis && g.cols === cab) && ger.reduce((a, g) => a + g.total, 0) === rp.diretorias[0].total && (await x.page.getAttribute('[data-pnl-abrir="0"]', 'aria-expanded')) === 'true', { fechadas, ger, cab }); await x.page.click('[data-pnl-abrir="0"]'); ok('C diretorias: tocar de novo fecha', await x.page.$$eval('tr.pnl-ger[data-pnl-ger="0"]', (l) => l.every((e) => e.hidden)));
+    if (v === 'diretorias') { const pc = (v, n) => (Math.round(v / n * 1000) / 10).toFixed(1).replace('.', ',') + '%'; const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r); ok('C diretorias: total projetado (inscritos e interessados) e gap = núcleo', (await texto(x.page, '[data-pnl="proj-total"]')) === pc(rp.realizou + rp.comVaga, rp.N) && (await texto(x.page, '[data-pnl="gap-total"]')) === String(rp.N - rp.realizou - rp.comVaga), [await texto(x.page, '[data-pnl="proj-total"]'), await texto(x.page, '[data-pnl="gap-total"]')]); { const cabs = await x.page.$$eval('#painelConteudo .pnl-tabela thead th', (l) => l.map((e) => e.textContent)); ok('C diretorias: dois gaps — Gap (realizado) = público − realizou e Gap (projetado) = público − projetados, lado a lado no fim', (await texto(x.page, '[data-pnl="gap-real-total"]')) === String(rp.N - rp.realizou) && cabs.slice(-2).join('|') === 'Gap (realizado)|Gap (projetado)' && rp.N - rp.realizou >= rp.N - rp.realizou - rp.comVaga, { real: await texto(x.page, '[data-pnl="gap-real-total"]'), cabs }); } const fechadas = await x.page.$$eval('tr.pnl-ger', (l) => l.every((e) => e.hidden)); await x.page.click('[data-pnl-abrir="0"]'); const ger = await x.page.$$eval('tr.pnl-ger[data-pnl-ger="0"]', (l) => l.map((e) => ({ vis: !e.hidden && e.getBoundingClientRect().height > 0, cols: e.children.length, total: +e.children[1].textContent }))); const cab = await x.page.$$eval('#painelConteudo .pnl-tabela thead th', (l) => l.length); ok('C diretorias: gerências começam fechadas; ao tocar na diretoria abrem como linhas com as mesmas colunas, somando o público dela', fechadas && ger.length === rp.diretorias[0].gerenciasTodas.length && ger.every((g) => g.vis && g.cols === cab) && ger.reduce((a, g) => a + g.total, 0) === rp.diretorias[0].total && (await x.page.getAttribute('[data-pnl-abrir="0"]', 'aria-expanded')) === 'true', { fechadas, ger, cab }); await x.page.click('[data-pnl-abrir="0"]'); ok('C diretorias: tocar de novo fecha', await x.page.$$eval('tr.pnl-ger[data-pnl-ger="0"]', (l) => l.every((e) => e.hidden)));
       /* nomes (admin geral): a gerência abre as pessoas dela; fechar a diretoria fecha os nomes */
       await x.page.click('[data-pnl-abrir="0"]'); await x.page.click('[data-pnl-nomes="0-0"]');
       const nomes = await x.page.$$eval('tr[data-pnl-nomes-de="0-0"]:not([hidden]) .pnl-nomes-lista li', (l) => l.map((e) => e.getAttribute('data-sit'))); await foto(x.page, rotulo.slice(0, 3) + '-diretorias-nomes');
       ok('L3 nomes abertos: sem rolagem lateral da página', await semRolagem(x.page));
       ok('C diretorias: admin toca na gerência e vê as pessoas dela (quantas = coluna Público, situações = núcleo)', nomes.length === rp.diretorias[0].gerenciasTodas[0].total && nomes.filter((x) => x === 'realizou').length === rp.diretorias[0].gerenciasTodas[0].realizou, { nomes, g: rp.diretorias[0].gerenciasTodas[0] });
+      const grupos = await x.page.$$eval('tr[data-pnl-nomes-de="0-0"]:not([hidden]) .pnl-nomes-sitgrupo', (l) => l.map((g) => ({ sit: g.getAttribute('data-pnl-nomes-sit'), tit: g.querySelector('h4').textContent, sits: [...g.querySelectorAll('li')].map((e) => e.getAttribute('data-sit')), nomes: [...g.querySelectorAll('li > span:first-child')].map((e) => e.textContent) })));
+      const ordemSit = ['realizou', 'inscrita', 'interessada', 'sem-engajamento', 'sem-cadastro'];
+      ok('C diretorias: nomes agrupados por situação (na ordem das colunas, título com a quantidade) e em ordem alfabética dentro de cada grupo', grupos.length > 0 && grupos.every((g, k) => g.sits.every((s) => s === g.sit) && g.tit.endsWith(' · ' + g.sits.length) && (!k || ordemSit.indexOf(grupos[k - 1].sit) < ordemSit.indexOf(g.sit)) && g.nomes.every((n, j) => !j || g.nomes[j - 1].localeCompare(n, 'pt-BR') <= 0)) && grupos.reduce((a, g) => a + g.sits.length, 0) === nomes.length, grupos);
       await x.page.click('[data-pnl-abrir="0"]');
       ok('C diretorias: fechar a diretoria esconde também os nomes', await x.page.$$eval('tr[data-pnl-nomes-dir="0"]', (l) => l.every((e) => e.hidden)));
       /* filtro de público */
@@ -333,6 +372,12 @@ async function rodada(browser, rotulo, ctxOpts) {
   }
   await x.page.click('#painelConteudo a.avp-voltar-link[href="#painel"]'); await x.page.waitForTimeout(250);
   ok('C voltar leva à visão executiva', !!(await x.page.$('[data-pnl="bloco-cobertura"]')));
+  /* G0 (pedido da dona, 02/12): nos Gaps, tocar num número da diretoria mostra quem são as pessoas — as mesmas que o número conta */
+  {
+    const res = await x.page.evaluate(() => { const out = []; document.querySelectorAll('[data-pnl="bloco-gaps"] [data-pnl-gap-ver]').forEach((b) => { b.click(); const cx = b.closest('.pnl-gaps-lin').querySelector('[data-pnl-gap-nomes-de]'); const o = { k: b.getAttribute('data-pnl-gap-ver'), n: Number(b.textContent), li: cx.hidden ? -1 : cx.querySelectorAll('li').length, exp: b.getAttribute('aria-expanded') }; b.click(); o.fechou = cx.hidden; out.push(o); }); return out; });
+    ok('G0 nos Gaps, cada número da diretoria abre a lista com exatamente essas pessoas e fecha no segundo toque', res.length > 0 && res.every((o) => o.n === o.li && o.exp === 'true' && o.fechou), res.filter((o) => o.n !== o.li || !o.fechou || o.exp !== 'true').slice(0, 3));
+    if (process.env.FA_FOTOS) { const b = (await x.page.$$('[data-pnl="bloco-gaps"] [data-pnl-gap-ver$="|publico"]'))[0]; if (b) { await b.click(); await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'gaps-nomes-' + ctxOpts.viewport.width + '.png') }); await b.click(); } }
+  }
   /* G: o que parece clicável leva a algum lugar — o nome da diretoria nos Gaps e os cartões de Decisões necessárias */
   {
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
@@ -371,6 +416,7 @@ async function rodada(browser, rotulo, ctxOpts) {
   x = await abrir(browser, ctxOpts, { db, user: user(CONV) }, '#painel');
   await esperarPainel(x);
   ok('A3 convidado vê o painel com os mesmos números', (await texto(x.page, '[data-pnl="realizou"]')) === String(esperado(db).realizou));
+  ok('A3b convidado: os números dos Gaps não abrem nomes', !(await x.page.$('[data-pnl-gap-ver], [data-pnl-gap-nomes-de]')));
   ok('A4 convidado não vê o ADMIN', await x.page.evaluate(() => document.getElementById('navAdmin').hidden));
   await x.page.evaluate(() => { location.hash = '#painel?v=mobilizacao'; }); await x.page.waitForTimeout(250);
   await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForTimeout(250);
@@ -413,6 +459,50 @@ async function rodada(browser, rotulo, ctxOpts) {
   await x.ctx.close();
 }
 
+/* NV: não vão fazer — segunda conta na visão executiva e em Diretorias e áreas; o convidado vê números, nunca o motivo */
+async function naoVaoFazer(browser, rotulo, ctxOpts) {
+  console.log('\n== NV. não vão fazer (' + rotulo + ') ==');
+  for (const quem of [ADM, CONV]) {
+    const db = banco(); db['programa-nao-participa'] = { [chave('p21@previ.com.br')]: true, [chave('p0@previ.com.br')]: true };
+    db['programa-nao-participa-detalhe'] = { [chave('p21@previ.com.br')]: { motivo: 'licenca', em: 1, por: ADM } };
+    const x = await abrir(browser, ctxOpts, { db, user: user(quem) }, '#painel'); await esperarPainel(x);
+    const res = await texto(x.page, '[data-pnl="nao-vao"]');
+    ok('NV1 visão executiva mostra as duas contas', (await texto(x.page, '[data-pnl="publico"]')) === '24' && res === '1 pessoa não vai fazer. Sem ela: 34,8% realizado, faltam 15 pessoas', res);
+    const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.porPublico.todos), T = rp.total;
+    const gps = await x.page.$$eval('[data-pnl-gap-possivel]', (l) => l.map((e) => [e.closest('[data-pnl-dir]').getAttribute('data-pnl-dir'), Number(e.getAttribute('data-pnl-gap-possivel'))]));
+    ok('NV7 bloco Gaps mostra também o gap sem quem não vai, no total e na diretoria', (await texto(x.page, '[data-pnl="gaps-possivel"]')) === 'Sem quem não vai fazer (1): ' + T.gapPossivel && JSON.stringify(gps) === JSON.stringify(rp.diretorias.filter((d) => d.naoVao).map((d) => [d.nome, d.gapPossivel])) && await semRolagem(x.page), gps);
+    if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="bloco-gaps"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvg-' + ctxOpts.viewport.width + '.png') });
+    await x.page.evaluate(() => { location.hash = '#painel?v=diretorias'; }); await x.page.waitForSelector('[data-pnl="nao-vao-total"]');
+    /* 02/12 (pedido da dona): quem não vai fazer sai da tabela de cima; a de baixo mostra "Com todos" e "Sem quem não vai fazer" lado a lado */
+    const tSel = (s) => texto(x.page, s);
+    ok('NV8 Situação por diretoria: só os gaps do público inteiro, sem colunas de quem não vai fazer', (await tSel('[data-pnl="diretorias"] [data-pnl="gap-real-total"]')) === '16' && (await tSel('[data-pnl="diretorias"] [data-pnl="gap-total"]')) === String(T.gap) && !(await x.page.$('[data-pnl="diretorias"] [data-pnl="gap-possivel-total"], [data-pnl="diretorias"] [data-pnl="gap-real-possivel-total"]')) && !/Gap possível/i.test(await tSel('[data-pnl="diretorias"] thead')));
+    ok('NV8b tabela de baixo: grupos "Com todos" e "Sem quem não vai fazer", cada um com cobertura e os dois gaps', /Com todos/.test(await tSel('[data-pnl="nao-vao-tabela"] thead')) && /Sem quem não vai fazer/.test(await tSel('[data-pnl="nao-vao-tabela"] thead')) &&
+      (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="nv-gap-real-total"]')) === '16' && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="nv-gap-total"]')) === String(T.gap) && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="gap-real-possivel-total"]')) === '15' && (await tSel('[data-pnl="nao-vao-tabela"] [data-pnl="gap-possivel-total"]')) === String(T.gapPossivel));
+    /* letra tão larga quanto a Space Mono publicada (0,612 em), seja qual for a da máquina */
+    if (ctxOpts.viewport.width > 1000) await x.page.addStyleTag({ content: '#page-painel .pnl-tabela th { font-family: "Courier New", "Liberation Mono", "DejaVu Sans Mono", monospace !important; letter-spacing: .012em !important; }' });
+    if (ctxOpts.viewport.width > 1000) for (const w of [1180, 1366]) {
+      await x.page.setViewportSize({ width: w, height: 900 });
+      const m = await x.page.$eval('[data-pnl="diretorias"] table', (t) => [Math.round(t.getBoundingClientRect().right), Math.round(t.parentElement.getBoundingClientRect().right), [...t.querySelectorAll('th')].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent + ' ' + h.scrollWidth + '>' + h.clientWidth)]);
+      ok('NV9 ' + w + ' px: a tabela cabe no cartão e nenhum título invade o vizinho', m[0] <= m[1] + 1 && !m[2].length, m);
+      const m2 = await x.page.$eval('[data-pnl="nao-vao-tabela"] table', (t) => [Math.round(t.getBoundingClientRect().right), Math.round(t.parentElement.getBoundingClientRect().right), [...t.querySelectorAll('th')].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent + ' ' + h.scrollWidth + '>' + h.clientWidth)]);
+      ok('NV9b ' + w + ' px: a tabela "Com e sem quem não vai fazer" também cabe no cartão', m2[0] <= m2[1] + 1 && !m2[2].length, m2);
+    }
+    if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="diretorias"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nvd-' + ctxOpts.viewport.width + '.png') });
+    const tot = await x.page.$$eval('[data-pnl="nao-vao-total"] td', (l) => l.map((e) => e.textContent).join('|'));
+    ok('NV2 tabela: total confere (público, não vão, realizou | com todos: cobertura, gaps | sem quem não vai: público possível, cobertura, gaps)', tot === 'Total|24|1|8|33,3%|16|' + T.gap + '|23|34,8%|15|' + T.gapPossivel, tot);
+    ok('NV3 sem rolagem lateral; motivo não aparece no painel', await semRolagem(x.page) && !/licen[cç]a/i.test(await texto(x.page, '#page-painel')));
+    if (process.env.FA_FOTOS && quem === ADM) await x.page.locator('[data-pnl="nao-vao-tabela"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'nv-' + ctxOpts.viewport.width + '.png') });
+    const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
+    ok('NV4 padrão visual', !pv.length, pv.slice(0, 3));
+    if (quem === ADM) ok('NV5 Excel marca a pessoa e o nome recebe o selo', (await x.page.evaluate(() => window.faPainelPrograma._planilha('todos')[0].linhas.filter((l) => l[l.length - 1] === 'Sim').map((l) => l[0]).join())) === 'P21' && (await x.page.$$('[data-pnl-nao-vai]')).length === 1);
+    if (quem === ADM) {   /* 02/12: o selo fica na mesma linha do nome (antes ficava entre dois nomes) */
+      const mesma = await x.page.evaluate(() => { const sel = document.querySelector('[data-pnl-nao-vai]'); if (!sel) return false; const nome = sel.previousElementSibling; if (!nome) return false; const a = sel.getBoundingClientRect(), b = nome.getBoundingClientRect(); return sel.parentElement.classList.contains('pnl-nome-linha') && (a.width === 0 || Math.abs(a.top - b.top) < b.height + 4); });
+      ok('NV9 selo "não vai fazer" junto do nome, na mesma linha', mesma);
+      if (process.env.FA_FOTOS) { await x.page.evaluate(() => { let e = document.querySelector('[data-pnl-nao-vai]'); while (e) { if (e.hidden) e.hidden = false; e = e.parentElement; } }); const li = x.page.locator('li:has([data-pnl-nao-vai])').first(); if (await li.isVisible()) await li.locator('xpath=..').screenshot({ path: path.join(process.env.FA_FOTOS, 'selo-nv-' + ctxOpts.viewport.width + '.png') }); }
+    }
+    ok('NV6 sem erro de JavaScript', !x.erros.length, x.erros); await x.ctx.close();
+  }
+}
 async function admin(browser, ctxOpts) {
   console.log('\n== D. ADMIN › Painel do Programa ==');
   const x = await abrir(browser, ctxOpts, { db: banco({ semBase: true }), user: user(ADM) }, '#admin');
@@ -474,6 +564,31 @@ async function admin(browser, ctxOpts) {
     ok('D12 importar o arquivo baixado: prévia com as mesmas 25 pessoas, ninguém entra, sai ou muda, e nada gravado sem confirmar', /Pessoas válidas\s*25/.test(pvB) && /0 entram, 0 saem, 0 mudam/.test(pvB) && await x.page.evaluate((a) => (window.__ESCRITAS || []).length === a, antes), pvB.slice(0, 400));
     await x.page.click('#pnlaDescartar');
   }
+  /* D13: cadastro × base — área do cadastro (fa-users.area) contra a gerência/diretoria da base vigente; só leitura */
+  {
+    await x.page.evaluate(() => { const u = window.__CFG.db['fa-users'], a = { p2: 'G2', p3: 'dira', p4: 'INTEC', p5: ' g2 ', p7: 'INTEC', p12: 'INFOR' }; Object.keys(a).forEach((n) => { u[n + '_previ_com_br'].area = a[n]; }); });
+    const antes = await x.page.evaluate(() => (window.__ESCRITAS || []).length);
+    await x.page.click('#pnlaCxb'); await x.page.waitForSelector('[data-pnla="cxb-resumo"]', { timeout: 8000 });
+    const res = await texto(x.page, '[data-pnla="cxb-resumo"]');
+    const pares = await x.page.$$eval('[data-pnla="cxb-pares"] tbody tr', (l) => l.map((t) => [...t.children].map((c) => c.textContent).join('|')));
+    const nomes = await x.page.$$eval('[data-pnla="cxb-nomes"] tbody tr', (l) => l.map((t) => t.children[0].textContent));
+    /* p4 e p7 (G1/DIRA) e p12 (G0/DIRB) diferentes; p2, p3 e p5 coincidem (gerência ou diretoria, sem diferença de caixa e espaço); 14 sem área */
+    ok('D13 cadastro × base: lista quem tem a área do cadastro diferente da gerência e da diretoria da base, agrupado por combinação, sem gravar nada', /25 pessoas, 20 com cadastro/.test(res) && /3 com a área do cadastro diferente/.test(res) && /3 coincidem/.test(res) && /14 sem área/.test(res) &&
+      JSON.stringify(pares) === JSON.stringify(['INTEC|G1|DIRA|2', 'INFOR|G0|DIRB|1']) && JSON.stringify(nomes) === JSON.stringify(['P12', 'P4', 'P7']) && await x.page.evaluate((a) => (window.__ESCRITAS || []).length === a, antes), { res, pares, nomes });
+    await x.page.click('[data-pnla="cxb-nomes"] summary'); if (process.env.FA_FOTOS) await x.page.locator('[data-pnla="cxb"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'admin-' + ctxOpts.viewport.width + '-cxb.png') }).catch(() => {});
+    const [dl] = await Promise.all([x.page.waitForEvent('download', { timeout: 15000 }), x.page.click('#pnlaCxbXlsx')]);
+    const arqC = path.join(require('os').tmpdir(), 'cadastro-x-base.xlsx'); await dl.saveAs(arqC);
+    const wbC = XLSX.read(fs.readFileSync(arqC), { type: 'buffer' }), dif = XLSX.utils.sheet_to_json(wbC.Sheets['Diferentes'], { header: 1, defval: '' });
+    ok('D13b Excel da conferência: abas Diferentes, Resumo e Sem área no cadastro, com as mesmas pessoas da tela', JSON.stringify(wbC.SheetNames) === JSON.stringify(['Diferentes', 'Resumo', 'Sem área no cadastro']) && dif.length === 4 && dif[1][0] === 'P12' && dif[1][2] === 'INFOR', { abas: wbC.SheetNames, dif });
+  }
+  /* Não vão fazer: escolher na base, motivo obrigatório, grava marca + motivo + auditoria; retirar apaga os dois */
+  await x.page.waitForSelector('#pnlaNvNome'); await x.page.fill('#pnlaNvNome', 'p12'); await x.page.click('#pnlaNvSug [data-sug="p12_previ_com_br"]'); await x.page.click('#pnlaNvAdd');
+  ok('D14 sem motivo não grava', /motivo/.test(await texto(x.page, '#pnlaNvMsg')) && await x.page.evaluate(() => !(window.__CFG.db['programa-nao-participa'] || {}).p12_previ_com_br));
+  await x.page.selectOption('#pnlaNvMotivo', 'licenca'); await x.page.fill('#pnlaNvVolta', '2020-01-02'); await x.page.click('#pnlaNvAdd'); await x.page.waitForSelector('tr[data-nv="p12_previ_com_br"]');
+  ok('D14b indica: marca sem motivo num nó, motivo e volta no outro, auditoria; avisa volta antes da data-limite', await x.page.evaluate(() => { const b = window.__CFG.db, d = (b['programa-nao-participa-detalhe'] || {}).p12_previ_com_br || {}; return b['programa-nao-participa'].p12_previ_com_br === true && d.motivo === 'licenca' && d.volta === '2020-01-02' && d.por === 'adm@previ.com.br' && Object.values(b['programa-config-auditoria']).some((a) => a.campo === 'nao-vai-fazer' && /Licença/.test(a.depois)); }) && /ainda pode fazer/.test(await texto(x.page, 'tr[data-nv="p12_previ_com_br"]')));
+  if (process.env.FA_FOTOS) await x.page.locator('#pnlaNaoVao').screenshot({ path: path.join(process.env.FA_FOTOS, 'nv-admin-' + ctxOpts.viewport.width + '.png') });
+  await x.page.click('[data-nv-rem="p12_previ_com_br"]'); await x.page.click('#pnlaNaoVao [data-sim]'); await x.page.waitForSelector('tr[data-nv="p12_previ_com_br"]', { state: 'detached' });
+  ok('D14c retirar apaga a marca e o motivo', await x.page.evaluate(() => !(window.__CFG.db['programa-nao-participa'] || {}).p12_previ_com_br && !(window.__CFG.db['programa-nao-participa-detalhe'] || {}).p12_previ_com_br));
   ok('D7 ADMIN sem rolagem lateral', await semRolagem(x.page));
   const pva = await verificarTela(x.page, { escopo: '#adminPainelPrograma', largura: ctxOpts.viewport.width, focos: 0 });
   ok('D9 padrão visual na aba do ADMIN', !pva.length, pva.slice(0, 3));
@@ -487,6 +602,8 @@ async function admin(browser, ctxOpts) {
   await rodada(browser, 'Celular (375 px)', Object.assign({}, devices['iPhone 12'], { viewport: { width: 375, height: 800 } }));
   await gapsGrandes(browser, 'Desktop', { viewport: { width: 1366, height: 900 } });
   await gapsGrandes(browser, 'Celular (375 px)', Object.assign({}, devices['iPhone 12'], { viewport: { width: 375, height: 800 } }));
+  await naoVaoFazer(browser, 'Desktop', { viewport: { width: 1366, height: 900 } });
+  await naoVaoFazer(browser, 'Celular (375 px)', Object.assign({}, devices['iPhone 12'], { viewport: { width: 375, height: 800 } }));
   await admin(browser, { viewport: { width: 1366, height: 900 } });
   await admin(browser, Object.assign({}, devices['iPhone 12'], { viewport: { width: 375, height: 800 } }));
   await browser.close();
