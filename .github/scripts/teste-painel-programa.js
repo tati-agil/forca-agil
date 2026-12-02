@@ -443,6 +443,11 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     const pv = await verificarTela(x.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
     ok('NV4 padrão visual', !pv.length, pv.slice(0, 3));
     if (quem === ADM) ok('NV5 Excel marca a pessoa e o nome recebe o selo', (await x.page.evaluate(() => window.faPainelPrograma._planilha('todos')[0].linhas.filter((l) => l[l.length - 1] === 'Sim').map((l) => l[0]).join())) === 'P21' && (await x.page.$$('[data-pnl-nao-vai]')).length === 1);
+    if (quem === ADM) {   /* 02/12: o selo fica na mesma linha do nome (antes ficava entre dois nomes) */
+      const mesma = await x.page.evaluate(() => { const sel = document.querySelector('[data-pnl-nao-vai]'); if (!sel) return false; const nome = sel.previousElementSibling; if (!nome) return false; const a = sel.getBoundingClientRect(), b = nome.getBoundingClientRect(); return sel.parentElement.classList.contains('pnl-nome-linha') && (a.width === 0 || Math.abs(a.top - b.top) < b.height + 4); });
+      ok('NV9 selo "não vai fazer" junto do nome, na mesma linha', mesma);
+      if (process.env.FA_FOTOS) { await x.page.evaluate(() => { let e = document.querySelector('[data-pnl-nao-vai]'); while (e) { if (e.hidden) e.hidden = false; e = e.parentElement; } }); const li = x.page.locator('li:has([data-pnl-nao-vai])').first(); if (await li.isVisible()) await li.locator('xpath=..').screenshot({ path: path.join(process.env.FA_FOTOS, 'selo-nv-' + ctxOpts.viewport.width + '.png') }); }
+    }
     ok('NV6 sem erro de JavaScript', !x.erros.length, x.erros); await x.ctx.close();
   }
 }

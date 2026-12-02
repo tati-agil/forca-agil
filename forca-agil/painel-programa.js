@@ -282,7 +282,10 @@
   function podeExportar() { var A = window.faAuth, s = A && A.getSession(); return !!(s && A.isAdmin(s.email)); }
   /* pub: recorte da exportação (só Diretorias e áreas passa o filtro de público; as outras consultas exportam todos). */
   function rotuloExportar(pub) { return 'Exportar Excel com os nomes' + (pub && pub !== 'todos' ? ' (' + PUBS[pub].toLowerCase() + ')' : ''); }
-  function seloNaoVai(p) { return p.naoVaiFazer ? '<span class="pnl-nomes-sit" data-pnl-nao-vai>não vai fazer</span>' : ''; }
+  /* 02/12 (pedido da dona): o selo "não vai fazer" fica NA MESMA LINHA do nome, em destaque — antes era uma linha discreta
+     entre dois nomes e não dava para saber de quem era */
+  function seloNaoVai(p) { return p.naoVaiFazer ? '<span class="pnl-selo-naovai" data-pnl-nao-vai>não vai fazer</span>' : ''; }
+  function nomeComSelo(nome, p) { return '<span class="pnl-nome-linha"><span>' + esc(nome) + '</span>' + seloNaoVai(p) + '</span>'; }
   function botaoExportar(pub) {
     return podeExportar() ? '<div class="pnl-exportar"><button type="button" class="btn" data-pnl="exportar" data-pub="' + (pub || 'todos') + '">' + rotuloExportar(pub) + '</button><span class="pnl-nota" data-pnl="exportar-msg" role="status"></span></div>' : '';
   }
@@ -465,7 +468,7 @@
           var doGrupo = ps.filter(function (p) { return p.situacao === s; }); if (!doGrupo.length) return '';
           return '<section class="pnl-nomes-sitgrupo" data-pnl-nomes-sit="' + s + '"><h4 style="border-color:' + COR[s] + '">' + esc(SIT_NOME[s] || s) + ' · ' + doGrupo.length + '</h4><ul class="pnl-nomes-lista">' + doGrupo.map(function (p) {
             var turma = p.inscricoes || p.interesses;
-            return '<li data-sit="' + p.situacao + '"><span>' + esc(p.nome || p.email) + '</span>' + seloNaoVai(p) + (turma ? '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(turma) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
+            return '<li data-sit="' + p.situacao + '">' + nomeComSelo(p.nome || p.email, p) + (turma ? '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(turma) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
         }).join('') + '</div></td></tr>';
       });
     });
@@ -503,7 +506,7 @@
         var gs = grupos[d].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
         return '<section class="pnl-mob-grupo" data-pnl-mob-grupo="' + esc(d || '-') + '"><h4>' + esc(rotDir(d)) + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (p) {
           var turma = p.inscricoes || p.interesses, ger = p.gerencia && p.gerencia !== '—' ? p.gerencia : 'sem gerência na base';
-          return '<li data-sit="' + p.situacao + '"><span>' + esc(nomeDe(p)) + '</span>' + seloNaoVai(p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span></li>'; }).join('') + '</ul></section>';
+          return '<li data-sit="' + p.situacao + '">' + nomeComSelo(nomeDe(p), p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span></li>'; }).join('') + '</ul></section>';
       }).join('');
   }
   function mobilizacao(r) {
