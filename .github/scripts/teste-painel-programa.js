@@ -320,10 +320,18 @@ async function rodada(browser, rotulo, ctxOpts) {
       ok('MB9 o link abre ADMIN › Eventos na turma, aberta, com a linha da pessoa destacada e à vista, e o botão Confirmar nela', adm.hash === alvo && adm.aba && adm.corpo !== 'none' && adm.pessoa && adm.confirmar && adm.naTela, adm);
       await foto(x.page, rotulo.slice(0, 3) + '-mobilizacao-confirmar-admin');
     }
-    if (v === 'capacidade') {   /* 02/12/2026: colunas Faltaram e Fora do público = núcleo, turma a turma */
-      const cols = await x.page.$$eval('#painelConteudo [data-pnl="turmas-programa"] tbody tr', (l) => l.map((tr) => [tr.children[1].textContent, tr.querySelector('[data-pnl="turma-faltaram"]').textContent, tr.querySelector('[data-pnl="turma-sairam"]').textContent, tr.querySelector('[data-pnl="turma-fora"]').textContent]));
-      const rr = await x.page.evaluate(() => window.faPainelPrograma._estado().r.turmas.map((t) => [t.label, t.faltaram == null ? '—' : String(t.faltaram), t.faltaramSairam == null ? '—' : String(t.faltaramSairam), String(t.foraDoPublico || 0)]));
-      ok('C capacidade: Turmas do programa com Faltaram e Fora do público iguais ao núcleo, e a nota que explica a conta', JSON.stringify(cols) === JSON.stringify(rr) && /Ocupação = Realizaram \+ Faltaram \+ Fora do público/.test(await texto(x.page, '#painelConteudo [data-pnl="turmas-nota"]')), [cols.slice(0, 3), rr.slice(0, 3)]);
+    if (v === 'capacidade') {   /* 02/12/2026: "Inscritas no encontro" escreve a conta (total = soma das partes, iguais ao núcleo) */
+      const cel = await x.page.$$eval('#painelConteudo [data-pnl="turmas-programa"] tbody tr', (l) => l.map((tr) => [tr.children[1].textContent, tr.querySelector('[data-pnl="turma-conta"]').textContent.replace(/s+/g, ' ').trim()]));
+      const esp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.turmas.map((t) => {
+        if (t.realizados == null) return [t.label, '—'];
+        const n = (v, a, b) => (v === 1 ? a : b), p = [t.realizados + ' ' + n(t.realizados, 'realizou', 'realizaram')];
+        if (t.faltaram) p.push(t.faltaram + ' ' + n(t.faltaram, 'faltou', 'faltaram'));
+        if (t.faltaramSairam) p.push(t.faltaramSairam + ' ' + n(t.faltaramSairam, 'faltou e saiu', 'faltaram e saíram'));
+        if (t.foraDoPublico) p.push(t.foraDoPublico + ' fora do público');
+        if (t.naoVerificaveis) p.push(t.naoVerificaveis + ' sem presença conferida');
+        return [t.label, (t.realizados + (t.faltaram || 0) + (t.faltaramSairam || 0) + (t.foraDoPublico || 0) + (t.naoVerificaveis || 0)) + ' = ' + p.join(' + ')]; }));
+      const cab = await texto(x.page, '#painelConteudo [data-pnl="turmas-programa"] thead');
+      ok('C capacidade: "Inscritas no encontro" escreve a conta de cada turma encerrada (= núcleo) e "Na turma hoje" no lugar de Ocupação', JSON.stringify(cel) === JSON.stringify(esp) && /Na turma hoje/.test(cab) && !/Ocupação/.test(cab) && /Inscritas no encontro/.test(await texto(x.page, '#painelConteudo [data-pnl="turmas-nota"]')), [cel.slice(0, 3), esp.slice(0, 3)]);
     }
     if (v === 'capacidade') { const ta = r.turmas.find((t) => t.key === 'ta'), tf = r.turmas.find((t) => t.key === 'tf'); const cel = await x.page.$$eval('#painelConteudo [data-pnl="turmas-programa"] tbody tr', (l) => l.map((tr) => [tr.children[1].textContent, tr.querySelector('[data-pnl="turma-realizados"]').textContent])); const de = (n) => (cel.find((c) => c[0] === n) || [])[1]; ok('C capacidade: coluna Realizaram — encerrada mostra quem realizou nela (núcleo = 8, os de presença nos 2 dias; a tela, 9, com a p20 marcada na etapa U); turma não encerrada mostra —', ta.realizados === 8 && tf.realizados === null && de('Turma A') === '9' && de('Turma F') === '—', { ta: ta.realizados, tf: tf.realizados, cel }); }
     if (v === 'capacidade') { const pd = await texto(x.page, '#painelConteudo [data-pnl="premissa-dia"]'); ok('C capacidade: sem facilitação configurada, a premissa diz a regra padrão (um período por dia; gestores e sem público de cargo sozinhas no dia)', /até 2 turmas de técnicos no mesmo dia/.test(pd) && /ocupa o dia inteiro/.test(pd) && !(await x.page.$('#painelConteudo [data-pnl="premissa-facilitacao"]')), pd); }
