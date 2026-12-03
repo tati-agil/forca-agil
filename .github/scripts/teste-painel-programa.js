@@ -435,6 +435,39 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('L2 nenhum erro de JavaScript (admin)', !x.erros.length, x.erros);
   await x.ctx.close();
 
+  /* CF (decisão da dona, 02/12/2026): consulta Conflitos — lista, Tratado, Vai ficar assim (nota obrigatória), Reabrir */
+  {
+    const dbc = banco(), kf = 'fora_previ_com_br', idc = 'fora-da-base|tf|' + kf;
+    dbc['turmas-interesse'].tf[kf] = { name: 'FORA DA BASE', email: 'fora@previ.com.br', area: 'X', status: 'interessado', removed: false, date: '2026-11-01T10:00:00.000Z' };
+    const y = await abrir(browser, ctxOpts, { db: dbc, user: user(ADM) }, '#painel?v=conflitos');
+    await y.page.waitForSelector('[data-pnl="conflitos"] [data-pnl-cf]', { timeout: 15000 });
+    const sel = '[data-pnl-cf="' + idc + '"]';
+    const item = await texto(y.page, sel);
+    ok('CF1 Conflitos: quem ocupa a turma fora da base aparece no grupo certo, com o nome e a turma', !!item && /FORA DA BASE/.test(item) && /Turma F/.test(item) && !!(await y.page.$('[data-pnl-cf-tipo="fora-da-base"] ' + sel)), item);
+    const abertos0 = await texto(y.page, '[data-pnl="conflitos-abertos"]');
+    await y.page.click(sel + ' [data-pnl-cf-acao="aceito"]'); await y.page.click(sel + ' [data-pnl-cf-ok]');
+    ok('CF2 "Vai ficar assim" sem nota: pede o porquê e não grava', /por que/i.test(await texto(y.page, sel + ' [data-pnl-cf-msg]')) && await y.page.evaluate(() => !(window.__CFG.db['programa-conflitos'] || {})['fora-da-base|tf|fora_previ_com_br']));
+    await y.page.click(sel + ' [data-pnl-cf-cancelar]');
+    await y.page.click(sel + ' [data-pnl-cf-acao="tratado"]'); await y.page.fill(sel + ' textarea', 'Pedi a inclusão na base'); await y.page.click(sel + ' [data-pnl-cf-ok]');
+    await y.page.waitForFunction((k) => !!(window.__CFG.db['programa-conflitos'] || {})[k], idc, { timeout: 10000 });
+    const g = await y.page.evaluate((k) => ({ m: window.__CFG.db['programa-conflitos'][k], aud: Object.values(window.__CFG.db['programa-config-auditoria'] || {}).filter((a) => a.campo === 'conflito') }), idc);
+    ok('CF3 Tratado grava estado, nota, quem e tipo, e registra na auditoria', g.m.estado === 'tratado' && g.m.nota === 'Pedi a inclusão na base' && g.m.por === ADM && g.m.tipo === 'fora-da-base' && g.aud.some((a) => a.antes === 'em aberto' && /^Tratado/.test(a.depois)), g);
+    await y.page.waitForFunction((x) => !document.querySelector(x), sel, { timeout: 5000 }).catch(() => null);
+    ok('CF4 marcado sai de "Em aberto" e o contador desce; em "Todos" aparece com a marcação', !(await y.page.$(sel)) && (await texto(y.page, '[data-pnl="conflitos-abertos"]')) !== abertos0, [abertos0, await texto(y.page, '[data-pnl="conflitos-abertos"]')]);
+    await y.page.click('[data-pnl-cf-filtro="todos"]');
+    const marcado = await texto(y.page, sel + ' [data-pnl-cf-estado]');
+    await y.page.click(sel + ' [data-pnl-cf-acao="reabrir"]');
+    await y.page.waitForFunction((k) => !(window.__CFG.db['programa-conflitos'] || {})[k], idc, { timeout: 10000 });
+    ok('CF5 em "Todos": aparece Tratado; Reabrir apaga a marcação e volta para em aberto', marcado === 'Tratado' && !!(await y.page.$(sel + ' [data-pnl-cf-acao="tratado"]')));
+    if (process.env.FA_FOTOS) await y.page.locator('[data-pnl="conflitos"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'conflitos-' + ctxOpts.viewport.width + '.png') });
+    ok('CF6 sem rolagem lateral e sem erro de JavaScript', await semRolagem(y.page) && !y.erros.length, y.erros);
+    await y.ctx.close();
+    const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=conflitos');
+    await z.page.waitForFunction(() => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => null);
+    ok('CF7 convidado: a consulta Conflitos não mostra nada (só a administração geral)', /só da administração geral/.test(await texto(z.page, '#painelConteudo')) && !(await z.page.$('[data-pnl-cf]')));
+    await z.ctx.close();
+  }
+
   /* A: convidado */
   db = banco();
   x = await abrir(browser, ctxOpts, { db, user: user(CONV) }, '#painel');

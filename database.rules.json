@@ -352,6 +352,35 @@
       }
     },
 
+    "programa-conflitos": {
+      ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+      "$id": {
+        ".write": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+        ".validate": "newData.hasChildren(['estado', 'em', 'por']) && (newData.child('estado').val() === 'tratado' || (newData.child('nota').isString() && newData.child('nota').val().length >= 3))",
+        "estado": {
+          ".validate": "newData.isString() && (newData.val() === 'tratado' || newData.val() === 'aceito')"
+        },
+        "nota": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "em": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "por": {
+          ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+        },
+        "tipo": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "resumo": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
+
     "programa-publico-alvo": {
       ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('fa-painel-convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
       "vigente": {

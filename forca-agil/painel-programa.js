@@ -16,7 +16,7 @@
   var NUC = window.faProgramaCobertura;
   var NOS = ['eventos', 'turmas', 'turmas-config', 'turmas-interesse', 'turmas-checkin', 'fa-users', 'fa-gerentes', 'fa-diretores',
     'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario', 'programa-nao-participa'];
-  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas' };
+  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas', conflitos: 'Conflitos' };
   var ROT = { realizou: 'Realizou', inscrita: 'Inscrita', interessada: 'Interessada', 'sem-engajamento': 'Cadastrada sem engajamento', 'sem-cadastro': 'Sem cadastro' };
   var COR = { realizou: '#7ee2a8', inscrita: '#7af0e8', interessada: '#5aa0ee', 'sem-engajamento': '#f6be7b', 'sem-cadastro': '#ffa39b' };
   var FATOR = { capacidade: 'Capacidade insuficiente', mobilizacao: 'Mobilização insuficiente', calendario: 'Calendário insuficiente' };
@@ -100,6 +100,7 @@
   function atualizar() {
     if (st.carregando) return;
     st.carregando = true; st.erro = null; render();
+    if (st.marcas) carregarMarcasConflitos(true);   /* "Atualizar dados" relê também as marcações dos conflitos */
     ler().then(function (l) {
       var r = NUC.calcular(montarEntrada(l), window.faTurmasUtil, window.faPublicosNucleo);
       st.r = r; st.base = l.base; st.lidoEm = Date.now() + l.offset;
@@ -191,6 +192,7 @@
       '</ul></div>';
   }
   function executiva(r) {
+    carregarMarcasConflitos();   /* só admin geral: para o número de conflitos em aberto nas Consultas */
     var c = r.cap, nec = (c.tecnicos.necessarias || 0) + (c.gestores.necessarias || 0), cabem = (c.tecnicos.abrir || 0) + (c.gestores.abrir || 0);
     var semTurma = Math.max(0, r.meta - r.realizou - r.maxExpansao), ang = r.N ? r.realizou / r.N * 314.16 : 0;
     var h = '<div class="pnl-grade">';
@@ -232,7 +234,7 @@
       var miolo = '<b>' + esc(x.titulo) + '</b><span>' + esc(x.texto) + '</span><span class="pnl-decisao-pe"><span class="pnl-tag">' + esc(x.tag) + '</span>' + (href ? '<span class="pnl-decisao-ir">' + esc(d[2]) + ' →</span>' : '') + '</span>';
       return '<li data-pnl-decisao="' + x.tipo + '"' + (href ? ' class="pnl-decisao--link"><a class="pnl-decisao-link" href="' + href + '">' + miolo + '</a>' : '>' + miolo) + '</li>'; }).join('') + '</ol>'
       : '<p class="admin-empty">Nenhuma decisão pendente pelos dados atuais.</p>') + '</article>';
-    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).filter(function (v) { return v !== 'relatorio' || podeExportar(); }).map(function (v) { return linkVista(v, VISTAS[v]); }).join('') + '</nav>';
+    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).filter(function (v) { return (v !== 'relatorio' && v !== 'conflitos') || podeExportar(); }).map(function (v) { return linkVista(v, VISTAS[v] + (v === 'conflitos' ? rotuloConflitosAbertos(r) : '')); }).join('') + '</nav>';
     return h;
   }
 
@@ -768,6 +770,76 @@
     return '<article class="pnl-card"><h2>Realizado acumulado e limites até o prazo</h2><div class="table-scroll-wrap">' + s + '</div>' + legenda + '<p class="pnl-nota">À esquerda de "hoje": o realizado, pela data de conclusão de cada turma. À direita: limites, não tendência — se todos os inscritos e interessados com vaga realizarem, o teto das turmas planejadas e o teto com as turmas que cabem no calendário.</p></article>';
   }
 
+  /* ---------- CONFLITOS (decisão da dona, 02/12/2026) ----------
+     O núcleo lista as situações que se contradizem ou pedem decisão (r.conflitos, com id fixo); a administração geral marca
+     cada uma como "Tratado" (nota opcional) ou "Vai ficar assim" (nota obrigatória) em programa-conflitos/<id>, com
+     registro em programa-config-auditoria; "Reabrir" apaga a marcação (e também fica na auditoria). As marcações são lidas
+     só para o admin geral (convidados não leem o nó) e uma vez por leitura do painel. */
+  var TIPOS_CONFLITO = [
+    ['fora-da-base', 'Inscritas fora da base', 'Ocupam uma turma do programa, mas o e-mail não está na planilha da base oficial: não contam na meta. Confira se deveriam estar na base (importar versão nova) ou se ficam de fora.'],
+    ['facilitador-inscrito', 'Facilitadores inscritos em turma', 'Estão na lista de facilitadores (fora do público) e também ocupam uma turma. A inscrição não conta para nada no painel.'],
+    ['faltou-e-saiu', 'Faltaram e saíram da turma depois', 'Estavam inscritas no encontro, faltaram e foram tiradas da turma depois. A falta fica no histórico; veja onde a pessoa está hoje.'],
+    ['nao-vai-inscrita', '"Não vai fazer" e inscritas', 'Indicadas como "não vai fazer", mas inscritas numa turma: retire a indicação (se vai fazer) ou a inscrição (se não vai).'],
+    ['nao-vai-fez', '"Não vai fazer" e já fizeram', 'Indicadas como "não vai fazer", mas já realizaram (contam como realizou). Retire a indicação para limpar a lista.']
+  ];
+  var ROT_CONFLITO = {}; TIPOS_CONFLITO.forEach(function (x) { ROT_CONFLITO[x[0]] = x[1]; });
+  var ESTADO_CONFLITO = { tratado: 'Tratado', aceito: 'Vai ficar assim' };
+  var chaveConflito = function (id) { return String(id).replace(/[.#$\[\]\/]/g, '_'); };
+  function carregarMarcasConflitos(forcar) {
+    if (!podeExportar() || (st.marcas !== undefined && !forcar)) return;
+    if (!forcar) st.marcas = null;
+    firebase.database().ref('programa-conflitos').once('value').then(function (s) { st.marcas = s.val() || {}; st.marcasErro = false; render(); },
+      function () { st.marcas = {}; st.marcasErro = true; render(); });
+  }
+  function conflitosAbertos(r) { return (r && r.conflitos || []).filter(function (c) { return !(st.marcas || {})[chaveConflito(c.id)]; }); }
+  function rotuloConflitosAbertos(r) { if (!podeExportar() || !st.marcas || !r || !r.conflitos) return ''; var n = conflitosAbertos(r).length; return n ? ' (' + n + ' em aberto)' : ''; }
+  function conflitos(r) {
+    if (!podeExportar()) return '<article class="pnl-card"><h2>Conflitos</h2><p class="pnl-nota">Os conflitos são só da administração geral.</p></article>';
+    carregarMarcasConflitos();
+    if (!st.marcas) return '<article class="pnl-card" data-pnl="conflitos"><h2>Conflitos</h2><p class="loading-msg">Lendo as marcações…</p></article>';
+    var todos = r.conflitos || [], marcas = st.marcas, filtro = st.cfFiltro === 'todos' ? 'todos' : 'aberto';
+    var abertos = todos.filter(function (c) { return !marcas[chaveConflito(c.id)]; }).length;
+    var h = '<article class="pnl-card" data-pnl="conflitos"><h2>Conflitos <span class="admin-badge" data-pnl="conflitos-abertos">' + abertos + ' em aberto</span></h2>' +
+      '<p class="pnl-nota">Situações em que os dados se contradizem ou pedem uma decisão. Marque cada uma como <b>Tratado</b> ou <b>Vai ficar assim</b> (com o porquê). As marcações ficam registradas na auditoria do Painel; nada aqui muda as contas.</p>' +
+      (st.marcasErro ? '<div class="pnl-alerta" role="alert">Não foi possível ler as marcações agora: todos aparecem como em aberto. Use "Atualizar dados".</div>' : '') +
+      '<div class="pnl-seg" role="group" aria-label="Mostrar">' + [['aberto', 'Em aberto (' + abertos + ')'], ['todos', 'Todos (' + todos.length + ')']].map(function (o) {
+        return '<button type="button" data-pnl-cf-filtro="' + o[0] + '" aria-pressed="' + (filtro === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+    var algum = false;
+    TIPOS_CONFLITO.forEach(function (tp) {
+      var lista = todos.filter(function (c) { return c.tipo === tp[0] && (filtro === 'todos' || !marcas[chaveConflito(c.id)]); });
+      if (!lista.length) return;
+      algum = true;
+      h += '<section class="pnl-cf-grupo" data-pnl-cf-tipo="' + tp[0] + '"><h3>' + esc(tp[1]) + ' · ' + lista.length + '</h3><p class="pnl-nota">' + esc(tp[2]) + '</p><ul class="pnl-cf-lista">' + lista.map(function (c) {
+        var m = marcas[chaveConflito(c.id)];
+        return '<li class="pnl-cf-item' + (m ? ' pnl-cf-item--' + m.estado : '') + '" data-pnl-cf="' + esc(c.id) + '"><div class="pnl-cf-quem"><b>' + esc(c.nome) + '</b>' + (c.email ? ' <span class="pnl-cf-mail">' + esc(c.email) + '</span>' : '') +
+          '<span class="pnl-cf-det">' + esc([c.turma, c.data ? brAno(c.data) : '', c.detalhe].filter(Boolean).join(' · ')) + '</span></div>' +
+          '<div class="pnl-cf-estado">' + (m ? '<span class="pnl-cf-chip" data-pnl-cf-estado="' + esc(m.estado) + '">' + esc(ESTADO_CONFLITO[m.estado] || m.estado) + '</span> <span class="pnl-cf-por">' + esc(m.por || '') + (m.em ? ' · ' + new Date(m.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '') + '</span>' + (m.nota ? '<span class="pnl-cf-nota">' + esc(m.nota) + '</span>' : '') +
+            ' <button type="button" class="btn btn--sm" data-pnl-cf-acao="reabrir">Reabrir</button>'
+            : '<button type="button" class="btn btn--sm" data-pnl-cf-acao="tratado">Tratado</button> <button type="button" class="btn btn--sm" data-pnl-cf-acao="aceito">Vai ficar assim</button>') +
+          '</div><div class="pnl-cf-form" hidden></div></li>';
+      }).join('') + '</ul></section>';
+    });
+    if (!algum) h += '<p class="admin-empty" data-pnl="conflitos-vazio">' + (filtro === 'aberto' ? 'Nenhum conflito em aberto.' : 'Nenhum conflito.') + '</p>';
+    return h + '</article>';
+  }
+  function gravarConflito(id, estado, nota, li) {
+    var A = window.faAuth, s = A && A.getSession(), c = ((st.r && st.r.conflitos) || []).filter(function (x) { return x.id === id; })[0];
+    var msgEl = li.querySelector('[data-pnl-cf-msg]');
+    var falha = function (t) { if (msgEl) { msgEl.textContent = t; msgEl.className = 'pnla-msg pnla-msg--erro'; } };
+    if (!s || !c) { falha('Não deu para gravar agora (sessão ou dado). Recarregue a página.'); return; }
+    var k = chaveConflito(id), antes = (st.marcas || {})[k], upd = {}, TS = firebase.database.ServerValue.TIMESTAMP, por = String(s.email || '').toLowerCase();
+    var resumo = String((ROT_CONFLITO[c.tipo] || c.tipo) + ': ' + c.nome + (c.turma ? ' · ' + c.turma : '')).slice(0, 300);
+    upd['programa-conflitos/' + k] = estado ? Object.assign({ estado: estado, em: TS, por: por, tipo: c.tipo, resumo: resumo }, nota ? { nota: String(nota).slice(0, 500) } : {}) : null;
+    upd['programa-config-auditoria/' + firebase.database().ref('programa-config-auditoria').push().key] = { campo: 'conflito', antes: antes ? (ESTADO_CONFLITO[antes.estado] || antes.estado) + (antes.nota ? ' · ' + antes.nota : '') : 'em aberto',
+      depois: estado ? ESTADO_CONFLITO[estado] + (nota ? ' · ' + String(nota).slice(0, 500) : '') : 'em aberto (reaberto)', motivo: resumo.slice(0, 500), em: TS, por: por };
+    li.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    firebase.database().ref().update(upd, function (err) {
+      if (err) { li.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); falha('Não foi possível gravar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.'); return; }
+      if (estado) st.marcas[k] = { estado: estado, em: Date.now(), por: por, nota: nota || undefined }; else delete st.marcas[k];
+      render();
+    });
+  }
+
   /* ---------- desenho ---------- */
   function render() {
     var el = $('painelConteudo'); if (!el) return;
@@ -783,7 +855,7 @@
     else {
       if (r.pendencias.length) h += avisoPendencias(r);
       if (r.composicao && !r.composicao.fecha) h += '<div class="pnl-alerta" role="alert" data-pnl="composicao"><b>A conta do público não fecha.</b> Total configurado: ' + r.composicao.total + '. Situação não ativa ' + r.composicao.situacaoInativa + ' + cargo não compatível ' + r.composicao.cargoIncompativel + ' + base importada ' + r.composicao.base + (r.composicao.facilitadores ? ' (público ' + r.composicao.publico + ' + ' + r.composicao.facilitadores + ' facilitador' + (r.composicao.facilitadores === 1 ? '' : 'es') + ')' : '') + ' = ' + r.composicao.soma + ' (diferença de ' + Math.abs(r.composicao.diferenca) + ' pessoa' + (Math.abs(r.composicao.diferenca) === 1 ? '' : 's') + '). Confira a base importada e os parâmetros em ADMIN › Painel do Programa.</div>';
-      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio })[v](r);
+      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio, conflitos: conflitos })[v](r);
     }
     el.innerHTML = h;
     aplicarFoco();
@@ -808,6 +880,25 @@
       document.querySelectorAll('[data-pnl-ajuda][aria-expanded="true"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); var lin = document.querySelector('[data-pnl-ajuda-de="' + b.getAttribute('data-pnl-ajuda') + '"]'); if (lin) lin.hidden = true; });
       var botao = document.querySelector('[data-pnl-ajuda="' + chave + '"]'), linha = document.querySelector('[data-pnl-ajuda-de="' + chave + '"]');
       if (abrir && linha) { linha.hidden = false; botao.setAttribute('aria-expanded', 'true'); } else if (!abrir && botao && aj !== botao) botao.focus();
+      return;
+    }
+    var cff = e.target.closest && e.target.closest('[data-pnl-cf-filtro]');
+    if (cff) { st.cfFiltro = cff.getAttribute('data-pnl-cf-filtro'); render(); return; }
+    var cfa = e.target.closest && e.target.closest('[data-pnl-cf-acao], [data-pnl-cf-ok], [data-pnl-cf-cancelar]');
+    if (cfa) {
+      var li = cfa.closest('[data-pnl-cf]'), idc = li && li.getAttribute('data-pnl-cf'), form = li && li.querySelector('.pnl-cf-form');
+      if (!li) return;
+      if (cfa.hasAttribute('data-pnl-cf-cancelar')) { form.hidden = true; form.innerHTML = ''; return; }
+      if (cfa.hasAttribute('data-pnl-cf-ok')) {
+        var est = cfa.getAttribute('data-pnl-cf-ok'), nota = (form.querySelector('textarea').value || '').trim();
+        if (est === 'aceito' && nota.length < 3) { var m = form.querySelector('[data-pnl-cf-msg]'); m.textContent = 'Escreva por que vai ficar assim.'; m.className = 'pnla-msg pnla-msg--erro'; return; }
+        gravarConflito(idc, est, nota, li); return;
+      }
+      var acao = cfa.getAttribute('data-pnl-cf-acao');
+      if (acao === 'reabrir') { gravarConflito(idc, null, '', li); return; }
+      form.innerHTML = '<label class="pnl-cf-rot">' + (acao === 'aceito' ? 'Por que vai ficar assim? (obrigatório)' : 'Nota (opcional): o que foi feito') + '<textarea rows="2" maxlength="500"></textarea></label>' +
+        '<button type="button" class="btn btn--primary btn--sm" data-pnl-cf-ok="' + acao + '">' + (acao === 'aceito' ? 'Confirmar: vai ficar assim' : 'Confirmar: tratado') + '</button> <button type="button" class="btn btn--sm" data-pnl-cf-cancelar>Cancelar</button> <span class="pnla-msg" data-pnl-cf-msg role="status"></span>';
+      form.hidden = false; form.querySelector('textarea').focus();
       return;
     }
     var gv = e.target.closest && e.target.closest('[data-pnl-gap-ver]');
