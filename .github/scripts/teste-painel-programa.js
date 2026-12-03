@@ -572,6 +572,12 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     if (quem === ADM) {   /* 02/12: o selo fica na mesma linha do nome (antes ficava entre dois nomes) */
       const mesma = await x.page.evaluate(() => { const sel = document.querySelector('[data-pnl-nao-vai]'); if (!sel) return false; const nome = sel.previousElementSibling; if (!nome) return false; const a = sel.getBoundingClientRect(), b = nome.getBoundingClientRect(); return sel.parentElement.classList.contains('pnl-nome-linha') && (a.width === 0 || Math.abs(a.top - b.top) < b.height + 4); });
       ok('NV9 selo "não vai fazer" junto do nome, na mesma linha', mesma);
+      /* NV12 (03/12, pedido da dona): o Relatório de pessoas também mostra o selo, e o Excel dele tem a coluna "Não vai fazer" */
+      await x.page.evaluate(() => { location.hash = '#painel?v=relatorio'; });
+      await esperarCondicao(x.page, () => !!document.querySelector('[data-pnl="rel-lista"]'), null, { limite: 10000, descricao: 'lista do relatório' });
+      const rel = await x.page.evaluate(() => { const p = window.faPainelPrograma._relatorio()[0], i = p.cab.indexOf('Não vai fazer');
+        return { selos: [...document.querySelectorAll('[data-pnl="rel-lista"] li:has([data-pnl-nao-vai])')].map((l) => l.querySelector('.pnl-nome-linha > span').textContent).join(), col: i, sim: i < 0 ? '' : p.linhas.filter((l) => l[i] === 'Sim').map((l) => l[0]).join() }; });
+      ok('NV12 Relatório de pessoas: selo "não vai fazer" no nome e coluna no Excel do relatório', rel.selos === 'P21' && rel.col === 7 && rel.sim === 'P21' && await semRolagem(x.page), rel);
       if (process.env.FA_FOTOS) { await x.page.evaluate(() => { let e = document.querySelector('[data-pnl-nao-vai]'); while (e) { if (e.hidden) e.hidden = false; e = e.parentElement; } }); const li = x.page.locator('li:has([data-pnl-nao-vai])').first(); if (await li.isVisible()) await li.locator('xpath=..').screenshot({ path: path.join(process.env.FA_FOTOS, 'selo-nv-' + ctxOpts.viewport.width + '.png') }); }
     }
     ok('NV6 sem erro de JavaScript', !x.erros.length, x.erros); await x.ctx.close();
