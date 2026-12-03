@@ -459,7 +459,7 @@
       var gs = grupos[dd].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
       return '<section class="pnl-mob-grupo"><h4>' + esc(dd || 'Sem diretoria na base') + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (x) {
         var ger = x.p.gerencia && x.p.gerencia !== '—' ? x.p.gerencia : 'sem gerência na base';
-        return '<li data-sit="' + x.sit + '"><span>' + esc(nomeDe(x)) + '</span><span class="pnl-nomes-sit" style="border-color:' + COR[x.sit] + '">' + esc(SIT_NOME[x.sit]) + ' · ' + esc(ger) + (x.turmas.length ? ' · ' + esc(x.turmas.join('; ')) : '') + '</span></li>';
+        return '<li data-sit="' + x.sit + '">' + nomeComSelo(nomeDe(x), x.p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[x.sit] + '">' + esc(SIT_NOME[x.sit]) + ' · ' + esc(ger) + (x.turmas.length ? ' · ' + esc(x.turmas.join('; ')) : '') + '</span></li>';
       }).join('') + '</ul></section>';
     }).join('') + '</div>' : '<p class="pnl-nota">Nenhuma pessoa nesta combinação.</p>';
     return h + '</article>';
@@ -472,9 +472,9 @@
     var d = relDados(r), nomesEv = {}; r.eventosPrograma.forEach(function (e) { nomesEv[e.key] = e.nome; });
     var nomeDe = function (x) { return x.p.nome || x.p.email || ''; };
     var linhas = d.linhas.slice().sort(function (a, b) { return (a.p.diretoria || '').localeCompare(b.p.diretoria || '', 'pt-BR') || nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); })
-      .map(function (x) { return [x.p.nome, x.p.email, x.p.diretoria, x.p.gerencia, PUB_NOME[x.p.publico] || x.p.publico, SIT_NOME[x.sit] || x.sit, x.turmas.join('; ')]; });
+      .map(function (x) { return [x.p.nome, x.p.email, x.p.diretoria, x.p.gerencia, PUB_NOME[x.p.publico] || x.p.publico, SIT_NOME[x.sit] || x.sit, x.turmas.join('; '), x.p.naoVaiFazer ? 'Sim' : '']; });
     return [
-      { nome: 'Relatório', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Público', 'Situação nos eventos escolhidos', 'Turmas (nos eventos escolhidos)'], linhas: linhas },
+      { nome: 'Relatório', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Público', 'Situação nos eventos escolhidos', 'Turmas (nos eventos escolhidos)', 'Não vai fazer'], linhas: linhas },
       { nome: 'Filtros', cab: ['Filtro', 'Valor'], linhas: [
         ['Eventos', st.rel.ev === null ? 'Todos os eventos do programa' : d.ev.map(function (k) { return nomesEv[k]; }).join('; ')],
         ['Situações', st.rel.sit === null ? 'Todas' : d.sits.map(function (x) { return SIT_NOME[x]; }).join('; ')],
