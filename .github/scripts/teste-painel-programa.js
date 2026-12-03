@@ -452,7 +452,7 @@ async function rodada(browser, rotulo, ctxOpts) {
     await y.page.waitForFunction((k) => !!(window.__CFG.db['programa-conflitos'] || {})[k], idc, { timeout: 10000 });
     const g = await y.page.evaluate((k) => ({ m: window.__CFG.db['programa-conflitos'][k], aud: Object.values(window.__CFG.db['programa-config-auditoria'] || {}).filter((a) => a.campo === 'conflito') }), idc);
     ok('CF3 Tratado grava estado, nota, quem e tipo, e registra na auditoria', g.m.estado === 'tratado' && g.m.nota === 'Pedi a inclusão na base' && g.m.por === ADM && g.m.tipo === 'fora-da-base' && g.aud.some((a) => a.antes === 'em aberto' && /^Tratado/.test(a.depois)), g);
-    await y.page.waitForFunction((x) => !document.querySelector(x), sel, { timeout: 5000 }).catch(() => null);
+    await esperarCondicao(y.page, (x) => !document.querySelector(x), sel, { limite: 5000, descricao: 'o conflito marcado sair de Em aberto' });
     ok('CF4 marcado sai de "Em aberto" e o contador desce; em "Todos" aparece com a marcação', !(await y.page.$(sel)) && (await texto(y.page, '[data-pnl="conflitos-abertos"]')) !== abertos0, [abertos0, await texto(y.page, '[data-pnl="conflitos-abertos"]')]);
     await y.page.click('[data-pnl-cf-filtro="todos"]');
     const marcado = await texto(y.page, sel + ' [data-pnl-cf-estado]');
@@ -463,7 +463,7 @@ async function rodada(browser, rotulo, ctxOpts) {
     ok('CF6 sem rolagem lateral e sem erro de JavaScript', await semRolagem(y.page) && !y.erros.length, y.erros);
     await y.ctx.close();
     const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=conflitos');
-    await z.page.waitForFunction(() => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => null);
+    await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que Conflitos é só da administração geral' });
     ok('CF7 convidado: a consulta Conflitos não mostra nada (só a administração geral)', /só da administração geral/.test(await texto(z.page, '#painelConteudo')) && !(await z.page.$('[data-pnl-cf]')));
     await z.ctx.close();
   }
