@@ -780,6 +780,7 @@
     ['facilitador-inscrito', 'Facilitadores inscritos em turma', 'Estão na lista de facilitadores (fora do público) e também ocupam uma turma. A inscrição não conta para nada no painel.'],
     ['faltou-e-saiu', 'Faltaram e saíram da turma depois', 'Estavam inscritas no encontro, faltaram e foram tiradas da turma depois. A falta fica no histórico; veja onde a pessoa está hoje.'],
     ['nao-vai-inscrita', '"Não vai fazer" e inscritas', 'Indicadas como "não vai fazer", mas inscritas numa turma: retire a indicação (se vai fazer) ou a inscrição (se não vai).'],
+    ['turma-cancelada', 'Em turma cancelada', 'Continuam inscritas ou interessadas numa turma que foi cancelada. O cancelamento guarda o registro e o painel não o conta: mova a pessoa para outra turma ou retire-a, conforme o caso.'],
     ['nao-vai-fez', '"Não vai fazer" e já fizeram', 'Indicadas como "não vai fazer", mas já realizaram (contam como realizou). Retire a indicação para limpar a lista.']
   ];
   var ROT_CONFLITO = {}; TIPOS_CONFLITO.forEach(function (x) { ROT_CONFLITO[x[0]] = x[1]; });
