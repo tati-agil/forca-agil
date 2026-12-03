@@ -156,6 +156,18 @@ async function main() {
   await nega('N18 a pessoa não lê o próprio motivo', db(COMUM).ref('programa-nao-participa-detalhe/' + ik).once('value'));
   await nega('N19 a pessoa não retira a própria marca', db(COMUM).ref('programa-nao-participa/' + ik).remove());
 
+  /* conflitos (decisão da dona, 02/12/2026): só o admin geral lê e marca; "vai ficar assim" exige nota; reabrir apaga */
+  const cf = 'fora-da-base|t1|x_previ_com_br';
+  await pode('CF1 admin marca Tratado', db(ADMIN).ref('programa-conflitos/' + cf).set({ estado: 'tratado', em: SERVER, por: ADMIN, tipo: 'fora-da-base', resumo: 'X' }));
+  await nega('CF2 "vai ficar assim" sem nota recusado', db(ADMIN).ref('programa-conflitos/' + cf).set({ estado: 'aceito', em: SERVER, por: ADMIN }));
+  await pode('CF3 "vai ficar assim" com nota', db(ADMIN).ref('programa-conflitos/' + cf).set({ estado: 'aceito', nota: 'fica de fora', em: SERVER, por: ADMIN }));
+  await nega('CF4 estado inventado recusado', db(ADMIN).ref('programa-conflitos/' + cf).set({ estado: 'ignorado', em: SERVER, por: ADMIN }));
+  await nega('CF5 autoria de outra pessoa recusada', db(ADMIN).ref('programa-conflitos/' + cf).set({ estado: 'tratado', em: SERVER, por: SUPER }));
+  await nega('CF6 convidado não lê', db(CONV).ref('programa-conflitos').once('value'));
+  await nega('CF7 convidado não marca', db(CONV).ref('programa-conflitos/' + cf).set({ estado: 'tratado', em: SERVER, por: CONV }));
+  await nega('CF8 pessoa comum não lê', db(COMUM).ref('programa-conflitos').once('value'));
+  await pode('CF9 admin lê e reabre (apaga)', db(ADMIN).ref('programa-conflitos/' + cf).remove());
+
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');
   process.exit(falhas ? 1 : 0);

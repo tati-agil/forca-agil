@@ -380,5 +380,25 @@ console.log('\n== NV. não vão fazer ==');
   ok('NV8 fez = aprovado: inscrito em turma encerrada sem a frequência mínima não conta como fez (vira ausência, fica em não fez)', c.lista.find((p) => p.email === R2).situacao !== 'realizou' && !!c.lista.find((p) => p.email === R2).ausencias && dv.fez === 1, c.lista.map((p) => p.email + ':' + p.situacao));
 }
 
+console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
+{
+  const c = calc(cenario((E) => {
+    E.programa.facilitadores = { [k(S)]: S };
+    reg(E, 'c', S, INS);                                                        /* facilitador inscrito */
+    reg(E, 'c', 'fora@previ.com.br', Object.assign({ name: 'FORA DA BASE', email: 'fora@previ.com.br' }, INT));   /* fora da base */
+    reg(E, 'a', P1, Object.assign({}, INS, { removed: true, removedDate: '2026-09-05T10:00:00.000Z' })); outro(E, 'a', ['2026-09-01', '2026-09-02']); reg(E, 'c', P1, INS);   /* faltou e saiu, hoje inscrita na C */
+    reg(E, 'b', Q, INS); pres(E, 'b', ['2026-10-06', '2026-10-07'], Q);         /* Q realizou … */
+    reg(E, 'd', R2, INS);                                                       /* R2 inscrita na D … */
+    E.naoParticipa = { [k(Q)]: true, [k(R2)]: true };                           /* … e as duas indicadas como "não vai fazer" */
+  }));
+  const por = (t) => c.conflitos.filter((x) => x.tipo === t);
+  ok('CF1 inscrita fora da base: um conflito, com o nome do registro e a turma', por('fora-da-base').length === 1 && por('fora-da-base')[0].nome === 'FORA DA BASE' && por('fora-da-base')[0].turma === 'C', por('fora-da-base'));
+  ok('CF2 facilitador inscrito: um conflito (e não aparece como fora da base)', por('facilitador-inscrito').length === 1 && por('facilitador-inscrito')[0].pessoa === k(S), por('facilitador-inscrito'));
+  ok('CF3 faltou e saiu: um conflito na turma da falta, dizendo onde a pessoa está hoje', por('faltou-e-saiu').length === 1 && por('faltou-e-saiu')[0].turma === 'A' && /inscrita em C/.test(por('faltou-e-saiu')[0].detalhe), por('faltou-e-saiu'));
+  ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
+  ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
+  ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);
+}
+
 console.log('\n' + oks + ' ok, ' + falhas + ' falha(s)');
 process.exit(falhas ? 1 : 0);
