@@ -397,6 +397,10 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   ok('CF3 faltou e saiu: um conflito na turma da falta, dizendo onde a pessoa está hoje', por('faltou-e-saiu').length === 1 && por('faltou-e-saiu')[0].turma === 'A' && /inscrita em C/.test(por('faltou-e-saiu')[0].detalhe), por('faltou-e-saiu'));
   ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
   ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
+  /* CF7 (03/12): quem continua inscrita ou interessada numa turma cancelada vira conflito, dizendo onde está hoje */
+  const cc = calc(cenario((E) => { E.config.d = { cancelamento: { motivo: 'outro', em: 'x' } }; reg(E, 'd', R2, INS); reg(E, 'c', R2, INS); reg(E, 'd', Q, INT); }));
+  const tc = cc.conflitos.filter((x) => x.tipo === 'turma-cancelada');
+  ok('CF7 turma cancelada com gente registrada: um conflito por pessoa, com a situação de hoje, e a inscrição não conta', tc.length === 2 && tc.every((x) => x.turma === 'D' && /turma cancelada/.test(x.detalhe)) && /inscrita na turma cancelada · hoje: inscrita em C$/.test(tc.find((x) => x.pessoa === k(R2)).detalhe) && /interessada na turma cancelada/.test(tc.find((x) => x.pessoa === k(Q)).detalhe), tc);
   ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);
 }
 

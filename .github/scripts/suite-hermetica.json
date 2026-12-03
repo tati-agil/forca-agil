@@ -531,6 +531,12 @@
       "sobre": "Hermético, dados sintéticos. Restrição de participação nunca esconde: participação anterior (todos os bloqueadores com registro da pessoa, inscrição confirmada × interesse registrado, sem o nome de evento que ela não pode ver) e uma turma por pessoa aparecem UMA vez no cabeçalho do evento e os cards remetem a ela; lotada e o próprio vínculo ficam no card; inscrições encerradas sem afirmar que as vagas acabaram; leitura lenta sem aviso adiantado; falha com o botão bloqueado e a mensagem nova; \"Mostrar para todos\" e a visibilidade da #452 intactos; nenhuma gravação."
     },
     {
+      "arquivo": ".github/scripts/teste-admin-equipe-por-turma.js",
+      "nome": "ADMIN › Facilitadores — Equipe de facilitação por turma (filtros e Excel), 1280/375 px",
+      "duracao": 15,
+      "sobre": "Hermético, dados sintéticos. A tabela mostra cada turma com responsável e facilitadores, em ordem de data; padrão sem as canceladas; filtros de evento, situação e equipe (sem ninguém, sem responsável) acham as turmas certas e a contagem acompanha; o Excel leva só o filtrado, com nomes e e-mails; abrir e filtrar não grava nada; sem rolagem lateral nem erro de JS."
+    },
+    {
       "arquivo": ".github/scripts/teste-admin-fora-do-publico.js",
       "nome": "ADMIN › Eventos — selo \"Fora do público atual\" (só sinaliza), 1280/375 px",
       "duracao": 30,

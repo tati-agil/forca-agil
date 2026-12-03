@@ -564,22 +564,28 @@
          facilitador-inscrito está na lista de facilitadores e ocupa uma turma do programa;
          faltou-e-saiu        estava inscrita no encontro, faltou e saiu da turma depois (a falta fica no histórico);
          nao-vai-fez          indicada como "não vai fazer" e realizou;
-         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma. */
+         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma;
+         turma-cancelada      continua inscrita ou interessada numa turma cancelada (03/12/2026: o cancelamento preserva o
+                              registro de propósito, e o painel não o conta; o conflito pede que alguém mova ou retire a pessoa). */
     var rotTurma = {}; listaT.forEach(function (t) { rotTurma[t.key] = t; });
-    var conflitos = [];
+    var conflitos = [], pessoaDe = {};
+    pessoas.forEach(function (p) { pessoaDe[p.k] = p; });
+    var hojeDe = function (p) {
+      if (!p) return 'fora da base';
+      return p.situacao === 'realizou' ? 'realizou em ' + ((rotTurma[p.realizou.turma] || {}).label || p.realizou.turma) : p.situacao === 'inscrita' ? 'inscrita em ' + p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', ') : p.situacao === 'interessada' ? 'interessada' : 'sem turma';
+    };
     listaT.forEach(function (t) {
-      if (t.cancelada) return;
       var reg = interesse[t.key] || {};
       Object.keys(reg).forEach(function (k) {
         var r = reg[k]; if (!registroAtivo(r)) return;
         var nome = (base && base[k] && base[k].nome) || r.name || r.email || k, sit = confirmada(r) ? 'inscrita' : 'interessada';
+        if (t.cancelada) { conflitos.push({ id: 'turma-cancelada|' + t.key + '|' + k, tipo: 'turma-cancelada', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma cancelada · hoje: ' + hojeDe(pessoaDe[k]) }); return; }
         if (facil[k]) conflitos.push({ id: 'facilitador-inscrito|' + t.key + '|' + k, tipo: 'facilitador-inscrito', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma' });
         else if (!(base && base[k])) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
       });
     });
     pessoas.forEach(function (p) {
-      var b = (base || {})[p.k] || {}, nome = b.nome || p.email || p.k;
-      var hoje = p.situacao === 'realizou' ? 'realizou em ' + ((rotTurma[p.realizou.turma] || {}).label || p.realizou.turma) : p.situacao === 'inscrita' ? 'inscrita em ' + p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', ') : p.situacao === 'interessada' ? 'interessada' : 'sem turma';
+      var b = (base || {})[p.k] || {}, nome = b.nome || p.email || p.k, hoje = hojeDe(p);
       (p.saiuDepois || []).forEach(function (tk) {
         var t = rotTurma[tk] || {};
         conflitos.push({ id: 'faltou-e-saiu|' + tk + '|' + p.k, tipo: 'faltou-e-saiu', pessoa: p.k, nome: nome, email: p.email, turma: t.label || tk, data: t.primeiro || '', detalhe: 'hoje: ' + hoje });
