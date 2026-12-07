@@ -3850,6 +3850,9 @@
           if (concluidasSelecionadas.length) {
             html += '<button type="button" class="btn" id="avpExportarPdfSelecionadas">📄 PDFs — só as selecionadas (' + concluidasSelecionadas.length + ')</button>';
           }
+          /* 07/12 (pedido da dona): as avaliações concluídas (versão vigente de cada item) num arquivo para o Portal do Mapa */
+          var concluidasAtivas = ativos.filter(function (it) { return it.status === 'concluido'; });
+          if (concluidasAtivas.length) html += '<button type="button" class="btn" id="avpExportarPortal">🗂 Portal do Mapa — avaliações concluídas (' + concluidasAtivas.length + ')</button>';
           html += '<p class="avp-exportar-nota">Os PDFs saem num único arquivo, uma avaliação após a outra, no mesmo formato do PDF individual. Rascunhos não entram (ainda não têm resultado).</p>';
           html += '</div>';
         }
@@ -4097,6 +4100,10 @@
       if (exportarExcelFiltrados) exportarExcelFiltrados.addEventListener('click', function () {
         executarExportacaoExcel(filtrados, 'filtradas');
       });
+      var exportarPortal = document.getElementById('avpExportarPortal');
+      if (exportarPortal) exportarPortal.addEventListener('click', function () {
+        baixarAvaliacoesParaPortal(ativos.filter(function (it) { return it.status === 'concluido'; }));
+      });
       var exportarExcelTodas = document.getElementById('avpExportarExcelTodas');
       if (exportarExcelTodas) exportarExcelTodas.addEventListener('click', function () {
         executarExportacaoExcel(ativos, 'todas');
@@ -4114,6 +4121,38 @@
         if (!itensFiltrados.length) return;
         executarExportacaoPdfLista(itensFiltrados, filtrosAtivos() ? 'Filtradas' : 'Todas');
       });
+    }
+
+    /* 07/12: as avaliações concluídas (versão vigente de cada item) em JSON para o Portal do Mapa da Floresta, que as
+       mostra e pode reavaliá-las lá. Leva o que está gravado, sem recalcular nada: P1–P16 pelo código estável, com a
+       justificativa e a observação; as respostas guiadas, quando existem; a classificação (código e nome atual da
+       Taxonomia) e os motivos registrados. De quem avaliou, só o NOME (decisão da dona) — nunca o e-mail. Nada é gravado. */
+    function baixarAvaliacoesParaPortal(itens) {
+      state.menuExportarAberto = false;
+      var registros = itens.map(function (it) {
+        var resp = it.respostas || {}, criterios = {};
+        TODAS_PERGUNTAS.forEach(function (def) {
+          var r = resp[def.id]; if (!r || (r.valor !== 'sim' && r.valor !== 'nao')) return;
+          var conteudo = conteudoDe(def, it.questionnaireContentVersion);
+          criterios[def.codigoEstavel] = { valor: r.valor === 'sim' ? 'S' : 'N', pergunta: r.textoPerguntaNaEpoca || (conteudo ? conteudo.texto : '') || '',
+            justificativa: r.justificativaAuto || '', observacao: r.observacao || '' };
+        });
+        var cs = it.camadaSugerida || {}, g = it.guiada;
+        return { chave: it._key, itemId: it.itemId || it._key, versao: it.versao || 1, nome: it.nome || '', descricao: it.descricao || '', publico: it.publico || '',
+          necessidade: it.necessidade || '', observacoes: it.observacoesGerais || '', criterios: criterios,
+          guiada: g ? { versao: g.versao || null, respostas: g.respostas || {}, observacoes: g.observacoes || {}, textos: g.textos || null } : null,
+          classificacao: cs.id || null, nomeClassificacao: cs.id ? nomeClassificacao(cs.id) : '', motivos: cs.motivos || [], conflito: cs.conflito || null,
+          justificativaAutomatica: it.justificativaAutomatica || '', decisaoFinal: it.decisaoFinal || null, decisaoManual: !!it.decisaoManual, justificativaDecisao: it.justificativaDecisao || '',
+          especializacao: it.especializacaoCadastrada || '', papelEstrutural: it.papelEstruturalCadastrado || '',
+          motorVersionArquitetura: it.motorVersionArquitetura || null, criadoEm: it.criadoEm || null, atualizadoEm: it.atualizadoEm || null,
+          responsavel: it.responsavel && it.responsavel.name ? it.responsavel.name : '' };
+      });
+      var dados = { origem: 'Força Ágil — avaliações de Produto/Serviço concluídas', exportadoEm: new Date().toISOString(), versaoMotor: window.faMotorArquitetura.versaoAtual(), registros: registros };
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' }));
+      a.download = 'avaliacoes-do-site.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      render();
     }
 
     /* onde a exportação da LISTA de fato dispara a geração — nunca recalcula

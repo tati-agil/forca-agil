@@ -388,6 +388,15 @@ async function jornada(browser, vp, rotulo) {
     afirma(gl.length === Object.keys(tx).length && g1 && g1['Pergunta (texto apresentado)'] === P1_DA_EPOCA && g1['Origem do texto'] === 'Registrado na avaliação' &&
       gC2 && gC2['Resposta escolhida'] === 'Do próprio item que estamos avaliando' && gC2['Critério técnico'] === 'P2' && /De outra entrega/.test(gC2['Alternativas apresentadas']),
       'C. Excel: uma linha por pergunta guiada, com o texto gravado, a resposta, as alternativas e o critério técnico', [gl.length, g1, gC2]);
+    /* 07/12: "Portal do Mapa — avaliações concluídas": JSON com o que está gravado, só o NOME de quem avaliou (nunca e-mail) */
+    await page.click('#avpExportarBtn');
+    const [dlP] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#avpExportarPortal')]);
+    const brutoP = fs.readFileSync(await dlP.path(), 'utf8'), jp = JSON.parse(brutoP);
+    const rp = jp.registros.find((x) => x.chave === reg._key);
+    afirma(dlP.suggestedFilename() === 'avaliacoes-do-site.json' && rp && rp.classificacao === reg.camadaSugerida.id && rp.nome === reg.nome &&
+      Object.keys(rp.criterios).length >= 15 && rp.criterios.P1 && /^[SN]$/.test(rp.criterios.P1.valor) && rp.guiada && rp.guiada.respostas.P1 === reg.guiada.respostas.P1,
+    'Portal: avaliacoes-do-site.json com a avaliação concluída — classificação, P1–P16 pelo código e respostas guiadas', rp && { c: rp.classificacao, n: Object.keys(rp.criterios).length });
+    afirma(jp.registros.every((x) => x.versao >= 1) && !/@/.test(brutoP), 'Portal: só a versão vigente de cada item e nenhum e-mail no arquivo (de quem avaliou, só o nome)');
   }
   afirma(!erros.length, 'sem erro de página', erros);
   await ctx.close();
