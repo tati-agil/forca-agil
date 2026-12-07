@@ -89,6 +89,21 @@ async function parte2(browser, viewport, rotulo) {
   afirma(/todas estas condições:/.test(pdf.texto) && /Sempre que nenhuma regra anterior se aplicar/.test(pdf.texto), 'P1–P16: condições por extenso e o fallback');
   await ate(page, () => /PDF das regras gerado/.test((document.getElementById('avpMotorRegrasStatus') || {}).textContent || ''), undefined, 'status');
   afirma(await escritas(page) === antes, 'P1–P16: nada foi gravado');
+  /* 07/12: "Baixar para o Portal do Mapa" — a regra em vigor em JSON (regras-do-site.json), a mesma que o motor do site usa */
+  const [dlJ] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#avpMotorArqPortalBtn')]);
+  const json = JSON.parse(fs.readFileSync(await dlJ.path(), 'utf8'));
+  afirma(dlJ.suggestedFilename() === 'regras-do-site.json' && json.versao === Number(dadosP.v) && Array.isArray(json.regras) &&
+    json.regras.slice().sort((a, b) => a.ordem - b.ordem).map((r) => r.codigo).join() === dadosP.codigos.join() && json.textos && json.classificacoes && json.classificacoes['produto-principal'],
+  'Portal: regras-do-site.json com a versão em vigor, todas as regras, textos e nomes das classificações', { nome: dlJ.suggestedFilename(), versao: json.versao });
+  const difPortal = await page.evaluate((rs) => {
+    const M = window.faMotorArquitetura, vig = M.regrasDaVersao(M.versaoAtual()); let d = 0;
+    for (let n = 0; n < 65536; n += 7) { const ctx = {}; for (let b = 0; b < 16; b++) ctx['P' + (b + 1)] = (n >> b) & 1 ? 'SIM' : 'NAO';
+      if (JSON.stringify(M.identificarCamada(ctx, { regras: rs })) !== JSON.stringify(M.identificarCamada(ctx, vig))) d++; }
+    return d;
+  }, json.regras);
+  afirma(difPortal === 0, 'Portal: as regras baixadas classificam igual às do site (9.363 combinações de P1–P16)', difPortal);
+  await ate(page, () => /regras-do-site\.json baixado/.test((document.getElementById('avpMotorRegrasStatus') || {}).textContent || ''), undefined, 'status do Portal');
+  afirma(await escritas(page) === antes && await larguraOk(page), 'Portal: nada foi gravado e sem rolagem lateral');
   /* Motor de Posicionamento */
   await page.evaluate(() => { location.hash = '#arquitetura?arq=motores&m=o'; });
   await page.waitForSelector('#avpMotorPosPdfBtn:not([disabled])');
