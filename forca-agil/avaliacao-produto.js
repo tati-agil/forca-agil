@@ -6284,7 +6284,10 @@
           '<p class="avp-ficha-meta">Última publicação: ' + (sitArq.ultimaAlteracaoEm ? esc(fmtData(sitArq.ultimaAlteracaoEm)) + (sitArq.ultimaAlteracaoPor ? ' · ' + esc(sitArq.ultimaAlteracaoPor) : '') : 'nunca alterado (regras de fábrica, migradas de identificarCamada)') + '</p>',
         comoDecide: itensComoDecideArq(), decideAberto: !!ab.avpMotorArquiteturalDecide,
         acoes: '<div class="avp-actions-footer"><button class="btn btn--sm" id="avpMotorArqEditarBtn">Editar regras</button>' +
-          '<button class="btn btn--sm" id="avpMotorArqPdfBtn"' + (c.exportandoRegras ? ' disabled' : '') + '>' + (c.exportandoRegras === 'p' ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button></div>' +
+          '<button class="btn btn--sm" id="avpMotorArqPdfBtn"' + (c.exportandoRegras ? ' disabled' : '') + '>' + (c.exportandoRegras === 'p' ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button>' +
+          /* 07/12 (pedido da dona): a regra em vigor num arquivo para o Portal do Mapa da Floresta, que avalia Produto/Serviço
+             fora do site com estas mesmas regras. Só lê; não grava nada. */
+          '<button class="btn btn--sm" id="avpMotorArqPortalBtn" title="Baixa a regra em vigor (regras-do-site.json) para a aba Avaliar Produto/Serviço do Portal do Mapa da Floresta">⬇ Baixar para o Portal do Mapa</button></div>' +
           statusExportacaoRegras(c, 'p') +
           /* O antigo "Editar textos" deste motor gravava um rótulo de classificação que nada exibia (cópia morta). O NOME e a
              DEFINIÇÃO das classificações vêm só da Taxonomia Arquitetural; o que já foi gravado continua guardado. */
@@ -6825,9 +6828,25 @@
         if (state.configMotores === c) render();
       });
     }
+    /* A regra P1–P16 EM VIGOR num arquivo JSON para o Portal do Mapa da Floresta (que carrega este mesmo motor, sem
+       alteração). Só a versão publicada exata — nunca a de fábrica por falta de leitura — e nada é gravado. */
+    function baixarRegrasParaPortal() {
+      var c = state.configMotores, M = window.faMotorArquitetura, Cl = window.faClassificacoes;
+      var v = M.versaoAtual(), regras = M.configCarregada() ? M.regrasDaVersaoBase(v) : null;
+      if (!regras) { c.flashRegras = { m: 'p', erro: true, texto: 'A regra em vigor ainda está carregando. Espere um instante e tente de novo.' }; render(); return; }
+      var classificacoes = {};
+      (Cl && Cl.codigos ? Cl.codigos() : []).forEach(function (id) { classificacoes[id] = { nome: Cl.nome(id) }; });
+      var dados = { origem: 'Força Ágil — regra P1–P16 em vigor', exportadoEm: new Date().toISOString(), versao: Number(v), regras: regras, textos: M.textosAtuais(), classificacoes: classificacoes };
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' }));
+      a.download = 'regras-do-site.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      c.flashRegras = { m: 'p', erro: false, texto: 'Arquivo regras-do-site.json baixado (versão ' + v + '). No Portal do Mapa, aba Avaliar Produto/Serviço › Trazer as regras do site, escolha este arquivo.' }; render();
+    }
     function bindMotoresPainel() {
       var c = state.configMotores;
       var pdfArq = document.getElementById('avpMotorArqPdfBtn'); if (pdfArq) pdfArq.addEventListener('click', function () { exportarRegras('p'); });
+      var portalArq = document.getElementById('avpMotorArqPortalBtn'); if (portalArq) portalArq.addEventListener('click', baixarRegrasParaPortal);
       var pdfPos = document.getElementById('avpMotorPosPdfBtn'); if (pdfPos) pdfPos.addEventListener('click', function () { exportarRegras('o'); });
       /* o que a pessoa abriu (Como decide, versões, histórico) continua aberto entre um redesenho e outro */
       c.abertos = c.abertos || {};
