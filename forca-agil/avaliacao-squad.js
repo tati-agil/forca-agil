@@ -1671,35 +1671,20 @@
         if (state.motorConfig === c) render();
       });
     }
-    /* PORTAL DO MAPA (pedido da dona, 08/12): um arquivo só com o que o Portal precisa para assumir a Adequação à Squad —
-       regras S1–S8 em vigor, textos dos vereditos, texto vigente das 8 perguntas e as avaliações CONCLUÍDAS (não excluídas).
-       De quem respondeu vai só o NOME, nunca o e-mail. Nada é gravado. */
-    function nomeSemEmail(p) { var n = p && p.name ? String(p.name) : ''; return /@/.test(n) ? '' : n; }
+    /* PORTAL DO MAPA (pedido da dona, 08/12): o S1–S8 passa a ser respondido no Portal. Vão só a CONFIGURAÇÃO — regras
+       S1–S8 em vigor, textos dos vereditos e o texto vigente das 8 perguntas —, nenhum registro ("não precisa trazer
+       dados"). Nada é gravado. */
     function baixarSquadParaPortal() {
       var c = state.motorConfig, M = window.faMotorSquad, v = M.versaoAtual(), regras = M.regrasDaVersao(v);
       if (!regras) { c.flashRegras = { erro: true, texto: 'As regras em vigor ainda estão carregando. Espere um instante e tente de novo.' }; render(); return; }
-      var perguntas = ORDEM_CODIGOS.map(function (cod) {
-        var q = conteudoDe(cod) || {};
-        return { codigo: cod, titulo: q.titulo || '', texto: q.texto || '', ajuda: q.ajuda || '', exemplo: q.exemplo || '', justSim: q.justSim || '', justNao: q.justNao || '' };
-      });
-      var avaliacoes = state.itens.filter(function (it) { return !it.excluido && it.status === 'concluido'; }).map(function (it) {
-        var resp = {};
-        Object.keys(it.respostas || {}).forEach(function (k) { var r = it.respostas[k] || {};
-          resp[k] = { resposta: r.resposta === 'sim' ? 'SIM' : r.resposta === 'nao' ? 'NAO' : null, justificativa: r.justificativaUsuario || '', pergunta: r.textoPerguntaNaEpoca || '', titulo: r.tituloNaEpoca || '' }; });
-        return { chave: it._key, itemId: it.itemId || it._key, itemNome: it.itemNome || '', concluidaEm: it.dataConclusao || null, criadaEm: it.criadoEm || null,
-          responsavel: nomeSemEmail(it.criadoPor), respostas: resp, motorSquadVersion: it.motorSquadVersion || null,
-          necessidadeCapacidadeDedicada: it.necessidadeCapacidadeDedicada || null, condicoesParaSquad: it.condicoesParaSquad || null,
-          indicacaoOrganizacional: it.indicacaoOrganizacional || null, evidenciasFavoraveis: it.evidenciasFavoraveis || [], pontosADesenvolver: it.pontosADesenvolver || [],
-          historicoMotorSquad: (it.historicoMotorSquad || []).map(function (h) { return { motorSquadVersion: h.motorSquadVersion || null, necessidadeCapacidadeDedicada: h.necessidadeCapacidadeDedicada || null,
-            condicoesParaSquad: h.condicoesParaSquad || null, indicacaoOrganizacional: h.indicacaoOrganizacional || null, processadoEm: h.processadoEm || null }; }) };
-      });
+      var perguntas = ORDEM_CODIGOS.map(function (cod) { return JSON.parse(JSON.stringify(conteudoDe(cod) || { codigoEstavel: cod })); });
       var dados = { origem: 'Força Ágil — Adequação à Squad (S1–S8)', exportadoEm: new Date().toISOString(), versao: Number(v), regras: regras,
-        textos: M.textosAtuais() || {}, perguntas: perguntas, avaliacoes: avaliacoes };
+        textos: M.textosAtuais() || {}, perguntas: perguntas };
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' }));
       a.download = 'squad-do-site.json'; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
-      c.flashRegras = { erro: false, texto: 'Arquivo squad-do-site.json baixado (regras versão ' + v + ', ' + avaliacoes.length + ' avaliação(ões) concluída(s)). No Portal do Mapa: Produto/Serviço › ✎ Editar › Adequação à Squad › Trazer do site.' };
+      c.flashRegras = { erro: false, texto: 'Arquivo squad-do-site.json baixado (regras versão ' + v + '). No Portal do Mapa: Produto/Serviço › ✎ Editar › Trazer do site.' };
       render();
     }
     function bindMotorPainel() {
