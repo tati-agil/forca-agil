@@ -1600,7 +1600,8 @@
       var acoes =
         '<div class="avp-motor-grupo" id="sqMotorGrupoRegras"><h6 class="avp-motor-grupo-titulo">Regras</h6>' +
           '<div class="avp-actions-footer"><button class="btn btn--sm" id="sqMotorEditarRegrasBtn">Editar regras (Eixo A / Eixo B / Combinação)</button>' +
-          '<button class="btn btn--sm" id="sqMotorRegrasPdfBtn"' + (c.exportandoRegras ? ' disabled' : '') + '>' + (c.exportandoRegras ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button></div>' +
+          '<button class="btn btn--sm" id="sqMotorRegrasPdfBtn"' + (c.exportandoRegras ? ' disabled' : '') + '>' + (c.exportandoRegras ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button>' +
+          '<button class="btn btn--sm" id="sqMotorPortalBtn" title="Baixa as regras S1–S8 em vigor, os textos e as avaliações de Squad concluídas (squad-do-site.json) para o Portal do Mapa da Floresta">⬇ Baixar para o Portal do Mapa</button></div>' +
           (c.flashRegras ? '<p class="avp-export-status' + (c.flashRegras.erro ? ' avp-export-status--erro' : '') + '" id="sqMotorRegrasStatus" role="status">' + esc(c.flashRegras.texto) + '</p>' : '') + '</div>' +
         '<div class="avp-motor-grupo" id="sqMotorGrupoTextos"><h6 class="avp-motor-grupo-titulo">Textos dos vereditos</h6>' +
           '<p class="avp-ficha-meta">Rótulo e interpretação de cada resultado dos eixos e da combinação. Editar publica na hora, sem mudar a versão das regras; exportar é só leitura.</p>' +
@@ -1670,9 +1671,26 @@
         if (state.motorConfig === c) render();
       });
     }
+    /* PORTAL DO MAPA (pedido da dona, 08/12): o S1–S8 passa a ser respondido no Portal. Vão só a CONFIGURAÇÃO — regras
+       S1–S8 em vigor, textos dos vereditos e o texto vigente das 8 perguntas —, nenhum registro ("não precisa trazer
+       dados"). Nada é gravado. */
+    function baixarSquadParaPortal() {
+      var c = state.motorConfig, M = window.faMotorSquad, v = M.versaoAtual(), regras = M.regrasDaVersao(v);
+      if (!regras) { c.flashRegras = { erro: true, texto: 'As regras em vigor ainda estão carregando. Espere um instante e tente de novo.' }; render(); return; }
+      var perguntas = ORDEM_CODIGOS.map(function (cod) { return JSON.parse(JSON.stringify(conteudoDe(cod) || { codigoEstavel: cod })); });
+      var dados = { origem: 'Força Ágil — Adequação à Squad (S1–S8)', exportadoEm: new Date().toISOString(), versao: Number(v), regras: regras,
+        textos: M.textosAtuais() || {}, perguntas: perguntas };
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' }));
+      a.download = 'squad-do-site.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      c.flashRegras = { erro: false, texto: 'Arquivo squad-do-site.json baixado (regras versão ' + v + '). No Portal do Mapa: Produto/Serviço › ✎ Editar › Trazer do site.' };
+      render();
+    }
     function bindMotorPainel() {
       var c = state.motorConfig;
       var pdfRegras = document.getElementById('sqMotorRegrasPdfBtn'); if (pdfRegras) pdfRegras.addEventListener('click', exportarRegrasSquad);
+      var portal = document.getElementById('sqMotorPortalBtn'); if (portal) portal.addEventListener('click', baixarSquadParaPortal);
       c.abertos = c.abertos || {};
       Array.prototype.forEach.call(wrap.querySelectorAll('details[data-motor-det]'), function (d) {
         d.addEventListener('toggle', function () {

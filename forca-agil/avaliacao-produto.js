@@ -6364,7 +6364,8 @@
         ? '<p class="avp-ficha-meta" id="avpPosSoConsulta">A regra é fixa no sistema e esta tela não ativa versões: a entrada em vigor de uma versão nova é governada (aprovação dupla vinculada à versão e fronteira confiável).</p>'
         : '<p class="avp-ficha-meta" id="avpPosSoConsulta">A regra é fixa no sistema. A entrada em vigor de uma versão nova não está autorizada: esta tela não ativa versões.</p>';
       var c0 = state.configMotores, pdfPos = '<div class="avp-actions-footer"><button class="btn btn--sm" id="avpMotorPosPdfBtn"' + (c0.exportandoRegras || versaoEmVigorPainel() === null ? ' disabled' : '') + '>' +
-        (c0.exportandoRegras === 'o' ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button></div>' + statusExportacaoRegras(c0, 'o');
+        (c0.exportandoRegras === 'o' ? 'Gerando PDF…' : '📄 Exportar regras (PDF)') + '</button>' +
+        '<button class="btn btn--sm" id="avpMotorPosPortalBtn"' + (versaoEmVigorPainel() === null ? ' disabled' : '') + ' title="Baixa a versão em vigor do O1–O9 e o texto das perguntas (posicionamento-do-site.json) para o Portal do Mapa da Floresta">⬇ Baixar para o Portal do Mapa</button></div>' + statusExportacaoRegras(c0, 'o');
       var bloco = function (situacao, acoes, versoes) {
         return blocoMotorHtml({ m: 'o', id: 'avpMotorPosicionamento', flash: flash, situacao: situacao, comoDecide: itensComoDecidePosicionamento(), decideAberto: !!ab.avpMotorPosicionamentoDecide, acoes: SO_CONSULTA + pdfPos + (acoes || ''), versoes: versoes || '' });
       };
@@ -6882,8 +6883,29 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
       c.flashRegras = { m: 'p', erro: false, texto: 'Arquivo regras-do-site.json baixado (versão ' + v + '). No Portal do Mapa, aba Avaliar Produto/Serviço › Trazer as regras do site, escolha este arquivo.' }; render();
     }
+    /* PORTAL DO MAPA (pedido da dona, 08/12): o O1–O9 passa a ser respondido no Portal. O motor é o núcleo puro
+       (motor-posicionamento-nucleo.js, copiado sem mudança); daqui vão a versão em vigor, o texto publicado das
+       perguntas dessa versão e o nome/definição de cada posicionamento. Só configuração: nenhum registro, nada gravado. */
+    function baixarPosicionamentoParaPortal() {
+      var c = state.configMotores, N = window.faMotorPosicionamentoNucleo, Q = window.faQuestionarios, P = window.faPosicionamentos, v = versaoEmVigorPainel();
+      if (v === null || !N || !Q) { c.flashRegras = { m: 'o', erro: true, texto: 'A versão em vigor ainda está carregando. Espere um instante e tente de novo.' }; render(); return; }
+      var codQ = Q.CODIGOS.POSICIONAMENTO_ORGANIZACIONAL, vq = Q.versaoAtual ? Q.versaoAtual(codQ) : null;
+      var perguntas = JSON.parse(JSON.stringify(Q.perguntasDaVersao ? Q.perguntasDaVersao(codQ, vq) : []));
+      var compat = N.conteudoCompativel(N.definicao(v), { codigo: codQ, perguntas: perguntas });
+      if (!compat.compativel) { c.flashRegras = { m: 'o', erro: true, texto: 'O texto publicado das perguntas não corresponde à versão em vigor do motor; nada foi baixado.' }; render(); return; }
+      var posicionamentos = {};
+      N.CODIGOS_INTERMEDIARIOS.concat(N.CODIGOS_FIRMES).forEach(function (cod) { posicionamentos[cod] = { nome: (P && P.nome ? P.nome(cod) : '') || cod, definicao: (P && P.definicao ? P.definicao(cod) : '') || '' }; });
+      var dados = { origem: 'Força Ágil — Posicionamento Organizacional (O1–O9)', exportadoEm: new Date().toISOString(), versaoMotor: Number(v), versaoQuestionario: vq, codigoQuestionario: codQ,
+        perguntas: perguntas, posicionamentos: posicionamentos };
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' }));
+      a.download = 'posicionamento-do-site.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      c.flashRegras = { m: 'o', erro: false, texto: 'Arquivo posicionamento-do-site.json baixado (motor v' + v + ', perguntas versão ' + (vq || '—') + '). No Portal do Mapa: Produto/Serviço › ✎ Editar › Trazer do site.' }; render();
+    }
     function bindMotoresPainel() {
       var c = state.configMotores;
+      var portalPos = document.getElementById('avpMotorPosPortalBtn'); if (portalPos) portalPos.addEventListener('click', baixarPosicionamentoParaPortal);
       var pdfArq = document.getElementById('avpMotorArqPdfBtn'); if (pdfArq) pdfArq.addEventListener('click', function () { exportarRegras('p'); });
       var portalArq = document.getElementById('avpMotorArqPortalBtn'); if (portalArq) portalArq.addEventListener('click', baixarRegrasParaPortal);
       var pdfPos = document.getElementById('avpMotorPosPdfBtn'); if (pdfPos) pdfPos.addEventListener('click', function () { exportarRegras('o'); });
