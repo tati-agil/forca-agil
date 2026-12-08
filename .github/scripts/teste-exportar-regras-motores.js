@@ -35,8 +35,9 @@ function parte1() {
   afirma(X.nomeArquivo({ slug: 'Motor Arquitetural v7 / ç' }, '2026-10-20T10:00:00Z') === 'Regras_Motor_Arquitetural_v7_c_2026-10-20.pdf', 'nome de arquivo seguro, com a data', X.nomeArquivo({ slug: 'Motor Arquitetural v7 / ç' }, '2026-10-20T10:00:00Z'));
 }
 
-async function abrir(browser, viewport, hash) {
+async function abrir(browser, viewport, hash, extra) {
   const db = semente();
+  if (extra) extra(db);
   db['fa-admins'] = Object.assign({}, db['fa-admins'] || {}, { [chave(ADM)]: true });
   db['fa-users'][chave(ADM)] = { name: 'Admin', email: ADM, area: 'INFOR' };
   const cfg = { db, user: { email: ADM, emailVerified: true, uid: 'u-' + chave(ADM) }, delayDefault: 10, persistenciaReal: true };
@@ -118,7 +119,11 @@ async function parte2(browser, viewport, rotulo) {
   await ctx.close();
 
   /* Motor de Squad */
-  ({ ctx, page, erros } = await abrir(browser, viewport, '#arquitetura?arq=motor-squad'));
+  /* 08/12: avaliações de Squad para o "Baixar para o Portal do Mapa" — uma concluída (vai), uma excluída e um rascunho (não vão) */
+  const sq = (st, exc) => ({ itemId: 'item-sq', itemNome: 'Item de teste', questionarioCodigo: 'ADEQUACAO_SQUAD', status: st, excluido: !!exc, criadoEm: '2026-11-01T10:00:00Z', dataConclusao: st === 'concluido' ? '2026-11-02T10:00:00Z' : null,
+    criadoPor: { name: 'Pessoa Avaliadora', email: 'pessoa.avaliadora@previ.com.br' }, motorSquadVersion: 1, necessidadeCapacidadeDedicada: 'DEMONSTRADA', condicoesParaSquad: 'PRESENTES', indicacaoOrganizacional: 'FORTE_ADERENCIA_SQUAD_DEDICADA',
+    respostas: { S1: { codigoPergunta: 'S1', resposta: 'sim', justificativaUsuario: 'porque sim', textoPerguntaNaEpoca: 'Texto S1' }, S7: { codigoPergunta: 'S7', resposta: 'nao', justificativaUsuario: '' } } });
+  ({ ctx, page, erros } = await abrir(browser, viewport, '#arquitetura?arq=motor-squad', (db) => { db['avaliacoes-squad'] = { 'sq-ok': sq('concluido'), 'sq-exc': sq('concluido', true), 'sq-rasc': sq('rascunho') }; }));
   await page.waitForSelector('#sqMotorRegrasPdfBtn');
   afirma(await larguraOk(page), 'Motor de Squad: botão sem rolagem lateral');
   const dadosS = await page.evaluate(() => { const M = window.faMotorSquad, r = M.regrasDaVersao(M.versaoAtual()); return { v: M.versaoAtual(), codigos: ['eixoA', 'eixoB', 'combinacao'].flatMap((k) => r[k].slice().sort((a, b) => a.ordem - b.ordem).map((x) => x.codigo)), rot: M.textosAtuais().FORTE_ADERENCIA_SQUAD_DEDICADA.rotulo }; });
@@ -127,7 +132,19 @@ async function parte2(browser, viewport, rotulo) {
   afirma(/Motor de Adequação à Squad \(S1–S8\)/.test(pdf.texto) && /Eixo A/.test(pdf.texto) && /Eixo B/.test(pdf.texto) && /Combinação dos dois eixos/.test(pdf.texto), 'S1–S8: título e as três seções (Eixo A, Eixo B, Combinação)');
   afirma(emOrdem(pdf.texto, dadosS.codigos) === null && pdf.texto.indexOf(dadosS.rot) !== -1, 'S1–S8: todas as ' + dadosS.codigos.length + ' regras na ordem, com o rótulo de cada veredito', emOrdem(pdf.texto, dadosS.codigos));
   afirma(/Eixo A — Necessidade de capacidade dedicada<?\/?[^=]*= Demonstrada/.test(pdf.texto) || /Necessidade de capacidade dedicada = Demonstrada/.test(pdf.texto), 'S1–S8: a combinação lê os resultados dos eixos pelo rótulo (não S1–S8 direto)');
-  afirma(await escritas(page) === antes && !erros.length, 'S1–S8: nada gravado, sem erro de página', erros);
+  /* Portal do Mapa: regras em vigor, textos, as 8 perguntas e só as avaliações concluídas, sem e-mail */
+  await page.waitForSelector('#sqMotorPortalBtn');
+  const [dlS] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#sqMotorPortalBtn')]);
+  const txtS = fs.readFileSync(await dlS.path(), 'utf8'), js = JSON.parse(txtS);
+  const vig = await page.evaluate(() => { const M = window.faMotorSquad; return JSON.stringify(M.regrasDaVersao(M.versaoAtual())); });
+  afirma(dlS.suggestedFilename() === 'squad-do-site.json' && js.versao === Number(dadosS.v) && JSON.stringify(js.regras) === vig && js.textos && Object.keys(js.textos).length > 0,
+    'Portal (S1–S8): squad-do-site.json com a versão em vigor, as regras iguais às do motor e os textos dos vereditos', { nome: dlS.suggestedFilename(), versao: js.versao });
+  afirma(js.perguntas.map((p) => p.codigo).join() === 'S1,S2,S3,S4,S5,S6,S7,S8' && js.perguntas.every((p) => p.texto && !/conteúdo não encontrado/.test(p.texto)), 'Portal (S1–S8): as 8 perguntas com o texto vigente');
+  afirma(js.avaliacoes.length === 1 && js.avaliacoes[0].chave === 'sq-ok' && js.avaliacoes[0].itemId === 'item-sq' && js.avaliacoes[0].respostas.S1.resposta === 'SIM' && js.avaliacoes[0].respostas.S7.resposta === 'NAO' &&
+    js.avaliacoes[0].indicacaoOrganizacional === 'FORTE_ADERENCIA_SQUAD_DEDICADA', 'Portal (S1–S8): só a avaliação concluída e não excluída, com respostas e resultado', js.avaliacoes.map((a) => a.chave));
+  afirma(js.avaliacoes[0].responsavel === 'Pessoa Avaliadora' && !/@/.test(txtS), 'Portal (S1–S8): de quem respondeu vai só o nome, nenhum e-mail no arquivo');
+  await ate(page, () => /squad-do-site\.json baixado/.test(document.body.textContent || ''), undefined, 'status do Portal S1–S8');
+  afirma(await escritas(page) === antes && !erros.length && await larguraOk(page), 'S1–S8: nada gravado, sem erro de página, sem rolagem lateral', erros);
   await ctx.close();
 }
 
