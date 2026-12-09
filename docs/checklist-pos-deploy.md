@@ -75,6 +75,9 @@ pede cada conferência. Na dúvida, faça as linhas da área que o PR tocou.
 
 ## Dados reais e decisões
 
+> **Histórico (09/12/2026):** A FLORESTA saiu do site e vive no Portal do Mapa (pasta `mapa_1211`). As conferências C15–C48
+> e C104–C106 são dela e não se aplicam mais ao site.
+
 | # | Área | Verificação humana | Quando fazer | Evidência esperada | Já automatizado |
 |---|---|---|---|---|---|
 | C14 | ADMIN › Dashboard | Ler a memória de cálculo contra os números exibidos, com os dados reais (#144, #145). | Mudança em `dashboard.js`. | NPS, média, distribuição e comentários batem com a explicação e com as respostas reais. | Escopo e números com dados de exemplo (`teste-dashboard-escopo.js`). |

@@ -937,20 +937,6 @@ const CHECAGENS = [
             var link = document.querySelector('.nav-link-aval[data-nav-page="avaliacao"]');
             return !!link && !link.hidden;
           } },
-  { id: "adm-classificacoes-fonte-unica", grupo: "Admin", label: "Classificações da Avaliação: window.faClassificacoes existe, os códigos são os do motor (CAMADAS, 11) e todo código tem nome (da Taxonomia ou de contingência)",
-    run: function () {
-          var C = window.faClassificacoes;
-          if (!C) return false;
-          var cods = C.codigos();
-          return cods.length === 11 && cods.indexOf('produto-principal') !== -1 && cods.indexOf('a-validar') !== -1 &&
-            cods.every(function (id) { return typeof C.nome(id) === 'string' && C.nome(id).length > 0; });
-        } },
-  { id: "adm-avaliacao-produto-exportar", grupo: "Admin", label: "Admin → Avaliação de Produto/Serviço: só parametrização (Usuários autorizados presente; sem lista nem exportação)",
-    run: function () {
-          var admin = document.getElementById('adminAvaliacaoProduto');
-          if (!admin || !admin.querySelector('#avpQuestP1P16Btn')) return true; /* bloco ainda não renderizado, ou numa subtela */
-          return !!admin.querySelector('#avpUsuariosBtn') && !admin.querySelector('#avpExportarBtn') && !admin.querySelector('#avpLixeiraBtn');
-        } },
 ];
 
 const DESKTOP = { viewport: { width: 1280, height: 900 } };

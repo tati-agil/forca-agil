@@ -7,7 +7,7 @@
  * sem mudar de página: a tela "pulava" para cima sozinha (era o "tela inicial rolada (50 px)" que aparecia
  * no CI em teste-admin-navegacao.js).
  *
- *   1. Mesma página + perfil da Avaliação chegando tarde (#admin › Arquitetura): a posição é preservada.
+ *   1. Mesma página + perfil funcional chegando tarde (#admin): a posição é preservada.
  *   2. Mesma página + lista de admins chegando tarde (#home, pessoa comum): a posição é preservada.
  *      (A inscrição em turma não serve aqui: ela é decidida antes de o site ser revelado.)
  *   3. Mudança REAL de página continua começando no topo (#admin → #ajuda → #home).
@@ -71,17 +71,17 @@ async function esperarDecisaoTardia(page, ev) {
   for (const [nomeTela, viewport] of [['desktop', DESKTOP], ['celular 375px', CELULAR]]) {
     console.log('\n######## ' + nomeTela + ' ########');
 
-    console.log('\n== 1. Gestão da Floresta (antes #admin › Arquitetura): perfil da Avaliação chega tarde ==');
+    console.log('\n== 1. #admin: perfil funcional chega tarde ==');
     {
-      const { ctx, page, erros } = await abrir(browser, viewport, ADM, 'admin?arq=inicio', { 'fa-avaliacao-autorizados': TARDE }, true);
-      await page.waitForSelector('#avpDocumentacaoBtn', { state: 'visible', timeout: 12000 });
+      const { ctx, page, erros } = await abrir(browser, viewport, ADM, 'admin', { 'fa-avaliacao-autorizados': TARDE }, true);
+      await page.waitForSelector('.admin-tab-btn[data-panel="adminPanelManual"]', { state: 'visible', timeout: 12000 });
       const y0 = await rolarAteOFim(page);
       const antes = await page.evaluate(() => !window.__chegou['fa-avaliacao-ready']);
-      afirma(y0 > 100 && antes, 'a pessoa rolou a tela inicial (' + y0 + ' px) ANTES de o perfil da Avaliação chegar');
+      afirma(y0 > 100 && antes, 'a pessoa rolou o ADMIN (' + y0 + ' px) ANTES de o perfil da Avaliação chegar');
       await esperarDecisaoTardia(page, 'fa-avaliacao-ready');
       const y1 = await y(page);
       afirma(y1 === y0, 'decisão tardia na MESMA página: a posição foi preservada (' + y0 + ' → ' + y1 + ' px)');
-      afirma(/#arquitetura\?arq=inicio/.test(page.url()), 'continua na Gestão da Floresta');
+      afirma(/#admin/.test(page.url()), 'continua no ADMIN');
 
       console.log('\n== 3. Mudança real de página continua começando no topo ==');
       await page.evaluate(() => { location.hash = '#ajuda'; });
