@@ -75,6 +75,7 @@ async function esperarDecisaoTardia(page, ev) {
     {
       const { ctx, page, erros } = await abrir(browser, viewport, ADM, 'admin', { 'fa-avaliacao-autorizados': TARDE }, true);
       await page.waitForSelector('.admin-tab-btn[data-panel="adminPanelManual"]', { state: 'visible', timeout: 12000 });
+      await page.addStyleTag({ content: '#page-admin { min-height: 2000px; }' }); /* o ADMIN com o banco vazio não chega a rolar no computador */
       const y0 = await rolarAteOFim(page);
       const antes = await page.evaluate(() => !window.__chegou['fa-avaliacao-ready']);
       afirma(y0 > 100 && antes, 'a pessoa rolou o ADMIN (' + y0 + ' px) ANTES de o perfil da Avaliação chegar');
