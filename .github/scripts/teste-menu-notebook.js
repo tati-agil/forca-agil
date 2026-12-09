@@ -1,7 +1,7 @@
 /* Menu superior em notebook e celular: o "Sair" (e todo o menu) sempre alcançável.
  *
  * O smoke test com login real mostrou o defeito: com todos os itens do menu
- * (administradora — Início … Admin, 11 itens + nome + Sair), em 1280 px o "Sair"
+ * (administradora — Início … Admin, 10 itens desde que A FLORESTA saiu do site + nome + Sair), em 1280 px o "Sair"
  * ficava com a borda direita em 1408 px, FORA da tela, e o menu tinha 1421 px.
  * Agora: 1241–1499 px usa o menu compacto, até 1240 px vira hamburguer.
  *
@@ -9,7 +9,7 @@
  *   - o "Sair" está inteiro dentro da tela e nada o cobre;
  *   - o menu não passa da largura da tela e não há rolagem horizontal;
  *   - no menu completo, os itens não encostam na marca; no hamburguer, ele abre
- *     e todos os 11 itens ficam dentro da tela e alcançáveis.
+ *     e todos os 10 itens ficam dentro da tela e alcançáveis.
  * Hermético: sem rede, sem segredo. */
 const { chromium } = require('playwright');
 const { esperarSessaoAssentada } = require('./esperas');
@@ -44,8 +44,7 @@ async function abrir(browser, viewport) {
   await page.route('**fonts.gstatic.com**', (r) => r.abort());
   await page.goto(BASE + '/index.html#admin', { waitUntil: 'domcontentloaded' });
   await esperarSessaoAssentada(page); /* login decidido e acessos resolvidos (antes: opções no lugar do argumento, engolida) */
-  await page.evaluate(() => { if (!/^#arquitetura\?(?:[^#]*&)?arq=/.test(location.hash)) location.hash = '#arquitetura?arq=inicio'; }); /* Avaliações e Mapa = Gestão da Floresta */
-  await page.waitForSelector('#avpQuestP1P16Btn', { timeout: 8000 });
+  await page.waitForSelector('.admin-tab-btn', { state: 'visible', timeout: 8000 });
   return { ctx, page, erros };
 }
 
@@ -79,7 +78,7 @@ const LARGURAS = [375, 600, 601, 768, 920, 921, 1024, 1180, 1240, 1241, 1280, 13
     afirma(r.sairVisivel && r.esq >= 0 && r.dir <= r.larg, rot + ': "Sair" inteiro dentro da tela (' + r.esq + '–' + r.dir + ' de ' + r.larg + ')');
     afirma(r.sairNoTopo, rot + ': nada cobre o "Sair" (dá para clicar)');
     afirma(r.navScroll <= r.larg && r.pagScroll <= r.larg + 1, rot + ': o menu e a página não passam da largura (menu ' + r.navScroll + ', página ' + r.pagScroll + ')');
-    afirma(r.nItens >= 11, rot + ': todos os itens do menu existem (' + r.nItens + ')');
+    afirma(r.nItens >= 10, rot + ': todos os itens do menu existem (' + r.nItens + ')');
     afirma(!r.sobrepoeMarca, rot + ': os itens não encostam na marca');
     afirma(r.hamb === (w <= 1240), rot + ': ' + (w <= 1240 ? 'hamburguer' : 'menu completo') + ' na faixa certa');
     if (w > 600) {
@@ -101,7 +100,7 @@ const LARGURAS = [375, 600, 601, 768, 920, 921, 1024, 1180, 1240, 1241, 1280, 13
         const rs = itens.map((a) => a.getBoundingClientRect());
         return { n: itens.length, dentro: rs.every((b) => b.left >= 0 && b.right <= window.innerWidth + 1 && b.height > 0), ultimoBaixo: Math.round(Math.max.apply(null, rs.map((b) => b.bottom))), alt: window.innerHeight };
       });
-      afirma(m.n >= 11 && m.dentro, rot + ': hamburguer aberto mostra os ' + m.n + ' itens, todos dentro da largura da tela');
+      afirma(m.n >= 10 && m.dentro, rot + ': hamburguer aberto mostra os ' + m.n + ' itens, todos dentro da largura da tela');
       afirma(m.ultimoBaixo <= m.alt, rot + ': o último item do menu aberto fica visível sem rolar (' + m.ultimoBaixo + ' de ' + m.alt + ')');
     }
     await ctx.close();

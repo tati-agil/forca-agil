@@ -5,16 +5,14 @@ Guia curto para o Claude Code neste repositório. **Detalhes sob demanda** (não
   antigo deste arquivo, preservado sem alteração);
 - `docs/referencia-tecnica.md` — dicionário do banco (todos os nós), tabela de módulos, ordem de carga, deploy/CI
   (conferida por `teste-consistencia-docs.js`);
-- `docs/paridade-firebase-postgresql.md`, `backend/README.md`, `AGENTS.md` (instruções para qualquer assistente),
-  `docs/checklist-pos-deploy.md`, `docs/backlog-testes.md`, `docs/*-contratos.md`.
+- `AGENTS.md` (instruções para qualquer assistente), `docs/checklist-pos-deploy.md`, `docs/backlog-testes.md`.
 
 ## O que é
 
-"Força Ágil": site em JavaScript puro (SPA, temática Star Wars) da Previ — onboarding gamificado e o Núcleo de
-Avaliação, Taxonomia e Mapa da Floresta (P1–P16, O1–O9, S1–S8). **Sem build, sem bundler, sem package manager no
-site**: o repositório é publicado no Firebase Hosting como está. Há testes (suíte hermética + regras no emulador +
-Smoke) e dois projetos com `package.json` próprio, fora do site: `functions/` (fronteira confiável, Cloud Functions) e
-`backend/` (NestJS + PostgreSQL, só desenvolvimento).
+"Força Ágil": site em JavaScript puro (SPA, temática Star Wars) da Previ — onboarding gamificado. **A FLORESTA (avaliações,
+Taxonomia e Mapa da Floresta) saiu do site em 09/12/2026 e vive no Portal do Mapa (pasta `mapa_1211`, fora deste
+repositório).** **Sem build, sem bundler, sem package manager**: o repositório é publicado no Firebase Hosting como está.
+Há testes (suíte hermética + regras no emulador + Smoke).
 
 ## Comandos
 
@@ -28,7 +26,7 @@ Smoke) e dois projetos com `package.json` próprio, fora do site: `functions/` (
   `node .github/scripts/regras-compactas.js --gravar database.rules.min.json` (o deploy usa o compacto). Trechos gerados
   por `montar-regras-*.js --gravar` não se editam à mão.
 - Antes do push: `node --check` em cada `.js` alterado (skill `pre-publicacao`).
-- CI: a suíte em 4 grupos (`testes-automaticos.yml`), regras no emulador, fronteira, Smoke não bloqueante com o Firebase
+- CI: a suíte em 4 grupos (`testes-automaticos.yml`), regras no emulador, Smoke não bloqueante com o Firebase
   real (`.github/scripts/smoke-site-real.js`, honesto offline por `teste-smoke-seletores.js`). Deploy pelo CI com
   `npx firebase-tools@13`.
 
@@ -39,77 +37,29 @@ Smoke) e dois projetos com `package.json` próprio, fora do site: `functions/` (
   importa** (cada um pendura funções em `window.fa*`). A ordem completa e o motivo de cada dependência estão em
   `docs/referencia-tecnica.md` e `docs/arquitetura-detalhada.md`; ao criar módulo, coloque-o depois do que ele usa e
   registre-o na tabela de módulos.
-- **Rotas** (`router.js`, hash): fixed page list (`home`, `turmas`, `conteudos`, `treinamento`, `repositorio`, `avaliacao`, `avaliacoes`, `minha-area`, `ajuda`, `admin`, `facilitador`, `checkin`, `painel`).
-  **A FLORESTA** (nome visível; tecnicamente o Núcleo de Arquitetura Organizacional) tem o endereço oficial `#arquitetura`
-  — a página interna continua `avaliacoes` (`#page-avaliacoes`, permissões). O antigo `#avaliacoes…` (com os parâmetros)
-  é reescrito para `#arquitetura…` por `head-init.js`, antes de qualquer outro script ler o endereço; gere sempre
-  `#arquitetura…` (`teste-rota-arquitetura.js`). O Início da Floresta segue a ordem Continuar → Começar (Produto/Serviço,
-  responsabilidade, área, Adequação à Squad — independentes) → Mapa; **Trabalhos** (`#arquitetura?tr=1`, desenhado por
-  `mapa-floresta.js`) é uma tela só: "Continuar de onde parou" e as listas completas (blocos de `avaliacao-produto.js`,
-  `window.faTrabalhosFloresta`) com os registros da antiga Jornada de Avaliação e Posicionamento; o registro de um item é
-  `?tr=1&item=<id>`, e o antigo `?mf=catalogo[&item=]` é reescrito para `?tr=1[&item=]` (`teste-floresta-trabalhos.js`).
-  A **Gestão da Floresta** (`#arquitetura?arq=<área>`) reúne o que eram ADMIN › Avaliações e Mapa e ADMIN › Taxonomia
-  (`?arq=taxonomia`), com os mesmos módulos e ids (os painéis `#adminPanelArquitetura`/`#adminPanelTaxonomia` estão em
-  `#page-avaliacoes`; `avaliacao-produto.js` abre a Gestão e sobe a instância `admin`); o antigo `#admin?arq=<área>` é
-  reescrito por `head-init.js`, e o ADMIN não tem mais essas abas (`teste-floresta-gestao.js`).
+- **Rotas** (`router.js`, hash): fixed page list (`home`, `turmas`, `conteudos`, `treinamento`, `repositorio`, `avaliacao`, `minha-area`, `ajuda`, `admin`, `facilitador`, `checkin`, `painel`).
+  Endereços antigos da Floresta (`#arquitetura…`, `#avaliacoes…`, `#admin?arq=…`) vão para o Início (`head-init.js`).
   O controle de acesso vale na navegação e no acesso direto pelo hash; informação de acesso que chega tarde reaplica a
-  decisão sem rolar a página para o topo. Subendereços: `#arquitetura?arq=<área>`, `?po=…`, `?sq=…`, `?an=…`, `?tr=1`,
-  `?mf=mapa`.
+  decisão sem rolar a página para o topo.
 - **Acesso** (`auth.js`, `window.faAuth`): quatro dimensões independentes — autenticação, participação (`member`/`enrolled`),
-  perfis funcionais (`fa-avaliacao-autorizados`: `avaliacao` avalia; `avaliacao-arquitetura` também cura, decide e entra
-  na Gestão da Floresta — sem Taxonomia nem Usuários autorizados, que são do admin geral; não vê o ADMIN) e admin geral (lista fixa + `fa-admins`). "Ainda não sei" ≠ "não tem acesso".
+  perfis funcionais (facilitador, convidado do Painel; `fa-avaliacao-autorizados` é resquício da Floresta, ainda lido
+  por `auth.js`) e admin geral (lista fixa + `fa-admins`). "Ainda não sei" ≠ "não tem acesso".
   **Tudo é imposto por `database.rules.json`**, não só pela tela.
 - **Dados**: Firebase Realtime Database (projeto `kyber-agil`) é a única fonte oficial; o cliente lê e grava direto,
-  com horário do servidor, autoria do token, revisão + 1 e auditoria só de acréscimo onde o domínio exige. Único código
-  de servidor: a fronteira confiável em `functions/` (identidade `fronteira-confiavel`; só pelo
-  `faServicosPosicionamento.executar`; nunca implantada pela `main`).
+  com horário do servidor, autoria do token, revisão + 1 e auditoria só de acréscimo onde o domínio exige. Não há
+  código de servidor.
 - **Núcleos puros** (`*-nucleo.js`, motores): regras de negócio sem Firebase/DOM/relógio, fonte única das suas regras —
-  nunca copiar nem reescrever (o backend e a fronteira carregam os mesmos arquivos). Motores O1–O9/P1–P16/S1–S8 não se
-  alteram sem pedido explícito.
-- **Domínios principais** (detalhes em `docs/arquitetura-detalhada.md`): Avaliação de Produto/Serviço (P1–P16) e
-  Adequação à Squad (S1–S8), com instâncias operacional e ADMIN; Posicionamento Organizacional (O1–O9) com governança
-  do motor; Taxonomia (fonte única de nomes e definições); Porta 2 — responsabilidades organizacionais e Análise
-  Organizacional (marcador próprio; registro direto `contrato: 'registro-direto'`, registros anteriores com a regra
-  antiga); Estrutura Organizacional Atual (`estrutura-atual-*`, marcador próprio, separada das Estruturas do Mapa);
-  Estruturas Organizacionais Concretas e Catálogo do Mapa da Floresta; E4 — relações entre objetos arquiteturais
-  (`relacoes-objetos-nucleo.js` + `relacoes-objetos.js`, marcador próprio `relacoes-objetos-config`, ausente em produção;
-  só Produto/Serviço é natureza conjunta — as individuais das camadas conjuntas são registradas por objeto, nunca na
-  avaliação, e só com conceito oficial de definição aprovada; 8 tipos + "atua sobre" da Porta 2 e os 21 pares
-  aprovados, regras geradas da mesma matriz por `montar-regras-relacoes-objetos.js`; nada muda natureza, posicionamento
-  ou alocação, e o Mapa continua só com estruturas; só com a versão VIGENTE do item, índice `avaliacoes-produto-ponta`
-  gravado junto com cada versão — itens antigos esperam a reconciliação manual `reconciliar-versao-vigente.js`, nunca
-  rodada sem autorização); manual do ADMIN (`manual.js`).
-- **Modelo único das naturezas arquiteturais** (`naturezas-arquiteturais.js`, carregado antes de `classificacoes.js`):
-  uma Taxonomia só, 15 naturezas (Produto/Serviço a única conjunta; E5: Modalidade e Subproduto são naturezas individuais e
-  distintas, com definições aprovadas em 19/10/2026 e cadastro pela administração geral); os 11 códigos do motor são classificações — as 6 técnicas (`funcionalidade-operacao`, `processo-etapa`,
-  `regra-condicao`, `modalidade-subproduto`, `documento-informacao`, `a-validar`) ficam integralmente preservadas e
-  nunca viram naturezas nem conceitos oficiais (fora do catálogo, da busca, do Comparar e da Visão consolidada; ficha e
-  exportação como "descrição técnica histórica"; a ficha P1–P16 mostra as naturezas oficiais correspondentes em vez da
-  descrição delas — `docs/auditoria-taxonomia.md`); Opção só em `modalidade-subproduto` (Regra/Opção que seja Opção = reavaliação explícita). A E4
-  deriva dele; nunca crie uma segunda lista de naturezas nem conceito sem definição aprovada. A natureza individual de
-  um objeto é identificada por uma etapa ORIENTADA depois do P1–P16 (`identificacao-naturezas.js`; o motor não muda), com
-  fundamento ou pendência (recorte, evidência insuficiente, reavaliação) no mesmo `objetos-natureza`. O cadastro desses
-  conceitos (cartão em Taxonomia › Verificações, só admin geral) independe do marcador da E4.
+  nunca copiar nem reescrever.
 - **Painel do Programa** (`#painel`; `programa-cobertura-nucleo.js` puro + `painel-programa.js` + ADMIN › Painel do Programa em
   `painel-programa-admin.js`): cobertura, capacidade e viabilidade da meta sobre a base oficial versionada
   (`programa-publico-alvo`); só admin geral e convidados (`fa-painel-convidados`, só consulta); cálculo no navegador a cada
   "Atualizar dados", sem serviço novo. Regras de entrada reutilizadas de `turmas-util.js`, nunca reescritas.
-- **Avaliação guiada (v22)** (`avaliacao-guiada.js`, puro, carregado antes de `avaliacao-produto.js`): é a experiência de
-  perguntas de toda avaliação nova/cópia/reavaliação de Produto/Serviço. Só TRADUZ respostas para P1–P16 ("Não sei" nunca
-  vira NÃO); quem classifica é o motor publicado. Grava `guiada` (com `textos`, a cópia da redação apresentada, lida por ficha/PDF/Excel) + a tradução em `respostas` (mesmo formato); P6/P7 podem
-  ficar não confirmados só enquanto a regra publicada não os lê. Registros antigos não são convertidos. Testes que criam
-  avaliação respondem pela guiada com `responder-guiada.js` (`teste-avaliacao-guiada.js`).
 
-## Backend local e deploy
+## Deploy
 
-- `backend/` (NestJS 11 + PostgreSQL 17 em Docker, só desenvolvimento): usa os mesmos `forca-agil/*-nucleo.js`; fontes
-  oficiais sem adaptador (rotas de negócio respondem 503); o site não depende dele. Guia: `backend/README.md`.
 - Deploy só pelo GitHub Actions (`firebase-tools@13`, conta de serviço em secret): push na `main` → `hosting,database`
-  (regras pelo `database.rules.min.json`); `v2`/`v3-quiz` → canais de prévia; Cloud Functions só pelo workflow manual
-  `deploy-functions.yml`. `firebase.json` serve a raiz (exceto `scraps/`, `screenshots/`, `uploads/`, `*.md`, `*.txt`,
-  dotfiles, `backend/**`, `functions/**`) e reescreve tudo para `/index.html`.
-- Redação publicada de motor é imutável pelas regras: nunca reintroduza `.write` num ancestral de `versoes/<n>`; para
-  suspender, use `publicacaoSuspensa` (só admin geral).
+  (regras pelo `database.rules.min.json`); `v2`/`v3-quiz` → canais de prévia. `firebase.json` serve a raiz (exceto `scraps/`, `screenshots/`, `uploads/`, `*.md`, `*.txt`,
+  dotfiles) e reescreve tudo para `/index.html`.
 
 ## Working agreements
 
@@ -122,15 +72,6 @@ pedido de autorização.
 Se o PR anterior desse branch já foi mergeado, os commits novos precisam de um
 PR novo — mergeado é mergeado, não dá para reaproveitar. Abra o novo PR do
 mesmo jeito, sem perguntar.
-
-**Paridade Firebase × PostgreSQL é requisito da migração futura** (decisão D1, 2026-10-13 — a decisão original, de
-2026-10-11, exigia a paridade também para começar a gravar no site) — requisitos e critérios de aceite em
-`docs/paridade-firebase-postgresql.md`. O FORÇA ÁGIL opera de verdade no Firebase atual, a fonte oficial única; a
-paridade é comprovada antes da troca de fonte, com reconciliação dos dados reais já gravados. Hoje não existe teste real
-de equivalência entre os dois bancos: não diga que existe. Uma fonte oficial de gravação por vez (o Firebase), horário
-do servidor, nenhuma gravação dupla; `compõe` entre ESTRUTURAS no site só de Squad para uma especialização de Linha
-(decisão C2). O "compõe" entre OBJETOS da E4 é outra relação (nó `relacoes-objetos`) e fica fora da paridade até o
-projeto de migração corporativa.
 
 **Celular e computador são a mesma entrega.** Nenhuma funcionalidade deste site
 está pronta se só funciona num dos dois. Isso não é um capricho de qualidade: as
@@ -159,8 +100,8 @@ Na prática, antes de considerar qualquer mudança pronta:
 (`docs/padrao-visual.md`). A identidade atual está aprovada pela dona: fundo espacial, paleta azul-escuro, dourado e
 ciano, Anton nos títulos de página, Oswald nos títulos de seção, botões em Space Mono, cartões escuros. Mudança
 visual só para corrigir problema comprovado de leitura ou uso — nunca um tema novo, nunca componente branco ou
-cinza fora das exceções do documento (Mapa da Floresta). Tamanhos de letra pelos tokens `--arq-fs-*` na própria
-regra do componente, não por sobrescritas em massa; validar com `.github/scripts/teste-padrao-visual.js` e
+cinza fora das exceções do documento. Tamanhos de letra pelos tokens `--arq-fs-*` na própria
+regra do componente, não por sobrescritas em massa; validar com `padrao-visual-verificacoes.js` e
 comparar com `screenshots/padrao-visual/` na mesma escala.
 
 **Antes de qualquer mudança visual (obrigatório, em toda sessão e PR):**
@@ -169,7 +110,8 @@ comparar com `screenshots/padrao-visual/` na mesma escala.
    complementar, nunca na cor do navegador, nem visitado);
 2. reutilizar as classes e componentes existentes — não inventar cores, fontes ou estilos;
 3. verificar desktop e 375 px, links (normal e visitado), botões, contraste e navegação (ida e volta);
-4. rodar `.github/scripts/teste-padrao-visual-floresta.js` (e acrescentar a tela nova à lista dele);
+4. conferir com `verificarTela` de `.github/scripts/padrao-visual-verificacoes.js` (usada por `teste-painel-programa.js` e
+   outros);
 5. só mudar o padrão com decisão expressa da dona, registrada no próprio documento.
 
 **Editar sem conseguir salvar não é uma funcionalidade menor — é quebrada.**

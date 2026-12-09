@@ -189,11 +189,11 @@ async function smokeComoAdmin(page) {
     return r.email;
   });
 
-  await checar('Menu de admin: Conteúdos, Treinamento e Avaliação de Produto/Serviço visíveis', async () => {
+  await checar('Menu de admin: Conteúdos e Treinamento visíveis', async () => {
     await esperar(() => {
       const vis = (sel) => { const el = document.querySelector(sel); return !!el && !el.hidden; };
-      return vis('[data-nav-page="conteudos"]') && vis('[data-nav-page="treinamento"]') && vis('[data-nav-page="avaliacoes"]');
-    }, null, 'os links Conteúdos, Treinamento e Avaliação aparecerem no menu');
+      return vis('[data-nav-page="conteudos"]') && vis('[data-nav-page="treinamento"]');
+    }, null, 'os links Conteúdos e Treinamento aparecerem no menu');
   });
 
   await checar('Turmas carrega a vitrine real e cada cartão está num estado conhecido', async () => {
@@ -244,14 +244,6 @@ async function smokeComoAdmin(page) {
     return n + ' perguntas';
   });
 
-  await checar('Avaliação (#arquitetura) abre o Início e a lista real de avaliações de natureza (?av=lista)', async () => {
-    await irPara('avaliacoes');
-    await esperar(() => !!document.getElementById('avpInicio'), null, 'o Início da Floresta');
-    await page.evaluate(() => { location.hash = '#arquitetura?av=lista'; });
-    await esperar(() => !!document.querySelector('#avaliacoesPainel .avp-table tbody tr, #avpVazioLista'), null, 'a lista de avaliações (ou o aviso de lista vazia)');
-    return await page.evaluate(() => document.querySelectorAll('#avaliacoesPainel .avp-table tbody tr').length + ' avaliações na lista');
-  });
-
   await checar('ADMIN › Eventos carrega e toda turma fica dentro de um evento (ou em "sem evento")', async () => {
     await abrirAba('adminPanelInteresses');
     await esperar(() => document.querySelectorAll('#adminInterests .turma-admin-card').length > 0, null, 'os cartões de turma do ADMIN');
@@ -272,27 +264,6 @@ async function smokeComoAdmin(page) {
     await esperar(() => { const s = document.getElementById('certEventoSelect'); return !!s && Array.prototype.some.call(s.options, (o) => o.value); }, null, 'a lista de eventos do certificado');
     await page.evaluate(() => { const s = document.getElementById('certEventoSelect'); s.value = Array.prototype.find.call(s.options, (o) => o.value).value; s.dispatchEvent(new Event('change')); });
     await esperar(() => { const t = document.getElementById('certTurmaSelect'); return !!t && (!t.disabled || /nenhuma turma neste evento/.test((t.options[0] || {}).textContent || '')); }, null, 'a escolha de turma destravar (ou avisar que o evento não tem turma)');
-  });
-
-  /* Avaliações e Mapa e Taxonomia: na Gestão da Floresta, dentro de A FLORESTA (#arquitetura?arq=…) */
-  async function abrirGestao(area) {
-    await page.evaluate((a) => { location.hash = '#arquitetura?arq=' + a; }, area);
-    await esperar(() => { const g = document.getElementById('avaliacoesGestao'); return !!g && !g.hidden; }, null, 'a Gestão da Floresta abrir');
-  }
-  await checar('Gestão da Floresta abre a tela inicial', async () => {
-    await abrirGestao('inicio');
-    await esperar(() => !!document.getElementById('avpQuestP1P16Btn'), null, 'os cartões da Arquitetura');
-  });
-
-  await checar('Gestão da Floresta › Taxonomia carrega os conceitos do banco real', async () => {
-    await abrirGestao('taxonomia');
-    await esperar(() => !!document.getElementById('taxPergunta') || !!document.getElementById('taxErro'), null, 'a Taxonomia terminar de carregar');
-    const erro = await page.evaluate(() => { const e = document.getElementById('taxErro'); return e ? e.textContent.trim() : ''; });
-    if (erro) throw new Error('a Taxonomia mostrou erro: ' + erro.slice(0, 120));
-  });
-
-  await checar('Classificações da Avaliação: os 11 códigos do motor resolvem um nome', async () => {
-    await esperar(() => !!window.faClassificacoes && window.faClassificacoes.codigos().length === 11 && window.faClassificacoes.codigos().every((c) => (window.faClassificacoes.nome(c) || '').length > 0), null, 'os 11 nomes de classificação', 15000);
   });
 
   console.log('\n=== SMOKE COM DADOS REAIS (sessão admin) ===');

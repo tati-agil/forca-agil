@@ -10,17 +10,16 @@
  *   1. Ninguém baixa manual.js só por abrir o site; o ADMIN só o busca quando a aba Manual abre.
  *   2. Rede lenta mostra "Carregando o Manual…"; arquivo que não chega mostra o erro com
  *      "Tentar novamente", que funciona.
- *   3. O Manual abre sem erro de JavaScript, com as quatro dimensões e as dez áreas, e o índice
+ *   3. O Manual abre sem erro de JavaScript, com as quatro dimensões e as sete áreas, e o índice
  *      leva até cada área (abre e rola até ela).
  *   4. Não sobra nada do modelo antigo: sem filtro de Persona, sem contagem de regras, sem export.
- *   5. "Avaliar oficina" e "Avaliação de Produto/Serviço" são áreas diferentes, com esses nomes.
+ *   5. "Avaliar oficina" é uma área, com esse nome; as áreas da Floresta saíram (09/12/2026, Portal do Mapa).
  *   6. Os estados de uma pessoa numa turma estão lá, e as ações que o Manual cita existem nos
  *      botões do site (coerência com app.js/admin.js).
- *   7. Avaliação de Produto/Serviço e Taxonomia apontam Gestão da Floresta › Taxonomia; a Arquitetura aponta a
- *      Gestão da Floresta; os links levam até lá; todo teste citado como prova existe.
+ *   7. Toda área diz a fonte oficial; todo teste citado como prova existe.
  *   8. Nenhuma rolagem horizontal, mesmo com tudo aberto (375 px é a referência de celular).
- *   9. O ADMIN não tem mais as abas Mapa e Testes; "Avaliação + Configuração" continua vendo só a
- *      aba Arquitetura (e não baixa o Manual). */
+ *   9. O ADMIN não tem mais as abas Mapa e Testes; "Avaliação + Configuração" não entra no
+ *      ADMIN (e não baixa o Manual). */
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -54,7 +53,7 @@ async function abrir(browser, opts, email, rotaManual) {
   await esperarSessaoAssentada(page);
   return { ctx, page, erros, pedidosManual };
 }
-/* o Manual é aba do ADMIN: quem está em A FLORESTA (Gestão) volta ao ADMIN antes */
+/* o Manual é aba do ADMIN: quem está em outra página volta ao ADMIN antes */
 const abrirAbaManual = async (page) => {
   if (!/^#admin/.test(await page.evaluate(() => location.hash))) { await page.evaluate(() => { location.hash = '#admin'; }); await page.waitForSelector('.admin-tab-btn[data-panel="adminPanelManual"]', { state: 'visible' }); }
   await page.click('.admin-tab-btn[data-panel="adminPanelManual"]');
@@ -83,12 +82,12 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
         abertas: document.querySelectorAll('#manualAreas > .man-area[open]').length,
       }));
       afirma(JSON.stringify(r.dims) === JSON.stringify(['Autenticação', 'Participação no programa', 'Perfil funcional', 'Privilégio administrativo']), 'as quatro dimensões de acesso, nesta ordem', r.dims.join(' / '));
-      afirma(r.areas.length === 10 && r.indice === 10, 'dez áreas e dez entradas no índice (Painel do Programa entrou em nov/2026)', r.areas.length + ' áreas, ' + r.indice + ' no índice');
+      afirma(r.areas.length === 7 && r.indice === 7, 'sete áreas e sete entradas no índice (as três da Floresta saíram em 09/12/2026)', r.areas.length + ' áreas, ' + r.indice + ' no índice');
       afirma(r.abertas === 0, 'as áreas começam fechadas (resumo antes do detalhe)');
 
       /* Índice: abre e rola até a área. */
-      await page.click('#manualIndice .man-indice-item[data-alvo="taxonomia"]');
-      await esperarCondicao(page, () => { const d = document.getElementById('manual-taxonomia'); if (!d || !d.open) return false; const b = d.getBoundingClientRect(); return b.top >= -2 && b.top < window.innerHeight; }, null, { descricao: 'a área Taxonomia abrir e ficar à vista' });
+      await page.click('#manualIndice .man-indice-item[data-alvo="avaliar-oficina"]');
+      await esperarCondicao(page, () => { const d = document.getElementById('manual-avaliar-oficina'); if (!d || !d.open) return false; const b = d.getBoundingClientRect(); return b.top >= -2 && b.top < window.innerHeight; }, null, { descricao: 'a área Avaliar oficina abrir e ficar à vista' });
       afirma(true, 'o índice abre a área escolhida e rola até ela');
 
       console.log('\n== 4. Nada do modelo antigo ==');
@@ -100,10 +99,10 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
       afirma(velho.selects === 0 && !velho.personas && velho.selos === 0, 'sem filtro de Persona, sem "N regras encontradas", sem cartões antigos', JSON.stringify(velho));
       afirma(!velho.exportar, 'sem botão de exportar');
 
-      console.log('\n== 5. "Avaliar oficina" × "Avaliação de Produto/Serviço" ==');
-      afirma(r.areas.includes('Avaliar oficina') && r.areas.includes('Avaliação de Produto/Serviço') && !r.areas.includes('Avaliação'), 'duas áreas com os nomes explícitos, nenhuma chamada só "Avaliação"', r.areas.join(' | '));
-      const aval = await page.evaluate(() => ({ oficina: document.querySelector('#manual-avaliar-oficina .man-oque').textContent, produto: document.querySelector('#manual-avaliacao-produto .man-oque').textContent }));
-      afirma(/#avaliacao\b/.test(aval.oficina) && /#arquitetura/.test(aval.produto), 'cada uma diz o seu endereço (#avaliacao e #arquitetura)');
+      console.log('\n== 5. "Avaliar oficina", sem as áreas da Floresta ==');
+      afirma(r.areas.includes('Avaliar oficina') && !r.areas.some((a) => /^Avaliação|Floresta|Taxonomia/.test(a)), 'área com o nome explícito e nenhuma da Floresta', r.areas.join(' | '));
+      const aval = await page.evaluate(() => ({ oficina: document.querySelector('#manual-avaliar-oficina .man-oque').textContent }));
+      afirma(/#avaliacao\b/.test(aval.oficina), 'ela diz o seu endereço (#avaliacao)');
 
       console.log('\n== 6. Estados de uma pessoa numa turma ==');
       const est = await page.evaluate(() => ({
@@ -115,15 +114,12 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
       const inexistentes = botoes.filter((b) => !codigo.includes(b.replace('＋ ', '')));
       afirma(botoes.length >= 5 && inexistentes.length === 0, 'toda ação citada nos estados existe nos botões do site (app.js/admin.js)', inexistentes.join(', ') || botoes.length + ' ações');
 
-      console.log('\n== 7. Fontes oficiais, provas e caminhos para Arquitetura/Taxonomia ==');
+      console.log('\n== 7. Fontes oficiais e provas ==');
       const refs = await page.evaluate(() => {
-        /* Só a lista "Fonte oficial" conta: o botão ou o texto de apoio não substituem a fonte. */
-        const txt = (id) => ((document.getElementById('manual-' + id) || document).querySelector('.man-fonte') || {}).textContent || '';
         const provas = Array.from(document.querySelectorAll('.man-prova li')).map((li) => li.textContent.trim());
         const fontesVazias = Array.from(document.querySelectorAll('#manualAreas > .man-area')).filter((a) => !a.querySelector('.man-fonte li')).map((a) => a.id);
-        return { taxNoProduto: /Gestão da Floresta › Taxonomia/.test(txt('avaliacao-produto')), taxNaTax: /Gestão da Floresta › Taxonomia/.test(txt('taxonomia')), arqNaArq: /Gestão da Floresta/.test(txt('arquitetura')), provas, fontesVazias };
+        return { provas, fontesVazias };
       });
-      afirma(refs.taxNoProduto && refs.taxNaTax && refs.arqNaArq, 'Avaliação de Produto/Serviço e Taxonomia apontam Gestão da Floresta › Taxonomia; a Arquitetura aponta a Gestão da Floresta', JSON.stringify(refs).slice(0, 160));
       afirma(refs.fontesVazias.length === 0, 'toda área diz qual é a fonte oficial', refs.fontesVazias.join(', '));
       const arquivos = refs.provas.map((p) => (p.match(/[a-z0-9-]+\.js/) || [])[0]).filter(Boolean);
       const naoExistem = arquivos.filter((f) => !fs.existsSync(path.join(__dirname, f)));
@@ -132,14 +128,6 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
       console.log('\n== 8. Sem rolagem horizontal, com tudo aberto ==');
       await page.evaluate(() => document.querySelectorAll('#manualAreas > .man-area').forEach((d) => { d.open = true; }));
       afirma(await semRolagemLateral(page), 'nenhuma rolagem horizontal com todas as áreas abertas');
-
-      await page.evaluate(() => { document.querySelector('#manual-taxonomia .man-link[href="#arquitetura?arq=taxonomia"]').click(); });
-      await esperarCondicao(page, () => !document.getElementById('adminPanelTaxonomia').hidden && !document.getElementById('avaliacoesGestao').hidden, null, { descricao: 'o link levar à Taxonomia' });
-      afirma(true, '"Abrir a Taxonomia (Gestão da Floresta)" leva até a Taxonomia');
-      await abrirAbaManual(page);
-      await page.evaluate(() => { document.querySelector('#manual-arquitetura .man-link[href="#arquitetura?arq=inicio"]').click(); });
-      await esperarCondicao(page, () => !document.getElementById('adminPanelArquitetura').hidden && !!document.getElementById('avpQuestP1P16Btn'), null, { descricao: 'o link levar à Gestão' });
-      afirma(true, '"Abrir a Gestão da Floresta" leva até o início da Gestão');
 
       console.log('\n== 9. Abas do ADMIN ==');
       const abas = await page.evaluate(() => Array.from(document.querySelectorAll('.admin-tab-btn')).map((b) => b.textContent.trim()));
@@ -177,10 +165,10 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
       await ctx.close();
     }
 
-    console.log('\n== 9. "Avaliação + Configuração": #admin leva à Gestão da Floresta, sem o Manual ==');
+    console.log('\n== 9. "Avaliação + Configuração": #admin leva ao Início, sem o Manual ==');
     {
       const { ctx, page, erros, pedidosManual } = await abrir(browser, opts, ARQ);
-      await esperarCondicao(page, () => /^#arquitetura\?arq=inicio/.test(location.hash) && !!document.getElementById('avpQuestP1P16Btn'), null, { descricao: 'a Gestão da Floresta abrir para Avaliação + Configuração' });
+      await esperarCondicao(page, () => location.hash === '#home' && !document.getElementById('page-home').hidden, null, { descricao: 'o Início abrir para Avaliação + Configuração' });
       const visiveis = await page.evaluate(() => Array.from(document.querySelectorAll('.admin-tab-btn')).filter((b) => !b.hidden && b.offsetParent !== null).map((b) => b.textContent.trim()));
       afirma(visiveis.length <= 1 && !visiveis.includes('Manual'), 'nenhuma outra aba (nem Manual) para Avaliação + Configuração', visiveis.join(', ') || 'barra oculta');
       afirma(pedidosManual.length === 0, 'e o Manual não é baixado');
@@ -190,6 +178,6 @@ const semRolagemLateral = (page) => page.evaluate(() => document.documentElement
   }
 
   await browser.close();
-  console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nOK — Manual carregado só ao abrir a aba, com as quatro dimensões, as dez áreas, estados de turma coerentes, fontes e provas, sem rolagem lateral (desktop e 375 px).');
+  console.log(falhas ? '\n' + falhas + ' FALHA(S)' : '\nOK — Manual carregado só ao abrir a aba, com as quatro dimensões, as sete áreas, estados de turma coerentes, fontes e provas, sem rolagem lateral (desktop e 375 px).');
   process.exit(falhas ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

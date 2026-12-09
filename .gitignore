@@ -1,4 +1,5 @@
 database-debug.log
 firebase-debug.log
-functions/node_modules/
-functions/site/
+
+# sobra local do antigo backend (senha): nunca versionar
+backend/

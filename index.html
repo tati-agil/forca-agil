@@ -247,7 +247,6 @@ body.aguardando-auth>#bootStatus{z-index:900}
     <a href="#repositorio" data-nav-page="repositorio" class="nav-link-member" hidden>Repositório</a>
     <a href="#treinamento" data-nav-page="treinamento" class="nav-link-trein" hidden>Treinamento</a>
     <a href="#avaliacao"  data-nav-page="avaliacao"  class="nav-link-aval" hidden>Avaliar oficina</a>
-    <a href="#arquitetura" data-nav-page="avaliacoes" class="nav-link-avaliacoes" hidden>A Floresta</a>
     <a href="#minha-area" data-nav-page="minha-area" class="nav-link-member" hidden>Minha Área</a>
     <a href="#facilitador" data-nav-page="facilitador" class="nav-link-facilitador" hidden>Facilitador</a>
     <a href="#painel"      data-nav-page="painel" class="nav-link-painel" hidden>Painel</a>
@@ -1251,7 +1250,6 @@ body.aguardando-auth>#bootStatus{z-index:900}
       <span class="eyebrow" style="color:var(--gold)">Área Restrita</span>
       <h1>Painel Admin</h1>
       <p>Área de administração do FORÇA ÁGIL. As abas disponíveis e as ações permitidas dependem do perfil de acesso.</p>
-      <p class="adm-area-desc" id="adminNotaFloresta">Avaliações e Mapa e Taxonomia ficam agora em <a href="#arquitetura?arq=inicio">A FLORESTA › Gestão da Floresta</a>.</p>
     </div>
 
     <div id="adminGuard" hidden>
@@ -1720,51 +1718,6 @@ body.aguardando-auth>#bootStatus{z-index:900}
   </div>
 </div>
 
-<!-- ======================================================
-     PAGE: AVALIAÇÕES — Avaliação de Produto/Serviço (área OPERACIONAL:
-     consultar, avaliar, reavaliar). As configurações ficam no ADMIN.
-     Quem entra aqui: admin geral ou quem está em fa-avaliacao-autorizados
-     (tipo Avaliação ou Avaliação + Configuração).
-     ====================================================== -->
-<div class="page-section" id="page-avaliacoes" hidden>
-  <div class="wrap">
-    <div class="page-hero">
-      <span class="eyebrow">Força Ágil</span>
-      <h1>A Floresta</h1>
-      <p>Compreenda o que fazemos, como nos organizamos e como tudo se conecta.</p>
-    </div>
-    <section class="section">
-      <div id="avaliacoesPainel"><p class="loading-msg">Carregando avaliações…</p></div>
-      <div id="avaliacoesSquad" hidden><p class="loading-msg">Carregando avaliações de squad…</p></div>
-      <div id="avaliacoesPosicionamento" hidden><p class="loading-msg">Carregando avaliações de posicionamento…</p></div>
-      <div id="avaliacoesMapa" hidden><p class="loading-msg">Carregando o catálogo do Mapa da Floresta…</p></div>
-      <div id="avaliacoesAnalise" hidden><p class="loading-msg">Carregando…</p></div>
-      <!-- GESTÃO DA FLORESTA (#arquitetura?arq=<área>): as telas que eram de ADMIN › Avaliações e Mapa e ADMIN › Taxonomia,
-           com os mesmos módulos, ids e permissões (avaliacao-produto.js abre; quem pode: admin geral e "Avaliação +
-           Configuração"; Taxonomia e Usuários autorizados, só admin geral). As regras do banco não mudaram. -->
-      <div id="avaliacoesGestao" class="fl-gestao" hidden>
-        <div id="avaliacoesGestaoAviso" hidden></div>
-        <div class="fl-gestao-painel" id="adminPanelArquitetura" hidden>
-          <div id="adminAvaliacaoProduto">
-            <p class="loading-msg">Carregando…</p>
-          </div>
-          <div id="adminAvaliacaoSquad" hidden>
-            <p class="loading-msg">Carregando…</p>
-          </div>
-          <div id="adminEstruturas" hidden></div>
-          <div id="adminEstruturaAtual" hidden></div>
-        </div>
-        <div class="fl-gestao-painel" id="adminPanelTaxonomia" hidden>
-          <!-- sem origem registrada (entrada direta, F5): o retorno é o início da Gestão; com origem, a Taxonomia mostra o dela -->
-          <button type="button" class="avp-voltar-link" id="flTaxVoltar" hidden>← Voltar para a Gestão da Floresta</button>
-          <div id="adminTaxonomia">
-            <p class="loading-msg">Carregando a Taxonomia…</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
-</div><!-- /page-avaliacoes -->
 
 <!-- ======================================================
      PAGE: MINHA ÁREA (área do participante)
@@ -1859,40 +1812,7 @@ body.aguardando-auth>#bootStatus{z-index:900}
 <script src="forca-agil/checkin.js"></script>
 <script src="forca-agil/pedidos.js"></script>
 <script src="forca-agil/dashboard.js"></script>
-<script src="forca-agil/motor-posicionamento-nucleo.js"></script>
-<script src="forca-agil/objetos-organizacionais-nucleo.js"></script>
-<script src="forca-agil/governanca-posicionamento.js"></script>
-<script src="forca-agil/questionarios-config.js"></script>
-<script src="forca-agil/motor-arquitetura.js"></script>
-<script src="forca-agil/naturezas-arquiteturais.js"></script>
-<script src="forca-agil/identificacao-naturezas.js"></script>
-<script src="forca-agil/classificacoes.js"></script>
-<script src="forca-agil/exportacao-motores.js"></script>
-<script src="forca-agil/avaliacao-guiada.js"></script>
-<script src="forca-agil/avaliacao-produto.js"></script>
-<!-- Taxonomia (conceitos arquiteturais e organizacionais): só admin; carrega dados ao abrir a aba -->
-<script src="forca-agil/taxonomia-definicao.js"></script>
-<script src="forca-agil/taxonomia.js"></script>
-<script src="forca-agil/motor-posicionamento.js"></script>
-<script src="forca-agil/posicionamentos.js"></script>
-<script src="forca-agil/motor-squad.js"></script>
-<script src="forca-agil/avaliacao-squad.js"></script>
-<script src="forca-agil/exportacoes-posicionamento.js"></script>
-<script src="forca-agil/posicionamento-servicos.js"></script>
-<script src="forca-agil/analises-organizacionais-nucleo.js"></script>
-<script src="forca-agil/analises-organizacionais-firebase.js"></script>
-<script src="forca-agil/analises-organizacionais.js"></script>
-<script src="forca-agil/avaliacao-posicionamento.js"></script>
-<script src="forca-agil/estruturas-nucleo.js"></script>
-<script src="forca-agil/estruturas-casos-de-uso.js"></script>
-<script src="forca-agil/estruturas-firebase.js"></script>
-<script src="forca-agil/mapa-floresta-demo.js"></script>
-<script src="forca-agil/mapa-floresta.js"></script>
-<script src="forca-agil/estruturas-tela.js"></script>
-<script src="forca-agil/estrutura-atual-nucleo.js"></script>
-<script src="forca-agil/estrutura-atual-tela.js"></script>
-<script src="forca-agil/relacoes-objetos-nucleo.js"></script>
-<script src="forca-agil/relacoes-objetos.js"></script>
+<!-- 09/12/2026: os módulos de A FLORESTA saíram daqui (a Floresta vive no Portal do Mapa, pasta mapa_1211) -->
 <script src="forca-agil/aluno.js"></script>
 <script src="forca-agil/facilitador.js"></script>
 <script src="forca-agil/painel-programa.js"></script>
