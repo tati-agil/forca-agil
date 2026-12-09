@@ -18,7 +18,7 @@
     'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario', 'programa-nao-participa'];
   var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas', conflitos: 'Conflitos' };
   var ROT = { realizou: 'Realizou', inscrita: 'Inscrita', interessada: 'Interessada', 'sem-engajamento': 'Cadastrada sem engajamento', 'sem-cadastro': 'Sem cadastro' };
-  var COR = { realizou: '#7ee2a8', inscrita: '#7af0e8', interessada: '#5aa0ee', 'sem-engajamento': '#f5b041', 'sem-cadastro': '#e5484d' };
+  var COR = { realizou: '#7ee2a8', inscrita: '#4a90f0', interessada: '#b58cff', 'sem-engajamento': '#f5b041', 'sem-cadastro': '#e5484d' };
   var FATOR = { capacidade: 'Capacidade insuficiente', mobilizacao: 'Mobilização insuficiente', calendario: 'Calendário insuficiente' };
   var NOMEG = { tecnicos: 'técnicos', gestores: 'gestores', diretores: 'diretores', assessores: 'assessores' };
   var PUBS = { todos: 'Todos', tecnicos: 'Técnicos', gestores: 'Gestores', diretores: 'Diretores', assessores: 'Assessores' };
