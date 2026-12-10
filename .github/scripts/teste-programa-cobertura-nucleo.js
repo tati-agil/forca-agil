@@ -394,7 +394,7 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   const por = (t) => c.conflitos.filter((x) => x.tipo === t);
   ok('CF1 inscrita fora da base: um conflito, com o nome do registro e a turma', por('fora-da-base').length === 1 && por('fora-da-base')[0].nome === 'FORA DA BASE' && por('fora-da-base')[0].turma === 'C', por('fora-da-base'));
   ok('CF2 facilitador inscrito: um conflito (e não aparece como fora da base)', por('facilitador-inscrito').length === 1 && por('facilitador-inscrito')[0].pessoa === k(S), por('facilitador-inscrito'));
-  ok('CF3 faltou e saiu: um conflito na turma da falta, dizendo onde a pessoa está hoje', por('faltou-e-saiu').length === 1 && por('faltou-e-saiu')[0].turma === 'A' && /inscrita em C/.test(por('faltou-e-saiu')[0].detalhe), por('faltou-e-saiu'));
+  ok('CF3 faltou e saiu da turma depois: não é conflito (decisão da dona, 09/12/2026)', por('faltou-e-saiu').length === 0, por('faltou-e-saiu'));
   ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
   ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
   ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);

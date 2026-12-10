@@ -778,7 +778,6 @@
   var TIPOS_CONFLITO = [
     ['fora-da-base', 'Inscritas fora da base', 'Ocupam uma turma do programa, mas o e-mail não está na planilha da base oficial: não contam na meta. Confira se deveriam estar na base (importar versão nova) ou se ficam de fora.'],
     ['facilitador-inscrito', 'Facilitadores inscritos em turma', 'Estão na lista de facilitadores (fora do público) e também ocupam uma turma. A inscrição não conta para nada no painel.'],
-    ['faltou-e-saiu', 'Faltaram e saíram da turma depois', 'Estavam inscritas no encontro, faltaram e foram tiradas da turma depois. A falta fica no histórico; veja onde a pessoa está hoje.'],
     ['nao-vai-inscrita', '"Não vai fazer" e inscritas', 'Indicadas como "não vai fazer", mas inscritas numa turma: retire a indicação (se vai fazer) ou a inscrição (se não vai).'],
     ['nao-vai-fez', '"Não vai fazer" e já fizeram', 'Indicadas como "não vai fazer", mas já realizaram (contam como realizou). Retire a indicação para limpar a lista.']
   ];
