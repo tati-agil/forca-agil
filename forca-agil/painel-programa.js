@@ -817,12 +817,15 @@
     var ina0 = Number(a.comp.situacaoInativa) || 0, car0 = Number(a.comp.cargoIncompativel) || 0, ina = c.situacaoInativa || 0, car = c.cargoIncompativel || 0;
     var quem = [cmp.entraram.length ? 'Entraram: ' + cmp.entraram.join(', ') + '.' : '', cmp.sairam.length ? 'Saíram: ' + cmp.sairam.join(', ') + '.' : ''].filter(Boolean).join(' ');
     var nA = cmp.niveisAntes, nB = cmp.niveisAgora;
+    var quemNivel = function (n) { var m = cmp.maisNivel[n], s = cmp.menosNivel[n]; return [m.length ? 'Entraram: ' + m.join(', ') + '.' : '', s.length ? 'Saíram: ' + s.join(', ') + '.' : ''].filter(Boolean).join(' '); };
+    var sinal = function (d) { return (d > 0 ? '+' : '−') + Math.abs(d); };
+    var partes = [['base', cmp.agora - cmp.antes], ['cargo não compatível', car - car0], ['situação não ativa', ina - ina0]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sinal(x[1]); });
     return [
-      { k: 'total', rot: 'Total de pessoas', antes: cmp.antes + car0 + ina0, agora: cmp.agora + car + ina, expl: 'Base + cargo não compatível + situação não ativa.', forte: true },
+      { k: 'total', rot: 'Total de pessoas', antes: cmp.antes + car0 + ina0, agora: cmp.agora + car + ina, expl: 'Base + cargo não compatível + situação não ativa.' + (partes.length ? ' Mudou: ' + partes.join(', ') + '.' : ''), forte: true },
       { k: 'base', rot: 'Base (público)', antes: cmp.antes, agora: cmp.agora, expl: quem },
-      { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true },
-      { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true },
-      nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true } : null,
+      { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true, expl: quemNivel('tecnicos') }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true, expl: quemNivel('gestores') },
+      { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true, expl: quemNivel('diretores') }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true, expl: quemNivel('assessores') },
+      nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true, expl: quemNivel('semNivel') } : null,
       { k: 'cargo', rot: 'Cargo não compatível', antes: car0, agora: car, expl: 'Fora do público: conselheiros, estagiários, aprendizes.' },
       { k: 'inativas', rot: 'Situação não ativa', antes: ina0, agora: ina, expl: 'Fora do público: afastados e extraquadro.' },
       { k: 'nao-vai', rot: 'Não vão fazer', antes: a.naoVai, agora: naoVao.length, expl: (naoVao.length ? naoVao.join(', ') + '. ' : '') + 'Já contadas na base: não mudam o total.' },
