@@ -564,9 +564,32 @@
          facilitador-inscrito está na lista de facilitadores e ocupa uma turma do programa;
          nao-vai-fez          indicada como "não vai fazer" e realizou;
          nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma.
+         outro-email          cadastro fora da base com o MESMO nome de alguém da base (e-mail diferente): o que ela faz por ele
+                              não conta. Substitui o fora-da-base da mesma pessoa, para não listar duas vezes;
+         area-diferente       área do cadastro ≠ gerência e ≠ diretoria da base (o mesmo critério de cadastroXBase);
+         nome-diferente       nome do cadastro ≠ nome da base (sem contar acento, maiúscula e espaço sobrando).
+       (09/12/2026, pedido da dona) Conta bloqueada não entra em outro-email.
        Quem faltou e saiu da turma depois NÃO é conflito (decisão da dona, 09/12/2026): a falta segue no histórico. */
     var rotTurma = {}; listaT.forEach(function (t) { rotTurma[t.key] = t; });
     var conflitos = [];
+    var normNome = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); };
+    var baseC = base || {}, porNomeBase = {}, outroEmail = {};
+    Object.keys(baseC).forEach(function (k) { var n = normNome((baseC[k] || {}).nome); if (n) (porNomeBase[n] = porNomeBase[n] || []).push(k); });
+    Object.keys(users).forEach(function (k) {
+      var u = users[k] || {}, b = baseC[k];
+      if (!b) {
+        var iguais = (!u.blocked && !facil[k] && porNomeBase[normNome(u.name)]) || [];
+        if (!iguais.length) return;
+        outroEmail[k] = true;
+        conflitos.push({ id: 'outro-email|' + k, tipo: 'outro-email', pessoa: k, nome: String(u.name).trim(), email: u.email || k, turma: '', data: '',
+          detalhe: 'na planilha: ' + iguais.map(function (x) { return (baseC[x] || {}).email || x; }).join(', ') + (iguais.some(function (x) { return users[x]; }) ? ' (esse também tem cadastro)' : '') });
+      } else if (normNome(u.name) && normNome(b.nome) && normNome(u.name) !== normNome(b.nome)) {
+        conflitos.push({ id: 'nome-diferente|' + k, tipo: 'nome-diferente', pessoa: k, nome: String(b.nome).trim(), email: b.email || u.email || k, turma: '', data: '', detalhe: 'no cadastro: ' + String(u.name).trim() + ' · na planilha: ' + String(b.nome).trim() });
+      }
+    });
+    cadastroXBase(users, baseC).divergentes.forEach(function (d) {
+      conflitos.push({ id: 'area-diferente|' + d.k, tipo: 'area-diferente', pessoa: d.k, nome: d.nome, email: d.email, turma: '', data: '', detalhe: 'no cadastro: ' + d.cadastro + ' · na planilha: ' + [d.gerencia, d.diretoria].filter(Boolean).join(' / ') });
+    });
     listaT.forEach(function (t) {
       if (t.cancelada) return;
       var reg = interesse[t.key] || {};
@@ -574,7 +597,7 @@
         var r = reg[k]; if (!registroAtivo(r)) return;
         var nome = (base && base[k] && base[k].nome) || r.name || r.email || k, sit = confirmada(r) ? 'inscrita' : 'interessada';
         if (facil[k]) conflitos.push({ id: 'facilitador-inscrito|' + t.key + '|' + k, tipo: 'facilitador-inscrito', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma' });
-        else if (!(base && base[k])) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
+        else if (!(base && base[k]) && !outroEmail[k]) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
       });
     });
     pessoas.forEach(function (p) {
@@ -667,7 +690,7 @@
     Object.keys(pessoas).forEach(function (k) {
       var p = pessoas[k] || {}, u = users[k]; out.naBase++; if (!u) return; out.comCadastro++;
       var a = norm(u.area), g = norm(p.gerencia), d = norm(p.diretoria);
-      var item = { nome: String(p.nome || u.name || '').trim(), email: p.email || u.email || '', cadastro: a, gerencia: g, diretoria: d };
+      var item = { k: k, nome: String(p.nome || u.name || '').trim(), email: p.email || u.email || '', cadastro: a, gerencia: g, diretoria: d };
       if (!a) { out.semArea.push(item); return; }
       if (a === g || a === d) { out.coincidem++; return; }
       out.divergentes.push(item);

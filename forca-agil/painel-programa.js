@@ -777,6 +777,9 @@
      só para o admin geral (convidados não leem o nó) e uma vez por leitura do painel. */
   var TIPOS_CONFLITO = [
     ['fora-da-base', 'Inscritas fora da base', 'Ocupam uma turma do programa, mas o e-mail não está na planilha da base oficial: não contam na meta. Confira se deveriam estar na base (importar versão nova) ou se ficam de fora.'],
+    ['outro-email', 'Mesma pessoa com outro e-mail', 'O nome do cadastro é igual ao de alguém da planilha, mas o e-mail é diferente: o que ela faz por esse cadastro não conta. Confira se é a mesma pessoa e corrija o e-mail em ADMIN › Cadastrados.'],
+    ['area-diferente', 'Área diferente da planilha', 'A área do cadastro não é a gerência nem a diretoria da planilha (o painel usa a da planilha). Corrija em ADMIN › Cadastrados ou importe a planilha corrigida.'],
+    ['nome-diferente', 'Nome diferente da planilha', 'O e-mail é o mesmo, mas o nome está escrito de outro jeito. Não muda as contas. Corrija em ADMIN › Cadastrados ou importe a planilha corrigida.'],
     ['facilitador-inscrito', 'Facilitadores inscritos em turma', 'Estão na lista de facilitadores (fora do público) e também ocupam uma turma. A inscrição não conta para nada no painel.'],
     ['nao-vai-inscrita', '"Não vai fazer" e inscritas', 'Indicadas como "não vai fazer", mas inscritas numa turma: retire a indicação (se vai fazer) ou a inscrição (se não vai).'],
     ['nao-vai-fez', '"Não vai fazer" e já fizeram', 'Indicadas como "não vai fazer", mas já realizaram (contam como realizou). Retire a indicação para limpar a lista.']

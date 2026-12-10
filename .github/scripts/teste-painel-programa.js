@@ -457,11 +457,17 @@ async function rodada(browser, rotulo, ctxOpts) {
   {
     const dbc = banco(), kf = 'fora_previ_com_br', idc = 'fora-da-base|tf|' + kf;
     dbc['turmas-interesse'].tf[kf] = { name: 'FORA DA BASE', email: 'fora@previ.com.br', area: 'X', status: 'interessado', removed: false, date: '2026-11-01T10:00:00.000Z' };
+    { /* 09/12: cadastro × planilha — nome, área e a mesma pessoa com outro e-mail */
+      const alvo = dbc['programa-publico-alvo'], ps = alvo.versoes[alvo.vigente].pessoas, [k1, k2] = Object.keys(ps), U = dbc['fa-users'];
+      U[k1] = Object.assign({}, U[k1], { name: 'NOME ESCRITO ERRADO', email: ps[k1].email, area: 'OUTRA' });
+      U.outro_mail_previ_com_br = { name: ps[k2].nome, email: 'outro_mail@previ.com.br', area: 'X' }; }
     const y = await abrir(browser, ctxOpts, { db: dbc, user: user(ADM) }, '#painel?v=conflitos');
     await y.page.waitForSelector('[data-pnl="conflitos"] [data-pnl-cf]', { timeout: 15000 });
     const sel = '[data-pnl-cf="' + idc + '"]';
     const item = await texto(y.page, sel);
     ok('CF1 Conflitos: quem ocupa a turma fora da base aparece no grupo certo, com o nome e a turma', !!item && /FORA DA BASE/.test(item) && /Turma F/.test(item) && !!(await y.page.$('[data-pnl-cf-tipo="fora-da-base"] ' + sel)), item);
+    const novos = await y.page.$$eval('[data-pnl-cf-tipo]', (l) => l.map((e) => e.getAttribute('data-pnl-cf-tipo')));
+    ok('CF8 Conflitos: grupos nome diferente, área diferente e mesma pessoa com outro e-mail', ['nome-diferente', 'area-diferente', 'outro-email'].every((t) => novos.includes(t)), novos);
     const abertos0 = await texto(y.page, '[data-pnl="conflitos-abertos"]');
     await y.page.click(sel + ' [data-pnl-cf-acao="aceito"]'); await y.page.click(sel + ' [data-pnl-cf-ok]');
     ok('CF2 "Vai ficar assim" sem nota: pede o porquê e não grava', /por que/i.test(await texto(y.page, sel + ' [data-pnl-cf-msg]')) && await y.page.evaluate(() => !(window.__CFG.db['programa-conflitos'] || {})['fora-da-base|tf|fora_previ_com_br']));

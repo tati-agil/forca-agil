@@ -398,6 +398,19 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
   ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
   ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);
+  /* cadastro × planilha (09/12/2026): nome, área e mesma pessoa com outro e-mail */
+  const montar = (extra) => cenario((E) => {
+    E.base.pessoas[k(P1)] = Object.assign({}, E.base.pessoas[k(P1)], { nome: 'MARIA JOSÉ  DA SILVA', email: P1, gerencia: 'GERX', diretoria: 'DIRX' });
+    E.users[k(P1)] = { name: 'Maria Jose da Silva', email: P1, area: 'dirx' };
+    if (extra) extra(E);
+  });
+  const tipos = (E, t) => calc(E).conflitos.filter((x) => x.tipo === t);
+  ok('CF7 acento, maiúscula, espaço sobrando e área = diretoria não são conflito', calc(montar()).conflitos.length === 0, calc(montar()).conflitos);
+  { const E = montar((E) => { E.users[k(P1)].name = 'MARIA JOZE DA SILVA'; E.users[k(P1)].area = 'OUTRA'; }), nd = tipos(E, 'nome-diferente'), ad = tipos(E, 'area-diferente');
+    ok('CF8 nome diferente e área diferente: um de cada, com os dois valores e id fixo', nd.length === 1 && nd[0].id === 'nome-diferente|' + k(P1) && /MARIA JOZE/.test(nd[0].detalhe) && /MARIA JOSÉ/.test(nd[0].detalhe) && ad.length === 1 && ad[0].id === 'area-diferente|' + k(P1) && /OUTRA/.test(ad[0].detalhe) && /GERX/.test(ad[0].detalhe), [nd, ad]); }
+  { const e2 = 'mariaj@previ.com.br', E = montar((E) => { E.users[k(e2)] = { name: 'MARIA JOSE DA SILVA', email: e2, area: 'GERX' }; reg(E, 'c', e2, Object.assign({ name: 'MARIA JOSE DA SILVA', email: e2 }, INS)); }), oe = tipos(E, 'outro-email');
+    ok('CF9 mesmo nome com outro e-mail: um conflito com o e-mail da planilha, sem repetir em "fora da base"', oe.length === 1 && oe[0].pessoa === k(e2) && oe[0].detalhe.includes(P1) && tipos(E, 'fora-da-base').length === 0, calc(E).conflitos);
+    E.users[k(e2)].blocked = true; ok('CF10 conta bloqueada não entra em "outro e-mail"', tipos(E, 'outro-email').length === 0); }
 }
 
 console.log('\n' + oks + ' ok, ' + falhas + ' falha(s)');
