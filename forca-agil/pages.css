@@ -3641,12 +3641,9 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
 .pnla-campo { display: flex; flex-direction: column; gap: 4px; font-size: var(--arq-fs-aux); color: var(--ink); min-width: 0; }
 .pnla-campo--largo { margin-bottom: 14px; }
 .pnla-campo small, .pnla-eventos small { color: var(--ink-3); font-size: var(--arq-fs-meta); }
-.pnla-eventos, .pnla-fmt { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; min-width: 0; }
-.pnla-eventos legend, .pnla-fmt legend { font-family: var(--font-head); font-weight: 600; font-size: var(--arq-fs-aux); color: var(--ink-2); padding: 0 6px; }
+.pnla-eventos { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; min-width: 0; }
+.pnla-eventos legend { font-family: var(--font-head); font-weight: 600; font-size: var(--arq-fs-aux); color: var(--ink-2); padding: 0 6px; }
 .pnla-check { display: flex; gap: 8px; align-items: center; font-size: var(--arq-fs-aux); margin: 4px 0; }
-.pnla-fmts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.pnla-fmt label { display: inline-flex; flex-direction: column; gap: 3px; font-size: var(--arq-fs-meta); color: var(--ink-2); margin: 4px 10px 4px 0; }
-.pnla-fmt input { width: 110px; }
 .pnla-msg { font-size: var(--arq-fs-aux); margin: 8px 0 0; min-height: 1em; }
 /* sugestões de pessoas cadastradas no campo de convidado (mesmo visual da busca de "Adicionar Participante") */
 .pnla-sug { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-2); }

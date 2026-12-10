@@ -5,7 +5,7 @@
    programa-config-auditoria; teste-rules-programa-painel.js):
      1. Convidados: quem vê o painel além do admin geral (só consulta).
      2. Configuração: data-limite, eventos do programa, facilitadores fora do público, antecedência, limites de turmas
-        simultâneas e formato de turma nova — cada alteração vai para a auditoria (só acréscimo).
+        simultâneas — cada alteração vai para a auditoria (só acréscimo).
      3. Dias sem expediente: o calendário útil do painel.
      4. Base oficial: importação da planilha com PRÉVIA e confirmação; cada importação é uma versão nova (a anterior fica).
      5. Não vão fazer: pessoas da base que não vão fazer o programa e o motivo (programa-nao-participa, só a marca, que o
@@ -15,7 +15,6 @@
 (function () {
   'use strict';
   var NUC = window.faProgramaCobertura;
-  var GR = { tecnicos: 'Técnicos', gestores: 'Gestores' };
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sessao() { return window.faAuth && window.faAuth.getSession(); }
@@ -135,13 +134,8 @@
   function desenharConfig(el, cfg, eventos, totalBase) {
     (function () {
       var evs = Object.keys(eventos).sort(function (a, b) { return (eventos[a].order || 0) - (eventos[b].order || 0); });
-      var lim = cfg.limiteParalelo || {}, fmt = cfg.formatos || {}, comp = cfg.composicao || {}, fac = cfg.facilitacao || {};
+      var lim = cfg.limiteParalelo || {}, comp = cfg.composicao || {}, fac = cfg.facilitacao || {};
       var facil = Object.keys(cfg.facilitadores || {}).map(function (k) { return cfg.facilitadores[k]; }).join('\n');
-      var campoFmt = function (g) { var f = fmt[g] || {}; return '<fieldset class="pnla-fmt"><legend>Turma nova de ' + GR[g].toLowerCase() + '</legend>' +
-        '<label>Encontros<input type="number" min="1" max="20" step="1" data-pnla-fmt="' + g + '" data-pnla-campo="encontros" value="' + esc(f.encontros || '') + '" /></label>' +
-        '<label>Início<input type="time" data-pnla-fmt="' + g + '" data-pnla-campo="horarioInicio" value="' + esc(f.horarioInicio || '') + '" /></label>' +
-        '<label>Término<input type="time" data-pnla-fmt="' + g + '" data-pnla-campo="horarioFim" value="' + esc(f.horarioFim || '') + '" /></label>' +
-        '<label>Vagas<input type="number" min="1" max="500" step="1" data-pnla-fmt="' + g + '" data-pnla-campo="vagas" value="' + esc(f.vagas || '') + '" /></label></fieldset>'; };
       var h = '<h4>Configuração do programa</h4>' + (cfg.atualizadoEm ? '<p class="pnla-ajuda">Última alteração: ' + quando(cfg.atualizadoEm) + ' · ' + esc(cfg.atualizadoPor || '') + '</p>' : '<p class="pnla-ajuda">Ainda não configurado: o painel avisa o que falta.</p>') +
         '<div class="pnla-campos">' +
         '<label class="pnla-campo"><span>Data-limite da meta</span><input type="date" id="pnlaPrazo" value="' + esc(cfg.prazo || '') + '" /><small>Até quando 100% do público precisa ter realizado. Turmas que terminam depois não contam na viabilidade.</small></label>' +
@@ -165,8 +159,6 @@
         '<label class="pnla-campo"><span>Margem (dentro do público)</span><input type="number" id="pnlaMargem" min="0" step="1" value="' + esc(cfg.margem == null ? '' : cfg.margem) + '" /><small>Quantas pessoas do público podem não realizar sem comprometer a meta. Meta = público − margem.</small></label>' +
         '<label class="pnla-campo"><span>Ocupação esperada das turmas (%)</span><input type="number" id="pnlaOcupacao" min="1" max="100" step="1" value="' + esc(cfg.ocupacaoEsperada == null ? '' : cfg.ocupacaoEsperada) + '" /><small>Opcional. Cenário realista ao lado do máximo: de quem tem lugar nas turmas, quantos % realizam (nas turmas já feitas: realizados ÷ vagas). Em branco = sem cenário realista.</small></label>' +
         '</div><p class="pnla-ajuda" id="pnlaCompConta" aria-live="polite"></p><small>A conta precisa fechar: total = situação não ativa + cargo não compatível + público da base vigente' + (totalBase ? ' (' + totalBase + ')' : ' (nenhuma base importada)') + '.</small></fieldset>' +
-        '<p class="pnla-ajuda">Formato de turma extra (opcional): deixe em branco para usar o da turma mais recente de cada público. Os encontros são simulados em dias úteis seguidos.</p>' +
-        '<div class="pnla-fmts">' + campoFmt('tecnicos') + campoFmt('gestores') + '</div>' +
         '<label class="pnla-campo pnla-campo--largo"><span>Motivo da alteração (opcional, fica na auditoria)</span><input type="text" id="pnlaMotivo" maxlength="500" /></label>' +
         '<button type="button" class="btn btn--primary" id="pnlaSalvarCfg">Salvar configuração</button><p id="pnlaCfgMsg" class="pnla-msg"></p>' +
         '<details class="pnla-aud"><summary>Histórico de alterações</summary><div id="pnlaAud"><p class="loading-msg">Carregando…</p></div></details>';
@@ -198,15 +190,6 @@
     var facil = {}, invalidos = [];
     String($('pnlaFacil').value || '').split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean).forEach(function (e) { if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) facil[NUC.emailKey(e)] = e; else invalidos.push(e); });
     if (invalidos.length) erros.push('os e-mails de facilitadores (' + invalidos.join(', ') + ')');
-    var formatos = {};
-    ['tecnicos', 'gestores'].forEach(function (g) {
-      var v = {}; document.querySelectorAll('#pnlaConfig [data-pnla-fmt="' + g + '"]').forEach(function (i) { v[i.getAttribute('data-pnla-campo')] = i.value; });
-      var preenchidos = Object.keys(v).filter(function (k) { return v[k] !== ''; }).length;
-      if (!preenchidos) return;
-      var enc = int(v.encontros, 1, 20), vag = int(v.vagas, 1, 500);
-      if (preenchidos < 4 || enc === null || vag === null || !/^\d{2}:\d{2}$/.test(v.horarioInicio) || !/^\d{2}:\d{2}$/.test(v.horarioFim) || v.horarioFim <= v.horarioInicio) { erros.push('o formato de turma de ' + GR[g].toLowerCase() + ' (preencha os quatro campos, término depois do início)'); return; }
-      formatos[g] = { encontros: enc, horarioInicio: v.horarioInicio, horarioFim: v.horarioFim, vagas: vag };
-    });
     var compT = $('pnlaCompTotal').value, compI = $('pnlaCompInativa').value, compC = $('pnlaCompCargo').value, margemV = $('pnlaMargem').value, composicao = null, margemN = null, ocupV = $('pnlaOcupacao').value, ocupN = null;
     if (compT !== '' || compI !== '' || compC !== '') {
       var ct = int(compT, 1, 1000000), ci = compI === '' ? 0 : int(compI, 0, 1000000), cc = compC === '' ? 0 : int(compC, 0, 1000000);
@@ -217,7 +200,7 @@
     if (erros.length) { msg(m, 'Confira: ' + erros.join('; ') + '. Nada foi gravado.', true); return; }
     var novo = { prazo: prazo, eventos: evSel, antecedenciaDiasUteis: antN, limiteParalelo: { tecnicos: lt, gestores: lg }, atualizadoEm: TS(), atualizadoPor: eu() };
     if (Object.keys(facil).length) novo.facilitadores = facil;
-    if (Object.keys(formatos).length) novo.formatos = formatos;
+    if (atual.formatos) novo.formatos = atual.formatos;   /* sem campo na tela desde 10/12 (o painel usa o formato da turma mais recente); um valor já gravado é preservado */
     if (composicao) novo.composicao = composicao;
     if (margemN !== null) novo.margem = margemN;
     if (ocupN !== null) novo.ocupacaoEsperada = ocupN;
