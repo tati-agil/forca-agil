@@ -219,7 +219,7 @@
           var pres = t.dias.filter(function (dd) { return ck[dd] && ck[dd][p.k]; }).length, sem = t.diasSemRegistro.filter(function (dd) { return !(ck[dd] && ck[dd][p.k]); }).length;
           var minimo = Math.round(pres / t.dias.length * 1000) / 10, maximo = Math.round((pres + sem) / t.dias.length * 1000) / 10;
           if (minimo >= t.pctMin) { t.realizados++; p.realizacoes.push(t.key); /* pessoas da base que realizaram NESTA turma (mesma regra do realizado) */ if (!p.realizou || t.conclusao < p.realizou.data) p.realizou = { turma: t.key, data: t.conclusao }; if (!registroAtivo(r)) p.realizouComRemocao = true; }
-          else if (maximo < t.pctMin) { p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' }); if (registroAtivo(r)) t.faltaram++; else { t.faltaramSairam++; (p.saiuDepois = p.saiuDepois || []).push(t.key); } }
+          else if (maximo < t.pctMin) { p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' }); if (registroAtivo(r)) t.faltaram++; else t.faltaramSairam++; }
           else { p.naoVerificavel.push(t.key); t.naoVerificaveis++; }
           return;
         }
@@ -562,9 +562,9 @@
        id fixo (tipo|turma|pessoa), para a marcação continuar valendo entre leituras. Nada aqui muda as contas do painel.
          fora-da-base         ocupa uma turma do programa, mas não está na base oficial (nem é facilitador);
          facilitador-inscrito está na lista de facilitadores e ocupa uma turma do programa;
-         faltou-e-saiu        estava inscrita no encontro, faltou e saiu da turma depois (a falta fica no histórico);
          nao-vai-fez          indicada como "não vai fazer" e realizou;
-         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma. */
+         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma.
+       Quem faltou e saiu da turma depois NÃO é conflito (decisão da dona, 09/12/2026): a falta segue no histórico. */
     var rotTurma = {}; listaT.forEach(function (t) { rotTurma[t.key] = t; });
     var conflitos = [];
     listaT.forEach(function (t) {
@@ -579,11 +579,6 @@
     });
     pessoas.forEach(function (p) {
       var b = (base || {})[p.k] || {}, nome = b.nome || p.email || p.k;
-      var hoje = p.situacao === 'realizou' ? 'realizou em ' + ((rotTurma[p.realizou.turma] || {}).label || p.realizou.turma) : p.situacao === 'inscrita' ? 'inscrita em ' + p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', ') : p.situacao === 'interessada' ? 'interessada' : 'sem turma';
-      (p.saiuDepois || []).forEach(function (tk) {
-        var t = rotTurma[tk] || {};
-        conflitos.push({ id: 'faltou-e-saiu|' + tk + '|' + p.k, tipo: 'faltou-e-saiu', pessoa: p.k, nome: nome, email: p.email, turma: t.label || tk, data: t.primeiro || '', detalhe: 'hoje: ' + hoje });
-      });
       if (naoVai[p.k] && p.situacao === 'realizou') conflitos.push({ id: 'nao-vai-fez|' + p.k, tipo: 'nao-vai-fez', pessoa: p.k, nome: nome, email: p.email, turma: (rotTurma[p.realizou.turma] || {}).label || '', data: p.realizou.data, detalhe: 'indicada como "não vai fazer" e realizou' });
       else if (naoVai[p.k] && p.inscricoes.length) conflitos.push({ id: 'nao-vai-inscrita|' + p.k, tipo: 'nao-vai-inscrita', pessoa: p.k, nome: nome, email: p.email, turma: p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', '), data: (rotTurma[p.inscricoes[0]] || {}).primeiro || '', detalhe: 'indicada como "não vai fazer" e inscrita' });
     });
