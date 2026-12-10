@@ -178,17 +178,18 @@
   function contaBase(r) {
     var d = r.divisaoBase; if (!d) return '';
     var li = function (sinal, rot, v, k, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span><b' + (k ? ' data-pnl="' + k + '"' : '') + '>' + v + '</b></li>'; };
-    var s = d.naoFezPorSit || {};
+    var f = r.faltam || {};   /* as mesmas categorias da Mobilização */
     return '<div class="pnl-conta" data-pnl="divisao-base"><p class="pnl-conta-tit">Quem está na planilha (base oficial)</p><ul>' +
       li('', 'Total da planilha', d.total, 'base-total', 'pnl-conta-tot') +
       li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez') +
       li('+', 'Facilitadores', d.facilitadores, 'base-facilitadores') +
       li('+', 'Não vai fazer <small>(indicado com motivo)</small>', d.naoVai, 'base-nao-vai') +
       li('+', 'Ainda não fez', d.naoFez, 'base-nao-fez') +
-      li('', 'inscritas numa turma', s.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
-      li('', 'interessadas', s.interessada || 0, 'base-nf-interessada', 'pnl-conta-sub') +
-      li('', 'cadastradas sem engajamento', s['sem-engajamento'] || 0, 'base-nf-sem-engajamento', 'pnl-conta-sub') +
-      li('', 'sem cadastro no site', s['sem-cadastro'] || 0, 'base-nf-sem-cadastro', 'pnl-conta-sub') +
+      li('', 'já inscritas numa turma', f.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
+      li('', 'interessadas, sem inscrição', f.interessada || 0, 'base-nf-interessada', 'pnl-conta-sub') +
+      li('', 'faltaram e não se inscreveram de novo', f.faltou || 0, 'base-nf-faltou', 'pnl-conta-sub') +
+      li('', 'com cadastro, sem inscrição', f['sem-inscricao'] || 0, 'base-nf-sem-inscricao', 'pnl-conta-sub') +
+      li('', 'sem cadastro no site', f['sem-cadastro'] || 0, 'base-nf-sem-cadastro', 'pnl-conta-sub') +
       '</ul></div>';
   }
   function executiva(r) {
@@ -239,10 +240,12 @@
   }
 
   /* ---------- consultas ---------- */
+  /* Realizou e quem ainda não fez, nas mesmas categorias da lista abaixo dela (cada pessoa uma vez; a soma é o público) */
   function barraSituacoes(r) {
+    var f = r.faltam, partes = [['Realizou', r.realizou, COR.realizou], ['Já inscrita', f.inscrita, COR.inscrita], ['Precisa ser chamada', f.chamar, COR['sem-cadastro']], ['Não vai fazer', f['nao-vai'], '#8a94a8']];
     var s = '<div class="pnl-barra" role="img" aria-label="Situação das ' + r.N + ' pessoas">';
-    Object.keys(ROT).forEach(function (k) { if (r.porSit[k]) s += '<span style="width:' + (r.porSit[k] / r.N * 100) + '%;background:' + COR[k] + '"></span>'; });
-    s += '</div><div class="pnl-leg">'; Object.keys(ROT).forEach(function (k) { s += '<span><i style="background:' + COR[k] + '"></i>' + ROT[k] + ' <b>' + r.porSit[k] + '</b></span>'; });
+    partes.forEach(function (x) { if (x[1]) s += '<span style="width:' + (x[1] / r.N * 100) + '%;background:' + x[2] + '"></span>'; });
+    s += '</div><div class="pnl-leg" data-pnl="mob-legenda">'; partes.forEach(function (x) { if (x[1]) s += '<span><i style="background:' + x[2] + '"></i>' + x[0] + ' <b>' + x[1] + '</b></span>'; });
     return s + '</div>';
   }
   function bloco(titulo, valor, texto, chave, extra) { return '<div class="pnl-bloco"' + (chave ? ' data-pnl="' + chave + '"' : '') + '><h3>' + esc(titulo) + '</h3><div class="pnl-v">' + valor + '</div><p>' + esc(texto) + '</p>' + (extra || '') + '</div>'; }
@@ -365,12 +368,13 @@
     var so = function (f) { return doRecorte.filter(f).map(linha); };
     return [
       ['Todas', so(function () { return true; })],
-      ['Sem cadastro', so(function (p) { return p.situacao === 'sem-cadastro'; })],
-      ['Cadastradas sem engajamento', so(function (p) { return p.situacao === 'sem-engajamento'; })],
-      ['Interessadas sem inscrição', so(function (p) { return p.situacao === 'interessada'; })],
-      ['Inscritas, ainda não realizaram', so(function (p) { return p.situacao === 'inscrita'; })],
+      [MOB.inscrita, so(daFalta('inscrita'))],
+      [MOB.interessada, so(daFalta('interessada'))],
+      [MOB.faltou, so(daFalta('faltou'))],
+      [MOB['sem-inscricao'], so(daFalta('sem-inscricao'))],
+      [MOB['sem-cadastro'], so(daFalta('sem-cadastro'))],
+      [MOB['nao-vai'], so(daFalta('nao-vai'))],
       ['Realizaram', so(function (p) { return p.situacao === 'realizou'; })],
-      ['Faltaram e seguem pendentes', so(function (p) { return p.faltouPendente; })],
       ['Com ausência (histórico)', so(function (p) { return !!p.ausencias; })]
     ].map(function (a) { return { nome: a[0], cab: cab, linhas: a[1] }; }).concat(
       /* 02/12: aba dos facilitadores (fora do público; somam no total de treinados) — só no arquivo de todos os públicos */
@@ -544,14 +548,11 @@
     return h;
   }
   /* Mobilização: cada número leva às pessoas dele (só admin geral, como a exportação; convidados ficam com os números).
-     Os mesmos critérios das abas da exportação, para a lista e o Excel nunca divergirem. */
-  var MOB = {
-    'sem-cadastro': ['Sem cadastro', function (p) { return p.situacao === 'sem-cadastro'; }],
-    'sem-engajamento': ['Cadastradas sem engajamento', function (p) { return p.situacao === 'sem-engajamento'; }],
-    interessada: ['Interessadas sem inscrição', function (p) { return p.situacao === 'interessada'; }],
-    inscrita: ['Inscritas, ainda não realizaram', function (p) { return p.situacao === 'inscrita'; }],
-    faltou: ['Faltaram e seguem pendentes', function (p) { return p.faltouPendente; }]
-  };
+     As categorias são as de "quem ainda não fez" do núcleo (r.faltam, lista[i].falta): cada pessoa em UMA só. Os nomes são
+     também os das abas da exportação, para a lista e o Excel nunca divergirem. */
+  var MOB = { inscrita: 'Já inscritas', interessada: 'Interessadas sem inscrição', faltou: 'Faltaram, sem nova inscrição',
+    'sem-inscricao': 'Com cadastro, sem inscrição', 'sem-cadastro': 'Sem cadastro', 'nao-vai': 'Não vão fazer' };
+  function daFalta(cat) { return function (p) { return p.falta === cat; }; }
   function verPessoas(cat, n) {
     return podeExportar() && n ? '<button type="button" class="pnl-ver-pessoas" data-pnl-ver="' + cat + '" aria-expanded="false" aria-controls="pnlMobLista">' + (n === 1 ? 'Ver a pessoa' : 'Ver as ' + n + ' pessoas') + ' <span aria-hidden="true">▸</span></button>' : '';
   }
@@ -565,7 +566,7 @@
     }).join('');
   }
   function listaMob(cat) {
-    var r = st.r, m = MOB[cat]; if (!r || !r.lista || !m || !podeExportar()) return '';
+    var r = st.r, m = MOB[cat] && [MOB[cat], daFalta(cat)]; if (!r || !r.lista || !m || !podeExportar()) return '';
     /* Agrupada por diretoria (um título por grupo), nomes em ordem alfabética dentro dela; o filtro Diretoria mostra um
        grupo só (só esconde; a lista e a contagem vêm do mesmo cálculo). */
     var nomeDe = function (p) { return p.nome || p.email || ''; };
@@ -581,18 +582,26 @@
         var gs = grupos[d].sort(function (a, b) { return nomeDe(a).localeCompare(nomeDe(b), 'pt-BR'); });
         return '<section class="pnl-mob-grupo" data-pnl-mob-grupo="' + esc(d || '-') + '"><h4>' + esc(rotDir(d)) + ' · ' + qtd(gs.length) + '</h4><ul class="pnl-nomes-lista pnl-nomes-lista--mob">' + gs.map(function (p) {
           var turma = p.inscricoes || p.interesses, ger = p.gerencia && p.gerencia !== '—' ? p.gerencia : 'sem gerência na base';
-          return '<li data-sit="' + p.situacao + '">' + nomeComSelo(nomeDe(p), p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span>' + (cat === 'interessada' ? linksConfirmar(p) : '') + '</li>'; }).join('') + '</ul></section>';
+          return '<li data-sit="' + p.situacao + '">' + nomeComSelo(nomeDe(p), p) + '<span class="pnl-nomes-sit" style="border-color:' + COR[p.situacao] + '">' + esc(ger) + (turma ? ' · ' + esc(turma) : '') + (cat === 'faltou' ? ' · faltou: ' + esc(p.ausencias) : cat === 'inscrita' && p.ausencias ? ' · já faltou: ' + esc(p.ausencias) : cat === 'nao-vai' ? ' · ' + esc(SIT_NOME[p.situacao] || p.situacao) : '') + '</span>' + (cat === 'interessada' ? linksConfirmar(p) : '') + '</li>'; }).join('') + '</ul></section>';
       }).join('');
   }
+  /* 10/12 (decisão da dona): no lugar dos cartões que repetiam pessoas, uma conta só — cada pessoa aparece uma vez e a
+     soma fecha com o público menos quem realizou. */
   function mobilizacao(r) {
-    var a = r.ausencias;
-    return '<article class="pnl-card"><h2>Pendentes por situação</h2>' + barraSituacoes(r) + '<div class="pnl-blocos pnl-blocos--mob" data-pnl="mob-cartoes">' +
-      bloco('Sem cadastro', r.porSit['sem-cadastro'], 'Estão na base oficial e não têm cadastro com o mesmo e-mail. Não prova desconhecimento do programa: pede investigação e comunicação.', 'mob-sem-cadastro', verPessoas('sem-cadastro', r.porSit['sem-cadastro'])) +
-      bloco('Cadastradas sem engajamento', r.porSit['sem-engajamento'], 'Têm cadastro, nenhum interesse nem inscrição ativos, e nunca realizaram.', '', verPessoas('sem-engajamento', r.porSit['sem-engajamento'])) +
-      bloco('Interessadas sem inscrição', r.porSit.interessada, 'Interesse ativo numa turma do programa, sem confirmação. Há ' + r.vagasLivres + ' vagas livres até o prazo.', 'mob-interessada', verPessoas('interessada', r.porSit.interessada)) +
-      bloco('Inscritas, ainda não realizaram', r.porSit.inscrita, r.potencial + ' em turmas que terminam até o prazo e ainda podem realizar.', '', verPessoas('inscrita', r.porSit.inscrita)) +
-      bloco('Faltaram e seguem pendentes', a.pendentes, a.pendentesComNovaInscricao + ' delas já têm nova inscrição.', '', verPessoas('faltou', a.pendentes)) +
-      '</div>' + (podeExportar() ? '<div class="pnl-mob-lista" id="pnlMobLista" data-pnl="mob-lista" role="region" aria-label="Pessoas da situação escolhida" hidden></div>' : '') +
+    var f = r.faltam, p = function (n) { return n === 1 ? 'pessoa' : 'pessoas'; };
+    var li = function (cat, titulo, texto, sub) {
+      return '<li class="pnl-falta-linha' + (sub ? ' pnl-falta-linha--sub' : '') + '" data-pnl="mob-' + cat + '"><span class="pnl-falta-n">' + f[cat] + '</span><div class="pnl-falta-txt"><strong>' + esc(titulo) + '</strong><p>' + esc(texto) + '</p></div>' + verPessoas(cat, f[cat]) + '</li>';
+    };
+    return '<article class="pnl-card"><h2>Ainda não fizeram: <span data-pnl="mob-total">' + f.total + '</span> ' + p(f.total) + '</h2><p class="pnl-nota">Cada pessoa aparece uma vez só: ' + f.inscrita + (f.inscrita === 1 ? ' já inscrita' : ' já inscritas') + ' + ' + f.chamar + ' a chamar + ' + f['nao-vai'] + ' que não ' + (f['nao-vai'] === 1 ? 'vai' : 'vão') + ' fazer = ' + f.total + '.</p>' +
+      barraSituacoes(r) + '<ul class="pnl-falta" data-pnl="mob-cartoes">' +
+      li('inscrita', 'Já inscritas numa turma', 'Confirme a presença.' + (f.inscritaJaFaltou ? ' ' + (f.inscritaJaFaltou === 1 ? '1 delas já faltou antes.' : f.inscritaJaFaltou + ' delas já faltaram antes.') : '')) +
+      '<li class="pnl-falta-grupo"><span class="pnl-falta-n" data-pnl="mob-chamar">' + f.chamar + '</span><strong>Precisam ser chamadas</strong></li>' +
+      (f.interessada ? li('interessada', 'Interessadas, sem inscrição confirmada', 'Confirme a inscrição. Há ' + r.vagasLivres + ' vagas livres até o prazo.', true) : '') +
+      li('faltou', 'Faltaram e não se inscreveram de novo', 'Reconvoque.', true) +
+      li('sem-inscricao', 'Têm cadastro e não estão em nenhuma turma', 'Convide para uma turma.', true) +
+      li('sem-cadastro', 'Não têm cadastro no site', 'Peça o cadastro. Confira antes se não se cadastraram com outro e-mail.', true) +
+      li('nao-vai', 'Não vão fazer', 'Indicadas pela administração, com motivo. Nada a fazer.') +
+      '</ul>' + (podeExportar() ? '<div class="pnl-mob-lista" id="pnlMobLista" data-pnl="mob-lista" role="region" aria-label="Pessoas da situação escolhida" hidden></div>' : '') +
       '<p class="pnl-nota">A lista de espera não entra em nenhum número do painel.</p>' + botaoExportar() + '</article>';
   }
   function ausencias(r) {

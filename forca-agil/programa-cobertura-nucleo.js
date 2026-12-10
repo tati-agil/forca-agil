@@ -526,6 +526,23 @@
     /* ---------- lista por pessoa (para a exportação; quem pode ver nomes é decisão da tela) ---------- */
     var rotT = {}; listaT.forEach(function (t) { rotT[t.key] = t.label; });
     var nomesT = function (ks) { return ks.map(function (x) { return rotT[x] || x; }).join('; '); };
+    /* QUEM AINDA NÃO FEZ (decisão da dona, 10/12/2026): cada pessoa que ainda não realizou cai em UMA categoria, nesta
+       ordem — não vai fazer > já inscrita > interessada > faltou e não se inscreveu de novo > tem cadastro, sem inscrição >
+       sem cadastro. A soma é o público menos quem realizou; "chamar" é quem precisa de ação. Quem faltou e já se
+       inscreveu de novo conta só como inscrita. */
+    var categoriaFalta = function (p) {
+      if (p.situacao === 'realizou') return '';
+      if (p.naoVai) return 'nao-vai';
+      if (p.situacao === 'inscrita' || p.situacao === 'interessada') return p.situacao;
+      return p.ausencias.length ? 'faltou' : p.situacao === 'sem-cadastro' ? 'sem-cadastro' : 'sem-inscricao';
+    };
+    var faltam = { total: 0, inscrita: 0, inscritaJaFaltou: 0, interessada: 0, faltou: 0, 'sem-inscricao': 0, 'sem-cadastro': 0, 'nao-vai': 0, chamar: 0 };
+    pessoas.forEach(function (p) {
+      var c = categoriaFalta(p); if (!c) return;
+      faltam.total++; faltam[c]++;
+      if (c === 'inscrita' && p.ausencias.length) faltam.inscritaJaFaltou++;
+      if (c !== 'inscrita' && c !== 'nao-vai') faltam.chamar++;
+    });
     var lista = pessoas.map(function (p) {
       return { nome: (base[p.k] || {}).nome || '', email: p.email, diretoria: p.diretoria, gerencia: p.gerencia, publico: p.grupo, situacao: p.situacao, cadastro: p.cadastro,
         realizouEm: p.realizou ? (rotT[p.realizou.turma] || p.realizou.turma) : '', realizouData: p.realizou ? p.realizou.data || '' : '',
@@ -537,6 +554,7 @@
         ausencias: p.ausencias.map(function (a) { return (rotT[a.turma] || a.turma) + (a.tipo === 'nao-compareceu' ? ' (não compareceu)' : ' (frequência insuficiente)'); }).join('; '),
         naoVaiFazer: p.naoVai,
         faltouPendente: p.ausencias.length > 0 && p.situacao !== 'realizou',
+        falta: categoriaFalta(p),
         /* Relatório de pessoas (nov/2026): os mesmos registros que decidem a situação, com o evento de cada turma */
         registros: [].concat(
           p.realizacoes.map(function (x) { return { tipo: 'realizou', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x, data: (T[x] || {}).conclusao || '' }; }),
@@ -614,6 +632,7 @@
     return {
       conflitos: conflitos,
       divisaoBase: divisaoBase,
+      faltam: faltam,
       treinados: { alunos: real, facilitadores: listaFacil.length, total: real + listaFacil.length },
       facilitadoresLista: listaFacil,
       realista: realista,

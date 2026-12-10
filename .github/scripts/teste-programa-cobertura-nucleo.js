@@ -398,6 +398,17 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
   ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
   ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);
+  { /* QF (10/12/2026): quem ainda não fez, cada pessoa em uma categoria só */
+    const base4 = calc(cenario()), soma = (f) => f.inscrita + f.interessada + f.faltou + f['sem-inscricao'] + f['sem-cadastro'] + f['nao-vai'];
+    const q = calc(cenario((E) => {
+      reg(E, 'a', P1, INS); outro(E, 'a', ['2026-09-01', '2026-09-02']); reg(E, 'c', P1, INS);   /* P faltou na A e se inscreveu de novo */
+      reg(E, 'a', Q, INS);                                                                       /* Q faltou e não voltou */
+      delete E.users[k(R2)];                                                                     /* R sem cadastro */
+      reg(E, 'c', S, INS); E.naoParticipa = { [k(S)]: true };                                    /* S inscrita, mas indicada como não vai */
+    }));
+    const fal = {}; q.lista.forEach((p) => { fal[p.chave] = p.falta; });
+    ok('QF1 quem falta: reinscrita conta só em inscrita (já faltou 1), faltou, sem cadastro e não vai fazer — uma categoria por pessoa', fal[k(P1)] === 'inscrita' && q.faltam.inscritaJaFaltou === 1 && fal[k(Q)] === 'faltou' && fal[k(R2)] === 'sem-cadastro' && fal[k(S)] === 'nao-vai', [fal, q.faltam]);
+    ok('QF2 a conta fecha: soma das categorias = público − realizou; a chamar = sem inscritas e sem quem não vai', [q, base4].every((x) => x.faltam.total === x.N - x.realizou && soma(x.faltam) === x.faltam.total && x.faltam.inscrita + x.faltam.chamar + x.faltam['nao-vai'] === x.faltam.total), [q.faltam, base4.faltam]); }
   /* cadastro × planilha (09/12/2026): nome, área e mesma pessoa com outro e-mail */
   const montar = (extra) => cenario((E) => {
     E.base.pessoas[k(P1)] = Object.assign({}, E.base.pessoas[k(P1)], { nome: 'MARIA JOSÉ  DA SILVA', email: P1, gerencia: 'GERX', diretoria: 'DIRX' });
