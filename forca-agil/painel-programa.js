@@ -801,19 +801,26 @@
       var c0 = lista.filter(function (a) { return a.campo === 'composicao' && ler(a).total > 0; })[0], m0 = lista.filter(function (a) { return a.campo === 'margem'; })[0];
       if (!c0) return { sem: true };
       var nv = 0; lista.forEach(function (a) { if (a.campo === 'nao-vai-fazer' && ms(a.em) <= ms(c0.em)) nv += a.depois && !a.antes ? 1 : a.antes && !a.depois ? -1 : 0; });
+      /* nomes de quem está fora do público (só admin geral); sem eles a tela funciona, só sem essas listas */
+      var pFora = le('programa-fora-publico').then(function (x) { return x; }, function () { return null; });
       var vig = Number((st.base || {}).versao) || 0, vs = []; for (var i = 1; i <= vig; i++) vs.push(i);
       return Promise.all(vs.map(function (v) { return le('programa-publico-alvo/versoes/' + v + '/importadaEm'); })).then(function (ems) {
         var v0 = 0; vs.forEach(function (v, i) { if (ems[i] && ms(ems[i]) <= ms(c0.em)) v0 = v; });
         if (!v0) v0 = vs[0];
-        return le('programa-publico-alvo/versoes/' + v0 + '/pessoas').then(function (pessoas) {
-          return { em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
+        return Promise.all([le('programa-publico-alvo/versoes/' + v0 + '/pessoas'), pFora]).then(function (x) {
+          var pessoas = x[0];
+          return { fora: x[1], em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
         });
       });
     }).then(function (a) { st.antes = a; }, function () { st.antes = { erro: true }; }).then(render);
   }
   /* As linhas da tabela (a tela e o Excel saem daqui). mudou = o que explicar, com os nomes. */
   function linhasAntesAgora(r) {
-    var a = st.antes, c = r.composicao || {}, cmp = NUC.comparaPublico(a.pessoas, (st.base || {}).pessoas), naoVao = r.lista.filter(function (p) { return p.naoVaiFazer; }).map(function (p) { return p.nome.trim(); });
+    var a = st.antes, c = r.composicao || {}, cmp = NUC.comparaPublico(a.pessoas, (st.base || {}).pessoas), naoVao = r.lista.filter(function (p) { return p.naoVaiFazer; }).map(function (p) { return { nome: p.nome.trim(), det: p.gerencia }; });
+    var alfa = function (x, y) { return x.nome.localeCompare(y.nome, 'pt-BR'); };
+    var pb = (st.base || {}).pessoas || {}, daBase = function (nivel) { return Object.keys(pb).map(function (k) { return pb[k]; }).filter(function (p) { return !nivel || (NUC.publicoDoNivel(p.nivel) || 'semNivel') === nivel; }).map(function (p) { return { nome: String(p.nome || p.email || '').trim(), det: p.gerencia || '' }; }).sort(alfa); };
+    var fora = Object.keys(a.fora || {}).map(function (k) { return a.fora[k] || {}; }), doGrupo = function (g, saiu) { return fora.filter(function (p) { return p.grupo === g && !!p.saiu === !!saiu; }).map(function (p) { return { nome: String(p.nome || '').trim(), det: p.cargo || '', saiu: p.saiu || '' }; }).sort(alfa); };
+    var saiuDe = function (g) { return doGrupo(g, true).map(function (p) { return 'Saiu: ' + p.nome + ' (' + p.saiu + ').'; }).join(' '); };
     var ina0 = Number(a.comp.situacaoInativa) || 0, car0 = Number(a.comp.cargoIncompativel) || 0, ina = c.situacaoInativa || 0, car = c.cargoIncompativel || 0;
     var quem = [cmp.entraram.length ? 'Entraram: ' + cmp.entraram.join(', ') + '.' : '', cmp.sairam.length ? 'Saíram: ' + cmp.sairam.join(', ') + '.' : ''].filter(Boolean).join(' ');
     var nA = cmp.niveisAntes, nB = cmp.niveisAgora;
@@ -822,15 +829,26 @@
     var partes = [['base', cmp.agora - cmp.antes], ['cargo não compatível', car - car0], ['situação não ativa', ina - ina0]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sinal(x[1]); });
     return [
       { k: 'total', rot: 'Total de pessoas', antes: cmp.antes + car0 + ina0, agora: cmp.agora + car + ina, expl: 'Base + cargo não compatível + situação não ativa.' + (partes.length ? ' Mudou: ' + partes.join(', ') + '.' : ''), forte: true },
-      { k: 'base', rot: 'Base (público)', antes: cmp.antes, agora: cmp.agora, expl: quem },
-      { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true, expl: quemNivel('tecnicos') }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true, expl: quemNivel('gestores') },
-      { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true, expl: quemNivel('diretores') }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true, expl: quemNivel('assessores') },
-      nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true, expl: quemNivel('semNivel') } : null,
-      { k: 'cargo', rot: 'Cargo não compatível', antes: car0, agora: car, expl: 'Fora do público: conselheiros, estagiários, aprendizes.' },
-      { k: 'inativas', rot: 'Situação não ativa', antes: ina0, agora: ina, expl: 'Fora do público: afastados e extraquadro.' },
-      { k: 'nao-vai', rot: 'Não vão fazer', antes: a.naoVai, agora: naoVao.length, expl: (naoVao.length ? naoVao.join(', ') + '. ' : '') + 'Já contadas na base: não mudam o total.' },
+      { k: 'base', rot: 'Base (público)', antes: cmp.antes, agora: cmp.agora, expl: quem, lista: daBase() },
+      { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true, expl: quemNivel('tecnicos'), lista: daBase('tecnicos') }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true, expl: quemNivel('gestores'), lista: daBase('gestores') },
+      { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true, expl: quemNivel('diretores'), lista: daBase('diretores') }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true, expl: quemNivel('assessores'), lista: daBase('assessores') },
+      nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true, expl: quemNivel('semNivel'), lista: daBase('semNivel') } : null,
+      { k: 'cargo', rot: 'Cargo não compatível', antes: car0, agora: car, expl: ['Fora do público: conselheiros, estagiários, aprendizes.', saiuDe('cargo')].filter(Boolean).join(' '), lista: doGrupo('cargo'), porDet: true },
+      { k: 'inativas', rot: 'Situação não ativa', antes: ina0, agora: ina, expl: ['Fora do público: afastados e extraquadro.', saiuDe('inativa')].filter(Boolean).join(' '), lista: doGrupo('inativa') },
+      { k: 'nao-vai', rot: 'Não vão fazer', antes: a.naoVai, agora: naoVao.length, expl: 'Já contadas na base: não mudam o total.', lista: naoVao.sort(alfa) },
       { k: 'margem', rot: 'Margem', antes: a.margem, agora: r.margem || 0, expl: 'Quantas pessoas da base podem não fazer sem comprometer a meta.' }
     ].filter(Boolean);
+  }
+  /* A lista de nomes de uma linha, que abre e fecha. Com porDet, agrupada (ex.: por cargo). Se a lista guardada não tiver o
+     mesmo número da linha, ela diz quantos nomes tem. */
+  function listaAA(l) {
+    if (!l.lista || !l.lista.length) return '';
+    var n = l.lista.length, li = function (p, comDet) { return '<li>' + esc(p.nome) + (comDet && p.det ? ' <small>' + esc(p.det) + '</small>' : '') + '</li>'; }, miolo;
+    if (l.porDet) {
+      var g = {}; l.lista.forEach(function (p) { (g[p.det || 'Outros'] = g[p.det || 'Outros'] || []).push(p); });
+      miolo = Object.keys(g).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (k) { return '<h4>' + esc(k) + ' · ' + g[k].length + '</h4><ul>' + g[k].map(function (p) { return li(p, false); }).join('') + '</ul>'; }).join('');
+    } else miolo = '<ul>' + l.lista.map(function (p) { return li(p, true); }).join('') + '</ul>';
+    return '<details class="pnl-aa-lista"><summary>' + (n === 1 ? 'Ver a pessoa' : 'Ver as ' + n + ' pessoas') + '</summary><div class="pnl-aa-nomes" tabindex="0" role="region" aria-label="' + esc(l.rot) + '">' + miolo + '</div>' + (n !== l.agora ? '<p class="pnl-nota">A lista guardada tem ' + n + (n === 1 ? ' nome' : ' nomes') + '; o número da linha é ' + l.agora + '.</p>' : '') + '</details>';
   }
   function difTxt(l) { var d = l.agora - l.antes; return d ? (d > 0 ? '+' : '−') + Math.abs(d) : 'não mudou'; }
   function publicoAntesAgora(r) {
@@ -845,7 +863,7 @@
     return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">Antes = ' + dia + ', quando o público foi definido (base versão ' + a.versao + '). Agora = base versão ' + esc((st.base || {}).versao) + '.</p>' +
       '<div class="table-scroll-wrap"><table class="admin-table pnl-tabela pnl-aa"><thead><tr><th>O que</th><th class="pnl-n">Antes</th><th class="pnl-n">Agora</th><th>Mudança</th><th>Por quê</th></tr></thead><tbody>' +
       ls.map(function (l) {
-        return '<tr data-pnl-aa="' + l.k + '"' + (l.sub ? ' class="pnl-aa-sub"' : l.forte ? ' class="pnl-aa-tot"' : '') + '><td data-label="O que">' + esc(l.rot) + '</td><td class="pnl-n" data-label="Antes">' + l.antes + '</td><td class="pnl-n" data-label="Agora"><b>' + l.agora + '</b></td><td data-label="Mudança"' + (l.agora !== l.antes ? ' class="pnl-aa-mudou"' : '') + '>' + difTxt(l) + '</td><td data-label="Por quê">' + esc(l.expl || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        return '<tr data-pnl-aa="' + l.k + '"' + (l.sub ? ' class="pnl-aa-sub"' : l.forte ? ' class="pnl-aa-tot"' : '') + '><td data-label="O que">' + esc(l.rot) + '</td><td class="pnl-n" data-label="Antes">' + l.antes + '</td><td class="pnl-n" data-label="Agora"><b>' + l.agora + '</b></td><td data-label="Mudança"' + (l.agora !== l.antes ? ' class="pnl-aa-mudou"' : '') + '>' + difTxt(l) + '</td><td data-label="Por quê">' + esc(l.expl || '') + listaAA(l) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (c && !c.fecha ? '<p class="pnl-nota" data-pnl="aa-total">O total digitado em ADMIN › Painel do Programa é ' + c.total + '; a soma dá ' + c.soma + '. Corrija lá para o aviso do painel sair.</p>' : '') +
       '<div class="pnl-exportar"><button type="button" class="btn btn--sm" data-pnl="aa-excel">Baixar em Excel</button><p class="pnl-nota" data-pnl="aa-msg" aria-live="polite"></p></div></article>';
   }
@@ -854,7 +872,11 @@
     carregarXlsx(function (falha) {
       if (falha) { if (m) m.textContent = 'Não foi possível carregar o gerador de planilhas. Recarregue a página.'; return; }
       try {
-        gravarXlsx([{ nome: 'Antes e agora', cab: ['O que', 'Antes', 'Agora', 'Mudança', 'Por quê'], linhas: linhasAntesAgora(r).map(function (l) { return [(l.sub ? '   ' : '') + l.rot, l.antes, l.agora, difTxt(l), l.expl || '']; }) }], 'publico-antes-e-agora-' + r.hoje + '.xlsx');
+        var ls = linhasAntesAgora(r), nomes = function (k) { var l = ls.filter(function (x) { return x.k === k; })[0]; return (l && l.lista) || []; };
+        gravarXlsx([{ nome: 'Antes e agora', cab: ['O que', 'Antes', 'Agora', 'Mudança', 'Por quê'], linhas: ls.map(function (l) { return [(l.sub ? '   ' : '') + l.rot, l.antes, l.agora, difTxt(l), l.expl || '']; }) },
+          { nome: 'Base', cab: ['Nome', 'Gerência'], linhas: nomes('base').map(function (p) { return [p.nome, p.det]; }) },
+          { nome: 'Fora do público', cab: ['Nome', 'Cargo ou situação', 'Grupo'], linhas: nomes('cargo').map(function (p) { return [p.nome, p.det, 'Cargo não compatível']; }).concat(nomes('inativas').map(function (p) { return [p.nome, p.det, 'Situação não ativa']; })) },
+          { nome: 'Não vão fazer', cab: ['Nome', 'Gerência'], linhas: nomes('nao-vai').map(function (p) { return [p.nome, p.det]; }) }], 'publico-antes-e-agora-' + r.hoje + '.xlsx');
         if (m) m.textContent = 'Arquivo gerado.';
       } catch (e) { if (m) m.textContent = 'Não foi possível gerar o arquivo.'; }
     });
