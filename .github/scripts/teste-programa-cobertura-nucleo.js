@@ -409,6 +409,9 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
     const fal = {}; q.lista.forEach((p) => { fal[p.chave] = p.falta; });
     ok('QF1 quem falta: reinscrita conta só em inscrita (já faltou 1), faltou, sem cadastro e não vai fazer — uma categoria por pessoa', fal[k(P1)] === 'inscrita' && q.faltam.inscritaJaFaltou === 1 && fal[k(Q)] === 'faltou' && fal[k(R2)] === 'sem-cadastro' && fal[k(S)] === 'nao-vai', [fal, q.faltam]);
     ok('QF2 a conta fecha: soma das categorias = público − realizou; a chamar = sem inscritas e sem quem não vai', [q, base4].every((x) => x.faltam.total === x.N - x.realizou && soma(x.faltam) === x.faltam.total && x.faltam.inscrita + x.faltam.chamar + x.faltam['nao-vai'] === x.faltam.total), [q.faltam, base4.faltam]); }
+  { /* AA (10/12/2026): público antes e agora */
+    const x = N.comparaPublico({ a: { nome: 'ANA', nivel: 'tecnico' }, b_prov: { nome: 'BIA LIMA' }, c: { nome: 'CAIO' } }, { a: { nome: 'ANA MARIA', nivel: 'tecnico' }, b: { nome: 'Bia  Lima', nivel: 'gestor' }, d: { nome: 'DAN', nivel: 'assessor' } });
+    ok('AA1 e-mail corrigido (mesmo nome) e nome corrigido (mesmo e-mail) não são entrada nem saída; nível antigo vem da base atual', x.antes === 3 && x.agora === 3 && x.entraram.join() === 'DAN' && x.sairam.join() === 'CAIO' && x.niveisAntes.tecnicos === 1 && x.niveisAntes.gestores === 1 && x.niveisAntes.semNivel === 1 && x.niveisAgora.assessores === 1, x); }
   /* cadastro × planilha (09/12/2026): nome, área e mesma pessoa com outro e-mail */
   const montar = (extra) => cenario((E) => {
     E.base.pessoas[k(P1)] = Object.assign({}, E.base.pessoas[k(P1)], { nome: 'MARIA JOSÉ  DA SILVA', email: P1, gerencia: 'GERX', diretoria: 'DIRX' });

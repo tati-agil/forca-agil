@@ -3474,6 +3474,23 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
 .pnl-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid transparent; }
 .pnl-blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
 /* Mobilização: 5 cartões em 3 + 2 na tela larga (no auto-fit sobrava um sozinho na segunda linha); no estreito, como antes */
+/* Público: antes e agora (10/12, prestação de contas) */
+#page-painel .pnl-aa td { vertical-align: top; }
+#page-painel .pnl-nota + .table-scroll-wrap:has(> .pnl-aa) { margin-top: 10px; }
+#page-painel .pnl-aa td:last-child, #page-painel .pnl-aa .pnl-aa-tot td:last-child { font-weight: 400; color: var(--ink-2); min-width: 16rem; }
+#page-painel .pnl-aa .pnl-aa-tot td { font-weight: 700; color: var(--ink); }
+#page-painel .pnl-aa .pnl-aa-sub td:first-child { padding-left: 2em; color: var(--ink-2); }
+#page-painel .pnl-aa td.pnl-aa-mudou, #page-painel .pnl-aa .pnl-aa-tot td.pnl-aa-mudou { color: var(--gold); font-weight: 700; white-space: nowrap; }
+@media (max-width: 720px) {
+  #page-painel .pnl-aa thead { display: none; }
+  #page-painel .table-scroll-wrap:has(> .pnl-tabela.pnl-aa) { max-height: none; overflow: visible; }
+  #page-painel .pnl-aa, #page-painel .pnl-aa tbody { display: block; width: 100%; min-width: 0; }
+  #page-painel .pnl-aa tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #page-painel .pnl-aa td { display: block; border: 0; padding: 0; text-align: left; white-space: normal; min-width: 0; }
+  #page-painel .pnl-aa td:first-child, #page-painel .pnl-aa td:last-child { grid-column: 1 / -1; min-width: 0; }
+  #page-painel .pnl-aa td:last-child:empty { display: none; }
+  #page-painel .pnl-aa td:nth-child(n+2):nth-child(-n+4)::before { content: attr(data-label); display: block; font-size: var(--arq-fs-meta); font-weight: 400; color: var(--ink-3); }
+}
 /* Mobilização (10/12): "Ainda não fizeram" como uma conta só, uma linha por categoria */
 .pnl-card > .pnl-nota + .pnl-barra { margin-top: 12px; }
 .pnl-falta { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }

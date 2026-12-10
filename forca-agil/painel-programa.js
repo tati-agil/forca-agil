@@ -16,7 +16,7 @@
   var NUC = window.faProgramaCobertura;
   var NOS = ['eventos', 'turmas', 'turmas-config', 'turmas-interesse', 'turmas-checkin', 'fa-users', 'fa-gerentes', 'fa-diretores',
     'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario', 'programa-nao-participa'];
-  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas', conflitos: 'Conflitos' };
+  var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas', publico: 'Público: antes e agora', conflitos: 'Conflitos' };
   var ROT = { realizou: 'Realizou', inscrita: 'Inscrita', interessada: 'Interessada', 'sem-engajamento': 'Cadastrada sem engajamento', 'sem-cadastro': 'Sem cadastro' };
   var COR = { realizou: '#7ee2a8', inscrita: '#4a90f0', interessada: '#b58cff', 'sem-engajamento': '#f5b041', 'sem-cadastro': '#e5484d' };
   var FATOR = { capacidade: 'Capacidade insuficiente', mobilizacao: 'Mobilização insuficiente', calendario: 'Calendário insuficiente' };
@@ -100,6 +100,7 @@
   function atualizar() {
     if (st.carregando) return;
     st.carregando = true; st.erro = null; render();
+    st.antes = undefined;   /* "Atualizar dados" relê também o antes e agora do público */
     if (st.marcas) carregarMarcasConflitos(true);   /* "Atualizar dados" relê também as marcações dos conflitos */
     ler().then(function (l) {
       var r = NUC.calcular(montarEntrada(l), window.faTurmasUtil, window.faPublicosNucleo);
@@ -131,7 +132,10 @@
   /* ---------- visão executiva ---------- */
   function regua(r) {
     var W = 640, x = function (v) { return Math.max(0, Math.min(W, v / 100 * W)); }, p = r.pct;
-    return '<svg class="pnl-regua" viewBox="0 0 640 104" role="img" aria-label="Realizado ' + f1(p.realizado) + '%; máximo com as turmas planejadas ' + f1(p.maxPlanejado) + '%; máximo com as turmas que cabem no calendário ' + f1(p.maxExpansao) + '%; meta 100%">' +
+    /* Realizado e "Com as que cabem" dividem o alto da régua: se ficariam um sobre o outro, o Realizado sobe uma linha */
+    var xR = Math.min(575, Math.max(62, x(p.realizado))), xE = Math.min(540, Math.max(120, x(p.maxExpansao))), junto = Math.abs(xE - xR) < 165, yR = junto ? 8 : 26;
+    var xP = Math.min(560, Math.max(90, x(p.maxPlanejado)));
+    return '<svg class="pnl-regua" viewBox="0 ' + (junto ? '-8 640 120' : '0 640 112') + '" role="img" aria-label="Realizado ' + f1(p.realizado) + '%; máximo com as turmas planejadas ' + f1(p.maxPlanejado) + '%; máximo com as turmas que cabem no calendário ' + f1(p.maxExpansao) + '%; meta 100%">' +
       '<defs><pattern id="pnlHach" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#ff3b30" stroke-width="3" opacity=".55"/></pattern></defs>' +
       '<rect x="0" y="40" width="640" height="24" rx="12" fill="rgba(255,255,255,.07)"/>' +
       '<rect x="0" y="40" width="' + x(p.maxExpansao) + '" height="24" rx="12" fill="rgba(122,240,232,.10)" stroke="#7af0e8" stroke-dasharray="4 3"/>' +
@@ -140,10 +144,10 @@
       (p.maxExpansao < 100 ? '<rect x="' + x(p.maxExpansao) + '" y="40" width="' + (W - x(p.maxExpansao)) + '" height="24" fill="url(#pnlHach)"/>' : '') +
       '<line x1="' + Math.min(638, x(r.pctMeta)) + '" y1="30" x2="' + Math.min(638, x(r.pctMeta)) + '" y2="74" stroke="#f5c518" stroke-width="3"/>' +
       '<g font-family="Oswald, sans-serif" font-size="14">' +
-      '<text x="' + Math.max(40, x(p.realizado)) + '" y="26" fill="#7ee2a8" text-anchor="middle">Realizado ' + f1(p.realizado) + '%</text>' +
-      '<text x="' + Math.min(560, Math.max(90, x(p.maxPlanejado))) + '" y="86" fill="#b8c6e4" text-anchor="middle">Planejadas ' + f1(p.maxPlanejado) + '%</text>' +
-      '<text x="' + Math.min(540, Math.max(120, x(p.maxExpansao))) + '" y="26" fill="#7af0e8" text-anchor="middle">Com as que cabem ' + f1(p.maxExpansao) + '%</text>' +
-      '<text x="' + Math.min(634, x(r.pctMeta)) + '" y="100" fill="#f5c518" text-anchor="end">Meta ' + f1(r.pctMeta) + '%</text></g></svg>';
+      '<text x="' + xR + '" y="' + yR + '" fill="#7ee2a8" text-anchor="middle">Realizado ' + f1(p.realizado) + '%</text>' +
+      '<text x="' + xP + '" y="84" fill="#b8c6e4" text-anchor="middle">Planejadas ' + f1(p.maxPlanejado) + '%</text>' +
+      '<text x="' + xE + '" y="26" fill="#7af0e8" text-anchor="middle">Com as que cabem ' + f1(p.maxExpansao) + '%</text>' +
+      '<text x="' + Math.min(634, x(r.pctMeta)) + '" y="104" fill="#f5c518" text-anchor="end">Meta ' + f1(r.pctMeta) + '%</text></g></svg>';
   }
   /* Segunda conta: sem quem a administração indicou que não vai fazer. O público, a meta e a capacidade não mudam. */
   function naoVaoResumo(r) {
@@ -212,14 +216,14 @@
     /* Veredito em três tons: comporta (verde); depende de ações que cabem no calendário (dourado); depende de decisão sobre
        prazo ou formato, porque nem o calendário comporta (vermelho). Os números são os mesmos de antes. */
     var inviavel = r.realizou + r.maxPlanejado < r.meta, tom = !inviavel ? 'ok' : r.fatores.calendario ? 'decisao' : 'acao';
-    var frase = r.indeterminado ? 'Não dá para estimar as turmas extras: falta o formato de turma (encontros, horário e vagas). Configure no ADMIN.'
+    var frase = r.indeterminado ? 'Não dá para estimar as turmas extras: ainda não há turma que sirva de modelo (encontros, horário e vagas).'
       : r.fatores.calendario ? 'Seriam necessárias ' + nec + ' turmas extras, mas só ' + cabem + ' cabem no calendário até o prazo. Mesmo abrindo todas, ' + semTurma + ' pessoas para a meta ficam sem turma possível.'
       : inviavel ? 'Faltam ' + (r.meta - r.realizou - r.maxPlanejado) + ' vagas nas turmas planejadas, mesmo se todas lotarem' + (r.margem ? ' (com a margem de ' + r.margem + ')' : '') + '. ' + (nec === 1 ? 'A turma extra necessária cabe no calendário: atingir a meta depende de abri-la' : 'As ' + nec + ' turmas extras necessárias cabem no calendário: atingir a meta depende de abri-las') + ' e de garantir inscrição e presença.'
       : 'Se todas as turmas planejadas lotarem, elas comportam todo o público pendente. O desafio é inscrever e garantir presença.';
     var titV = { ok: r.margem ? 'As turmas planejadas comportam a meta' : 'As turmas planejadas comportam 100%', acao: 'Atingir a meta depende de ações', decisao: 'Meta depende de decisão sobre prazo ou formato' }[tom];
     h += '<article class="pnl-card" data-pnl="bloco-viabilidade"><h2>2 · Viabilidade até ' + br(r.prazo) + '</h2>' +
       '<div class="pnl-veredito' + (tom === 'decisao' ? '' : ' pnl-veredito--' + tom) + '" data-pnl="veredito" data-tom="' + tom + '"><strong>' + titV + '</strong><span>' + esc(frase) + '</span></div>' +
-      '<p class="pnl-premissa" data-pnl="premissa-maximo"><b>Premissa:</b> cenário máximo — todas as turmas planejadas lotam e todos os inscritos comparecem' + (r.realista ? '. O cenário realista está logo abaixo.' : '. Para um cenário mais próximo do real, configure a ocupação esperada em ADMIN › Painel do Programa.') + '</p>' +
+      '<p class="pnl-premissa" data-pnl="premissa-maximo"><b>Premissa:</b> cenário máximo — todas as turmas planejadas lotam e todos os inscritos comparecem' + (r.realista ? '. O cenário realista está logo abaixo.' : '.') + '</p>' +
       regua(r) + '<p class="pnl-regua-texto">Realizado <b>' + f1(r.pct.realizado) + '%</b> · com as turmas planejadas <b>' + f1(r.pct.maxPlanejado) + '%</b> · com as que cabem no calendário <b>' + f1(r.pct.maxExpansao) + '%</b> · meta ' + f1(r.pctMeta) + '%</p>' +
       (r.realista ? '<p class="pnl-realista" data-pnl="realista"><b>Cenário realista</b> (ocupação esperada de ' + r.realista.ocupacao + '%): chega a <b>' + f1(r.realista.pctEsperado) + '%</b> com as turmas planejadas; faltariam <b>' + r.realista.falta + '</b> pessoas' + (r.realista.falta ? ' · turmas extras: <b>' + (r.realista.turmasExtras == null ? 'indeterminado' : r.realista.turmasExtras) + '</b>' + GRUPOS_TXT(r.realista) : '') + '.</p>' : '') +
       '<div class="pnl-linha"><span>Com as inscrições confirmadas: <b>' + f1(r.pct.potencial) + '%</b></span><span>Turmas extras: <b>' + (r.indeterminado ? 'indeterminado' : nec + (nec === 1 ? ' necessária · ' : ' necessárias · ') + cabem + (cabem === 1 ? ' cabe' : ' cabem') + ' até ' + br(r.prazo)) + '</b></span></div>' +
@@ -235,7 +239,7 @@
       var miolo = '<b>' + esc(x.titulo) + '</b><span>' + esc(x.texto) + '</span><span class="pnl-decisao-pe"><span class="pnl-tag">' + esc(x.tag) + '</span>' + (href ? '<span class="pnl-decisao-ir">' + esc(d[2]) + ' →</span>' : '') + '</span>';
       return '<li data-pnl-decisao="' + x.tipo + '"' + (href ? ' class="pnl-decisao--link"><a class="pnl-decisao-link" href="' + href + '">' + miolo + '</a>' : '>' + miolo) + '</li>'; }).join('') + '</ol>'
       : '<p class="admin-empty">Nenhuma decisão pendente pelos dados atuais.</p>') + '</article>';
-    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).filter(function (v) { return (v !== 'relatorio' && v !== 'conflitos') || podeExportar(); }).map(function (v) { return linkVista(v, VISTAS[v] + (v === 'conflitos' ? rotuloConflitosAbertos(r) : '')); }).join('') + '</nav>';
+    h += '</div><nav class="pnl-consultas" aria-label="Consultas"><span class="pnl-sub">Consultas:</span>' + Object.keys(VISTAS).filter(function (v) { return (v !== 'relatorio' && v !== 'conflitos' && v !== 'publico') || podeExportar(); }).map(function (v) { return linkVista(v, VISTAS[v] + (v === 'conflitos' ? rotuloConflitosAbertos(r) : '')); }).join('') + '</nav>';
     return h;
   }
 
@@ -762,7 +766,10 @@
     var pts = [[dx(ini), dy(0)]]; r.evolucao.forEach(function (p) { pts.push([dx(p.data), pts[pts.length - 1][1]]); pts.push([dx(p.data), dy(p.acumulado)]); }); pts.push([dx(r.hoje), dy(r.realizou)]);
     var s = '<svg class="pnl-evo" viewBox="0 0 900 260" role="img" aria-label="Realizado acumulado e limites até o prazo"><g font-family="Oswald, sans-serif" font-size="13" fill="#8fa0c4">';
     [0, 25, 50, 75, 100].forEach(function (p) { var y = dy(r.N * p / 100); s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - 30) + '" y2="' + y + '" stroke="rgba(120,160,220,.16)"/><text x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + p + '%</text>'; });
-    s += '<text x="' + dx(ini) + '" y="250">' + br(ini) + '</text><text x="' + dx(r.hoje) + '" y="250" fill="#eaf1ff">hoje</text><text x="' + dx(fim) + '" y="250" text-anchor="end" fill="#f5c518">' + br(r.prazo) + '</text></g>';
+    s += '<text x="' + dx(ini) + '" y="250">' + br(ini) + '</text>' +
+      /* perto do prazo, "hoje" sobe uma linha e termina no ponto, para não ficar em cima da data-limite (nem sair do gráfico) */
+      (dx(fim) - dx(r.hoje) < 90 ? '<text x="' + dx(r.hoje) + '" y="232" text-anchor="end" fill="#eaf1ff">hoje</text>' : '<text x="' + dx(r.hoje) + '" y="250" fill="#eaf1ff">hoje</text>') +
+      '<text x="' + dx(fim) + '" y="250" text-anchor="end" fill="#f5c518">' + br(r.prazo) + '</text></g>';
     s += '<line x1="' + x0 + '" y1="' + dy(r.N) + '" x2="' + (W - 30) + '" y2="' + dy(r.N) + '" stroke="#f5c518" stroke-width="2"/><polyline fill="none" stroke="#7ee2a8" stroke-width="3" points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '"/>';
     if (r.prazo > r.hoje) {
       var lim = [[r.realizou + r.comVaga, '7 5', 'Com inscritos e interessados'], [r.realizou + r.maxPlanejado, '2 4', 'Planejadas'], [r.realizou + r.maxExpansao, '10 3 2 3', 'Com as que cabem']];
@@ -777,6 +784,77 @@
     leg += item(amostra('#f5c518', ''), '100% do público', r.margem ? '(meta ' + f1(r.pctMeta) + '%)' : '= meta');
     var legenda = '<div class="pnl-leg pnl-evo-leg" data-pnl="evo-legenda">' + leg + '</div>';
     return '<article class="pnl-card"><h2>Realizado acumulado e limites até o prazo</h2><div class="table-scroll-wrap">' + s + '</div>' + legenda + '<p class="pnl-nota">À esquerda de "hoje": o realizado, pela data de conclusão de cada turma. À direita: limites, não tendência — se todos os inscritos e interessados com vaga realizarem, o teto das turmas planejadas e o teto com as turmas que cabem no calendário.</p></article>';
+  }
+
+  /* ---------- PÚBLICO: ANTES E AGORA (pedido da dona, 10/12/2026 — prestação de contas; só admin geral) ----------
+     "Antes" = o dia em que a composição do público foi configurada pela primeira vez (programa-config-auditoria) e a versão
+     da base que valia naquele momento. "Agora" = a base vigente e a configuração atual; o total é SOMADO (base + cargo não
+     compatível + situação não ativa), não o digitado. Só consulta: nada é gravado. */
+  function carregarAntes() {
+    if (st.antes !== undefined || !podeExportar()) return;
+    st.antes = null;
+    var db = firebase.database(), le = function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); };
+    var ms = function (x) { return typeof x === 'number' ? x : Date.parse(x) || 0; };
+    le('programa-config-auditoria').then(function (aud) {
+      var lista = Object.keys(aud || {}).map(function (k) { return aud[k]; }).filter(Boolean).sort(function (a, b) { return ms(a.em) - ms(b.em); });
+      var ler = function (a) { try { return JSON.parse(a.depois) || {}; } catch (e) { return {}; } };
+      var c0 = lista.filter(function (a) { return a.campo === 'composicao' && ler(a).total > 0; })[0], m0 = lista.filter(function (a) { return a.campo === 'margem'; })[0];
+      if (!c0) return { sem: true };
+      var nv = 0; lista.forEach(function (a) { if (a.campo === 'nao-vai-fazer' && ms(a.em) <= ms(c0.em)) nv += a.depois && !a.antes ? 1 : a.antes && !a.depois ? -1 : 0; });
+      var vig = Number((st.base || {}).versao) || 0, vs = []; for (var i = 1; i <= vig; i++) vs.push(i);
+      return Promise.all(vs.map(function (v) { return le('programa-publico-alvo/versoes/' + v + '/importadaEm'); })).then(function (ems) {
+        var v0 = 0; vs.forEach(function (v, i) { if (ems[i] && ms(ems[i]) <= ms(c0.em)) v0 = v; });
+        if (!v0) v0 = vs[0];
+        return le('programa-publico-alvo/versoes/' + v0 + '/pessoas').then(function (pessoas) {
+          return { em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
+        });
+      });
+    }).then(function (a) { st.antes = a; }, function () { st.antes = { erro: true }; }).then(render);
+  }
+  /* As linhas da tabela (a tela e o Excel saem daqui). mudou = o que explicar, com os nomes. */
+  function linhasAntesAgora(r) {
+    var a = st.antes, c = r.composicao || {}, cmp = NUC.comparaPublico(a.pessoas, (st.base || {}).pessoas), naoVao = r.lista.filter(function (p) { return p.naoVaiFazer; }).map(function (p) { return p.nome.trim(); });
+    var ina0 = Number(a.comp.situacaoInativa) || 0, car0 = Number(a.comp.cargoIncompativel) || 0, ina = c.situacaoInativa || 0, car = c.cargoIncompativel || 0;
+    var quem = [cmp.entraram.length ? 'Entraram: ' + cmp.entraram.join(', ') + '.' : '', cmp.sairam.length ? 'Saíram: ' + cmp.sairam.join(', ') + '.' : ''].filter(Boolean).join(' ');
+    var nA = cmp.niveisAntes, nB = cmp.niveisAgora;
+    return [
+      { k: 'total', rot: 'Total de pessoas', antes: cmp.antes + car0 + ina0, agora: cmp.agora + car + ina, expl: 'Base + cargo não compatível + situação não ativa.', forte: true },
+      { k: 'base', rot: 'Base (público)', antes: cmp.antes, agora: cmp.agora, expl: quem },
+      { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true },
+      { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true },
+      nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true } : null,
+      { k: 'cargo', rot: 'Cargo não compatível', antes: car0, agora: car, expl: 'Fora do público: conselheiros, estagiários, aprendizes.' },
+      { k: 'inativas', rot: 'Situação não ativa', antes: ina0, agora: ina, expl: 'Fora do público: afastados e extraquadro.' },
+      { k: 'nao-vai', rot: 'Não vão fazer', antes: a.naoVai, agora: naoVao.length, expl: (naoVao.length ? naoVao.join(', ') + '. ' : '') + 'Já contadas na base: não mudam o total.' },
+      { k: 'margem', rot: 'Margem', antes: a.margem, agora: r.margem || 0, expl: 'Quantas pessoas da base podem não fazer sem comprometer a meta.' }
+    ].filter(Boolean);
+  }
+  function difTxt(l) { var d = l.agora - l.antes; return d ? (d > 0 ? '+' : '−') + Math.abs(d) : 'não mudou'; }
+  function publicoAntesAgora(r) {
+    var tit = '<h2>Público: antes e agora</h2>';
+    if (!podeExportar()) return '<article class="pnl-card">' + tit + '<p class="pnl-nota">Esta consulta é só da administração geral.</p></article>';
+    carregarAntes();
+    var a = st.antes;
+    if (!a) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="loading-msg">Lendo o histórico…</p></article>';
+    if (a.erro) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<div class="pnl-alerta" role="alert">Não foi possível ler o histórico agora. Use "Atualizar dados".</div></article>';
+    if (a.sem) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">A composição do público ainda não foi configurada em ADMIN › Painel do Programa.</p></article>';
+    var ls = linhasAntesAgora(r), d = new Date(a.em), dia = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(), c = r.composicao;
+    return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">Antes = ' + dia + ', quando o público foi definido (base versão ' + a.versao + '). Agora = base versão ' + esc((st.base || {}).versao) + '.</p>' +
+      '<div class="table-scroll-wrap"><table class="admin-table pnl-tabela pnl-aa"><thead><tr><th>O que</th><th class="pnl-n">Antes</th><th class="pnl-n">Agora</th><th>Mudança</th><th>Por quê</th></tr></thead><tbody>' +
+      ls.map(function (l) {
+        return '<tr data-pnl-aa="' + l.k + '"' + (l.sub ? ' class="pnl-aa-sub"' : l.forte ? ' class="pnl-aa-tot"' : '') + '><td data-label="O que">' + esc(l.rot) + '</td><td class="pnl-n" data-label="Antes">' + l.antes + '</td><td class="pnl-n" data-label="Agora"><b>' + l.agora + '</b></td><td data-label="Mudança"' + (l.agora !== l.antes ? ' class="pnl-aa-mudou"' : '') + '>' + difTxt(l) + '</td><td data-label="Por quê">' + esc(l.expl || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      (c && !c.fecha ? '<p class="pnl-nota" data-pnl="aa-total">O total digitado em ADMIN › Painel do Programa é ' + c.total + '; a soma dá ' + c.soma + '. Corrija lá para o aviso do painel sair.</p>' : '') +
+      '<div class="pnl-exportar"><button type="button" class="btn btn--sm" data-pnl="aa-excel">Baixar em Excel</button><p class="pnl-nota" data-pnl="aa-msg" aria-live="polite"></p></div></article>';
+  }
+  function baixarAntesAgora() {
+    var m = document.querySelector('[data-pnl="aa-msg"]'), r = st.r; if (!r || !st.antes || !st.antes.comp) return;
+    carregarXlsx(function (falha) {
+      if (falha) { if (m) m.textContent = 'Não foi possível carregar o gerador de planilhas. Recarregue a página.'; return; }
+      try {
+        gravarXlsx([{ nome: 'Antes e agora', cab: ['O que', 'Antes', 'Agora', 'Mudança', 'Por quê'], linhas: linhasAntesAgora(r).map(function (l) { return [(l.sub ? '   ' : '') + l.rot, l.antes, l.agora, difTxt(l), l.expl || '']; }) }], 'publico-antes-e-agora-' + r.hoje + '.xlsx');
+        if (m) m.textContent = 'Arquivo gerado.';
+      } catch (e) { if (m) m.textContent = 'Não foi possível gerar o arquivo.'; }
+    });
   }
 
   /* ---------- CONFLITOS (decisão da dona, 02/12/2026) ----------
@@ -866,7 +944,7 @@
     else {
       if (r.pendencias.length) h += avisoPendencias(r);
       if (r.composicao && !r.composicao.fecha) h += '<div class="pnl-alerta" role="alert" data-pnl="composicao"><b>A conta do público não fecha.</b> Total configurado: ' + r.composicao.total + '. Situação não ativa ' + r.composicao.situacaoInativa + ' + cargo não compatível ' + r.composicao.cargoIncompativel + ' + base importada ' + r.composicao.base + (r.composicao.facilitadores ? ' (público ' + r.composicao.publico + ' + ' + r.composicao.facilitadores + ' facilitador' + (r.composicao.facilitadores === 1 ? '' : 'es') + ')' : '') + ' = ' + r.composicao.soma + ' (diferença de ' + Math.abs(r.composicao.diferenca) + ' pessoa' + (Math.abs(r.composicao.diferenca) === 1 ? '' : 's') + '). Confira a base importada e os parâmetros em ADMIN › Painel do Programa.</div>';
-      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio, conflitos: conflitos })[v](r);
+      if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio, conflitos: conflitos, publico: publicoAntesAgora })[v](r);
     }
     el.innerHTML = h;
     medirMenu();
@@ -963,6 +1041,7 @@
     if (rt) { st.rel.ev = rt.getAttribute('data-pnl-rel-todos') === 'sim' ? null : []; relRedesenhar('[data-pnl-rel-todos="' + rt.getAttribute('data-pnl-rel-todos') + '"]'); return; }
     var rx = e.target.closest && e.target.closest('[data-pnl="rel-exportar"]');
     if (rx) { e.preventDefault(); exportarRelatorio(rx); return; }
+    if (e.target.closest && e.target.closest('[data-pnl="aa-excel"]')) { baixarAntesAgora(); return; }
     var ex = e.target.closest && e.target.closest('[data-pnl="exportar"]');
     if (ex) { e.preventDefault(); exportar(ex); return; }
     var a = e.target.closest && e.target.closest('[data-pnl-admin]');
@@ -1003,5 +1082,5 @@
 
   function init() { primeiraLeitura(); }
   if (window.faRouter && window.faRouter.onPageInit) window.faRouter.onPageInit('painel', init);
-  window.faPainelPrograma = { atualizar: atualizar, _estado: function () { return st; }, _escalaGap: escalaGap, _evolucao: evolucao, _planilha: function (pub) { return st.r ? planilhaExportacao(st.r, pub) : null; }, _relatorio: function () { return st.r ? planilhaRelatorio(st.r) : null; } };
+  window.faPainelPrograma = { atualizar: atualizar, _estado: function () { return st; }, _escalaGap: escalaGap, _evolucao: evolucao, _regua: regua, _planilha: function (pub) { return st.r ? planilhaExportacao(st.r, pub) : null; }, _relatorio: function () { return st.r ? planilhaRelatorio(st.r) : null; } };
 })();

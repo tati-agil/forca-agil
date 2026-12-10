@@ -488,6 +488,41 @@ async function rodada(browser, rotulo, ctxOpts) {
     await z.ctx.close();
   }
 
+  /* AA (10/12): Público: antes e agora (prestação de contas) + rótulos dos gráficos que não se sobrepõem */
+  {
+    const dba = banco(), pa = dba['programa-publico-alvo'], v1 = pa.versoes[1], ks = Object.keys(v1.pessoas), v2 = JSON.parse(JSON.stringify(v1));
+    v2.pessoas.nova_previ_com_br = { nome: 'PESSOA NOVA', email: 'nova@previ.com.br', gerencia: 'G0', diretoria: 'DIRA', nivel: 'tecnico' }; delete v2.pessoas[ks[3]]; v2.importadaEm = 5000; pa.versoes[2] = v2; pa.vigente = 2;
+    dba['programa-config'].composicao = { total: 30, situacaoInativa: 1, cargoIncompativel: 5 };
+    dba['programa-config-auditoria'] = { x1: { campo: 'composicao', antes: '', depois: JSON.stringify({ total: 31, situacaoInativa: 2, cargoIncompativel: 5 }), em: 1000, por: ADM } };
+    const nvk = ks[10]; dba['programa-nao-participa'] = { [nvk]: true };
+    const y = await abrir(browser, ctxOpts, { db: dba, user: user(ADM) }, '#painel?v=publico');
+    await y.page.waitForSelector('[data-pnl-aa="total"]', { timeout: 15000 });
+    const L = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => [e.getAttribute('data-pnl-aa'), [...e.children].map((c) => c.textContent)])));
+    ok('AA1 antes e agora: total somado, base com quem entrou e saiu, cargo, não ativas e não vão fazer', L.total.slice(1, 4).join('|') === '31|30|−1' && L.base.slice(1, 4).join('|') === '24|24|não mudou' && /Entraram: PESSOA NOVA/.test(L.base[4]) && L.base[4].includes('Saíram: ' + v1.pessoas[ks[3]].nome) && L.cargo.slice(1, 4).join('|') === '5|5|não mudou' && L.inativas.slice(1, 4).join('|') === '2|1|−1' && L['nao-vai'].slice(1, 4).join('|') === '0|1|+1', L);
+    ok('AA2 cabe na tela, sem rolagem lateral nem erro', await semRolagem(y.page) && !y.erros.length, y.erros);
+    const pvA = await verificarTela(y.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
+    ok('AA3 padrão visual da consulta', !pvA.length, pvA.slice(0, 3));
+    await foto(y.page, rotulo.slice(0, 3) + '-publico');
+    const [dl] = await Promise.all([y.page.waitForEvent('download', { timeout: 15000 }), y.page.click('[data-pnl="aa-excel"]')]);
+    ok('AA4 baixa o Excel', /^publico-antes-e-agora-.*\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    const sobre = await y.page.evaluate(() => {
+      const P = window.faPainelPrograma, r = P._estado().r, caixa = document.createElement('div'); caixa.style.cssText = 'position:absolute;left:0;top:0;width:640px'; document.body.appendChild(caixa);
+      const bate = (html) => { caixa.innerHTML = html; const t = [...caixa.querySelectorAll('svg text')].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() })), out = []; const tela = caixa.querySelector('svg').getBoundingClientRect();
+        t.forEach((a, i) => { if (a.b.right > tela.right + 1 || a.b.left < tela.left - 1 || a.b.top < tela.top - 1 || a.b.bottom > tela.bottom + 1) out.push('fora: ' + a.t); t.slice(i + 1).forEach((c) => { if (a.b.left < c.b.right - 1 && c.b.left < a.b.right - 1 && a.b.top < c.b.bottom - 3 && c.b.top < a.b.bottom - 3) out.push(a.t + ' × ' + c.t); }); }); return out; };
+      const res = {};
+      [[87.6, 91.8, 95.7], [98, 99, 100], [40, 95, 97], [5, 8, 10], [50, 60, 72]].forEach((p) => { res['regua ' + p] = bate(P._regua(Object.assign({}, r, { pct: Object.assign({}, r.pct, { realizado: p[0], maxPlanejado: p[1], maxExpansao: p[2] }) }))); });
+      const mais = (n) => { const d = new Date(r.hoje + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      [0, 1, 3, 30].forEach((n) => { res['evolucao prazo +' + n] = bate(P._evolucao(Object.assign({}, r, { prazo: mais(n) }))); });
+      caixa.remove(); return res;
+    });
+    ok('AA5 rótulos da régua e da Evolução não se sobrepõem nem saem do desenho, mesmo com valores e datas próximos', Object.values(sobre).every((l) => !l.length), sobre);
+    await y.ctx.close();
+    const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=publico');
+    await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que a consulta é só da administração geral' });
+    ok('AA6 convidado não vê a consulta', !(await z.page.$('[data-pnl-aa]')));
+    await z.ctx.close();
+  }
+
   /* A: convidado */
   db = banco();
   x = await abrir(browser, ctxOpts, { db, user: user(CONV) }, '#painel');
