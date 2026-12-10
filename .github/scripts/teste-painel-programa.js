@@ -627,12 +627,12 @@ async function admin(browser, ctxOpts) {
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(500);
   ok('D3 configuração válida grava e acrescenta auditoria', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; const a = window.__CFG.db['programa-config-auditoria'] || {}; return !!c && !!c.facilitadores && Object.keys(a).length >= 2; }));
   await x.page.waitForSelector('#pnlaCompTotal');
-  await x.page.fill('#pnlaCompTotal', '592'); await x.page.fill('#pnlaCompInativa', '6'); await x.page.fill('#pnlaCompCargo', '72'); await x.page.fill('#pnlaMargem', '4'); await x.page.fill('#pnlaOcupacao', '70');
+  await x.page.fill('#pnlaCompTotal', '592'); await x.page.fill('#pnlaCompInativa', '6'); await x.page.fill('#pnlaCompCargo', '72'); await x.page.fill('#pnlaMargem', '4');
   /* 10/12: formato de turma extra e facilitação compartilhada saíram da tela; valor já gravado é preservado ao salvar */
-  ok('D3e sem os campos de turma extra e de facilitação compartilhada', !(await x.page.$('[data-pnla="facilitacao"], #pnlaFacDisp, [data-pnla-fmt]')));
+  ok('D3e sem os campos de turma extra, facilitação compartilhada e ocupação esperada', !(await x.page.$('[data-pnla="facilitacao"], #pnlaFacDisp, [data-pnla-fmt], #pnlaOcupacao')));
   ok('D3b sem base importada, a conta pede a base (não inventa número)', /Importe a base oficial/.test(await texto(x.page, '#pnlaCompConta')));
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(500);
-  ok('D3c total, situação não ativa, cargo não compatível e margem gravados', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; return c.margem === 4 && c.ocupacaoEsperada === 70 && !c.facilitacao && !c.formatos && c.composicao && c.composicao.total === 592 && c.composicao.situacaoInativa === 6 && c.composicao.cargoIncompativel === 72; }));
+  ok('D3c total, situação não ativa, cargo não compatível e margem gravados; a ocupação esperada já gravada (sem campo na tela) é preservada', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; return c.margem === 4 && c.ocupacaoEsperada === 70 && !c.facilitacao && !c.formatos && c.composicao && c.composicao.total === 592 && c.composicao.situacaoInativa === 6 && c.composicao.cargoIncompativel === 72; }));
   /* planilha com um e-mail repetido e um fora do domínio */
   const linhas = [['ANNOME', 'ANEMAIL', 'GERENCIA', 'DIRETORIA', 'nivel']];
   for (let i = 0; i < 24; i++) linhas.push(['P' + i, 'p' + i + '@previ.com.br', 'G' + (i % 3), i < 12 ? 'DIRA' : 'DIRB', i === 0 ? 'diretor' : i === 1 ? 'assessor' : 'tecnico']);
