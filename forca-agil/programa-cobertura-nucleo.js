@@ -722,6 +722,31 @@
     return out;
   }
 
+  /* PÚBLICO: ANTES E AGORA (pedido da dona, 10/12/2026 — prestação de contas). Compara duas versões da base: quem entrou,
+     quem saiu e quantos por nível. A mesma pessoa é reconhecida pela chave (e-mail) ou, se o e-mail foi corrigido, pelo
+     nome; o nível que a versão antiga não guardava vem da versão atual da mesma pessoa. */
+  function comparaPublico(antes, agora) {
+    antes = antes || {}; agora = agora || {};
+    var norm = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); };
+    var porNome = function (o) { var m = {}; Object.keys(o).forEach(function (k) { var n = norm((o[k] || {}).nome); if (n) m[n] = k; }); return m; };
+    var nAntes = porNome(antes), nAgora = porNome(agora);
+    var par = function (o, nomes, k, p) { return o[k] ? k : nomes[norm((p || {}).nome)] || ''; };
+    var conta = function () { return { tecnicos: 0, gestores: 0, diretores: 0, assessores: 0, semNivel: 0 }; };
+    var out = { antes: Object.keys(antes).length, agora: Object.keys(agora).length, entraram: [], sairam: [], niveisAntes: conta(), niveisAgora: conta() };
+    Object.keys(agora).forEach(function (k) {
+      out.niveisAgora[publicoDoNivel((agora[k] || {}).nivel) || 'semNivel']++;
+      if (!par(antes, nAntes, k, agora[k])) out.entraram.push(String((agora[k] || {}).nome || k).trim());
+    });
+    Object.keys(antes).forEach(function (k) {
+      var q = par(agora, nAgora, k, antes[k]);
+      out.niveisAntes[publicoDoNivel((antes[k] || {}).nivel) || (q ? publicoDoNivel((agora[q] || {}).nivel) : '') || 'semNivel']++;
+      if (!q) out.sairam.push(String((antes[k] || {}).nome || k).trim());
+    });
+    var alfa = function (a, b) { return a.localeCompare(b, 'pt-BR'); };
+    out.entraram.sort(alfa); out.sairam.sort(alfa);
+    return out;
+  }
+
   /* Relatório de pessoas (aprovado pela dona, nov/2026): a situação considerando SÓ os eventos escolhidos, com a mesma
      ordem de prioridade do programa (realizou > inscrita > interessada > cadastrada sem engajamento > sem cadastro) e os
      mesmos registros (os de `lista[i].registros`, que já seguem as regras de calcular). Com todos os eventos do programa
@@ -737,7 +762,7 @@
     return { situacao: pessoa.cadastro ? 'sem-engajamento' : 'sem-cadastro', turmas: [] };
   }
 
-  var api = { situacaoNosEventos: situacaoNosEventos, PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, cadastroXBase: cadastroXBase, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
+  var api = { situacaoNosEventos: situacaoNosEventos, PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, cadastroXBase: cadastroXBase, comparaPublico: comparaPublico, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (raiz) raiz.faProgramaCobertura = api;
 })(typeof window !== 'undefined' ? window : null);
