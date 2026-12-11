@@ -207,6 +207,7 @@
       '<circle cx="60" cy="60" r="50" fill="none" stroke="#7ee2a8" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + ang + ' 314.2" transform="rotate(-90 60 60)"/>' +
       '<text x="60" y="64" text-anchor="middle" fill="#eaf1ff" font-family="Anton, sans-serif" font-size="24">' + pct(r.realizou, r.N) + '</text></svg>' +
       '<div><div class="pnl-big"><span data-pnl="realizou">' + r.realizou + '</span> <small>de <span data-pnl="publico">' + r.N + '</span></small></div><p class="pnl-sub">pessoas do público-alvo realizaram</p>' +
+      (r.excluidosFacilitadores ? '<p class="pnl-sub" data-pnl="publico-conta"><small>' + r.N + ' = ' + (r.N + r.excluidosFacilitadores) + ' da planilha − ' + r.excluidosFacilitadores + (r.excluidosFacilitadores === 1 ? ' facilitador' : ' facilitadores') + '</small></p>' : '') +
       '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
       /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
       (r.treinados ? '<p class="pnl-sub" data-pnl="treinados">Pessoas treinadas: <b data-pnl="treinados-total">' + r.treinados.total + '</b> · alunos que realizaram <b>' + r.treinados.alunos + '</b> + facilitadores <b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b> <small>(facilitadores não entram na cobertura)</small></p>' : '') + (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>' + contaBase(r);
@@ -809,7 +810,8 @@
         if (!v0) v0 = vs[0];
         return Promise.all([le('programa-publico-alvo/versoes/' + v0 + '/pessoas'), pFora]).then(function (x) {
           var pessoas = x[0];
-          return { fora: x[1], em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
+          var fac = {}; lista.forEach(function (a) { if (a.campo === 'facilitadores' && ms(a.em) <= ms(c0.em)) fac = ler(a); });   /* facilitadores configurados naquele dia */
+          return { facil: fac, fora: x[1], em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
         });
       });
     }).then(function (a) { st.antes = a; }, function () { st.antes = { erro: true }; }).then(render);
@@ -824,6 +826,10 @@
     var ina0 = Number(a.comp.situacaoInativa) || 0, car0 = Number(a.comp.cargoIncompativel) || 0, ina = c.situacaoInativa || 0, car = c.cargoIncompativel || 0;
     var quem = [cmp.entraram.length ? 'Entraram: ' + cmp.entraram.join(', ') + '.' : '', cmp.sairam.length ? 'Saíram: ' + cmp.sairam.join(', ') + '.' : ''].filter(Boolean).join(' ');
     var nA = cmp.niveisAntes, nB = cmp.niveisAgora;
+    /* facilitadores que estão na base, antes e agora (a lista de facilitadores é pelo e-mail) */
+    var f0 = Object.keys(a.facil || {}).filter(function (k) { return a.pessoas[k]; }), f1 = (r.facilitadoresLista || []).filter(function (x) { return x.naBase; }).map(function (x) { return NUC.emailKey(x.email); }), nomeBase = function (k) { return String((pb[k] || a.pessoas[k] || {}).nome || k).trim(); };
+    var facMais = f1.filter(function (k) { return f0.indexOf(k) < 0; }).map(nomeBase).sort(), facMenos = f0.filter(function (k) { return f1.indexOf(k) < 0; }).map(nomeBase).sort();
+    var quemFac = [facMais.length ? 'Entraram: ' + facMais.join(', ') + '.' : '', facMenos.length ? 'Saíram: ' + facMenos.join(', ') + '.' : ''].filter(Boolean).join(' ');
     var quemNivel = function (n) { var m = cmp.maisNivel[n], s = cmp.menosNivel[n]; return [m.length ? 'Entraram: ' + m.join(', ') + '.' : '', s.length ? 'Saíram: ' + s.join(', ') + '.' : ''].filter(Boolean).join(' '); };
     var sinal = function (d) { return (d > 0 ? '+' : '−') + Math.abs(d); };
     var partes = [['base', cmp.agora - cmp.antes], ['cargo não compatível', car - car0], ['situação não ativa', ina - ina0]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ' ' + sinal(x[1]); });
@@ -833,6 +839,8 @@
       { k: 'tecnicos', rot: 'Técnicos', antes: nA.tecnicos, agora: nB.tecnicos, sub: true, expl: quemNivel('tecnicos'), lista: daBase('tecnicos') }, { k: 'gestores', rot: 'Gestores', antes: nA.gestores, agora: nB.gestores, sub: true, expl: quemNivel('gestores'), lista: daBase('gestores') },
       { k: 'diretores', rot: 'Diretores', antes: nA.diretores, agora: nB.diretores, sub: true, expl: quemNivel('diretores'), lista: daBase('diretores') }, { k: 'assessores', rot: 'Assessores', antes: nA.assessores, agora: nB.assessores, sub: true, expl: quemNivel('assessores'), lista: daBase('assessores') },
       nA.semNivel || nB.semNivel ? { k: 'sem-nivel', rot: 'Sem nível na planilha', antes: nA.semNivel, agora: nB.semNivel, sub: true, expl: quemNivel('semNivel'), lista: daBase('semNivel') } : null,
+      { k: 'facilitadores', rot: 'Facilitadores', antes: f0.length, agora: f1.length, expl: ['Dão o curso: estão na base, mas não precisam fazer.', quemFac].filter(Boolean).join(' '), lista: f1.map(function (k) { return { nome: nomeBase(k), det: (pb[k] || {}).gerencia || '' }; }).sort(alfa) },
+      { k: 'precisa', rot: 'Público que precisa fazer', antes: cmp.antes - f0.length, agora: cmp.agora - f1.length, expl: 'Base − facilitadores. É o número da cobertura.', forte: true },
       { k: 'cargo', rot: 'Cargo não compatível', antes: car0, agora: car, expl: ['Fora do público: conselheiros, estagiários, aprendizes.', saiuDe('cargo')].filter(Boolean).join(' '), lista: doGrupo('cargo'), porDet: true },
       { k: 'inativas', rot: 'Situação não ativa', antes: ina0, agora: ina, expl: ['Fora do público: afastados e extraquadro.', saiuDe('inativa')].filter(Boolean).join(' '), lista: doGrupo('inativa') },
       { k: 'nao-vai', rot: 'Não vão fazer', antes: a.naoVai, agora: naoVao.length, expl: 'Já contadas na base: não mudam o total.', lista: naoVao.sort(alfa) },

@@ -495,11 +495,12 @@ async function rodada(browser, rotulo, ctxOpts) {
     dba['programa-config'].composicao = { total: 30, situacaoInativa: 1, cargoIncompativel: 5 };
     dba['programa-config-auditoria'] = { x1: { campo: 'composicao', antes: '', depois: JSON.stringify({ total: 31, situacaoInativa: 2, cargoIncompativel: 5 }), em: 1000, por: ADM } };
     dba['programa-fora-publico'] = { a: { nome: 'CONS UM', cargo: 'Conselheiro', grupo: 'cargo' }, b: { nome: 'EST DOIS', cargo: 'Estagiário', grupo: 'cargo' }, c: { nome: 'AFAST TRES', cargo: 'Afastado', grupo: 'inativa' }, d: { nome: 'FOI QUATRO', cargo: 'Extraquadro', grupo: 'inativa', saiu: 'passou para a base' } };
+    const fk = ks[12], fm = v1.pessoas[fk].email; dba['programa-config'].facilitadores = { [fk]: fm };
     const nvk = ks[10]; dba['programa-nao-participa'] = { [nvk]: true };
     const y = await abrir(browser, ctxOpts, { db: dba, user: user(ADM) }, '#painel?v=publico');
     await y.page.waitForSelector('[data-pnl-aa="total"]', { timeout: 15000 });
     const L = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => [e.getAttribute('data-pnl-aa'), [...e.children].map((c) => c.textContent)])));
-    ok('AA1 antes e agora: total somado, base com quem entrou e saiu, cargo, não ativas e não vão fazer', L.total.slice(1, 4).join('|') === '31|30|−1' && L.base.slice(1, 4).join('|') === '24|24|não mudou' && /Entraram: PESSOA NOVA/.test(L.base[4]) && L.base[4].includes('Saíram: ' + v1.pessoas[ks[3]].nome) && /Entraram: PESSOA NOVA/.test(L.tecnicos[4]) && /situação não ativa −1/.test(L.total[4]) && L.cargo.slice(1, 4).join('|') === '5|5|não mudou' && L.inativas.slice(1, 4).join('|') === '2|1|−1' && L['nao-vai'].slice(1, 4).join('|') === '0|1|+1', L);
+    ok('AA1 antes e agora: total somado, base com quem entrou e saiu, cargo, não ativas e não vão fazer', L.total.slice(1, 4).join('|') === '31|30|−1' && L.base.slice(1, 4).join('|') === '24|24|não mudou' && /Entraram: PESSOA NOVA/.test(L.base[4]) && L.base[4].includes('Saíram: ' + v1.pessoas[ks[3]].nome) && /Entraram: PESSOA NOVA/.test(L.tecnicos[4]) && /situação não ativa −1/.test(L.total[4]) && L.cargo.slice(1, 4).join('|') === '5|5|não mudou' && L.inativas.slice(1, 4).join('|') === '2|1|−1' && L.facilitadores.slice(1, 4).join('|') === '0|1|+1' && L.facilitadores[4].includes(v1.pessoas[fk].nome) && L.precisa.slice(1, 4).join('|') === '24|23|−1' && L['nao-vai'].slice(1, 4).join('|') === '0|1|+1', L);
     await y.page.$$eval('.pnl-aa-lista', (l) => l.forEach((e) => { e.open = true; }));
     const ab = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => { const d = e.querySelector('.pnl-aa-lista'); return [e.getAttribute('data-pnl-aa'), d ? { n: d.querySelectorAll('li').length, t: d.textContent } : null]; })));
     ok('AA7 listas que abrem: base inteira, fora do público por cargo, não ativas (com quem saiu) e não vão fazer', ab.base.n === 24 && ab.cargo.n === 2 && /Conselheiro · 1/.test(ab.cargo.t) && /A lista guardada tem 2/.test(ab.cargo.t) && ab.inativas.n === 1 && /AFAST TRES/.test(ab.inativas.t) && /Saiu: FOI QUATRO \(passou para a base\)/.test(L.inativas[4]) && ab['nao-vai'].n === 1 && !ab.total, ab);
@@ -520,6 +521,8 @@ async function rodada(browser, rotulo, ctxOpts) {
       caixa.remove(); return res;
     });
     ok('AA5 rótulos da régua e da Evolução não se sobrepõem nem saem do desenho, mesmo com valores e datas próximos', Object.values(sobre).every((l) => !l.length), sobre);
+    await y.page.evaluate(() => { location.hash = '#painel'; }); await y.page.waitForSelector('[data-pnl="publico-conta"]', { timeout: 10000 });
+    ok('AA8 cartão Cobertura explica o público: planilha − facilitadores', /^23 = 24 da planilha − 1 facilitador$/.test((await texto(y.page, '[data-pnl="publico-conta"]')).trim()), await texto(y.page, '[data-pnl="publico-conta"]'));
     await y.ctx.close();
     const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=publico');
     await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que a consulta é só da administração geral' });
