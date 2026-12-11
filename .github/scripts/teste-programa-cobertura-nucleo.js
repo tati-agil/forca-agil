@@ -411,7 +411,10 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
     ok('QF2 a conta fecha: soma das categorias = público − realizou; a chamar = sem inscritas e sem quem não vai', [q, base4].every((x) => x.faltam.total === x.N - x.realizou && soma(x.faltam) === x.faltam.total && x.faltam.inscrita + x.faltam.chamar + x.faltam['nao-vai'] === x.faltam.total), [q.faltam, base4.faltam]); }
   { /* AA (10/12/2026): público antes e agora */
     const x = N.comparaPublico({ a: { nome: 'ANA', nivel: 'tecnico' }, b_prov: { nome: 'BIA LIMA' }, c: { nome: 'CAIO' } }, { a: { nome: 'ANA MARIA', nivel: 'tecnico' }, b: { nome: 'Bia  Lima', nivel: 'gestor' }, d: { nome: 'DAN', nivel: 'assessor' } });
-    ok('AA1 e-mail corrigido (mesmo nome) e nome corrigido (mesmo e-mail) não são entrada nem saída; nível antigo vem da base atual', x.antes === 3 && x.agora === 3 && x.entraram.join() === 'DAN' && x.sairam.join() === 'CAIO' && x.niveisAntes.tecnicos === 1 && x.niveisAntes.gestores === 1 && x.niveisAntes.semNivel === 1 && x.niveisAgora.assessores === 1, x); }
+    ok('AA1 e-mail corrigido (mesmo nome) e nome corrigido (mesmo e-mail) não são entrada nem saída; nível antigo vem da base atual', x.antes === 3 && x.agora === 3 && x.entraram.join() === 'DAN' && x.sairam.join() === 'CAIO' && x.niveisAntes.tecnicos === 1 && x.niveisAntes.gestores === 1 && x.niveisAntes.semNivel === 1 && x.niveisAgora.assessores === 1, x);
+    ok('AA2 nomes por nível: quem entrou e quem saiu', x.maisNivel.assessores.join() === 'DAN' && x.menosNivel.semNivel.join() === 'CAIO' && !x.maisNivel.gestores.length, [x.maisNivel, x.menosNivel]);
+    const y = N.comparaPublico({ a: { nome: 'ANA', nivel: 'tecnico' } }, { a: { nome: 'ANA', nivel: 'gestor' } });
+    ok('AA3 quem muda de nível aparece nos dois níveis e não entra nem sai da base', y.maisNivel.gestores.join() === 'ANA' && y.menosNivel.tecnicos.join() === 'ANA' && !y.entraram.length && !y.sairam.length, y); }
   /* cadastro × planilha (09/12/2026): nome, área e mesma pessoa com outro e-mail */
   const montar = (extra) => cenario((E) => {
     E.base.pessoas[k(P1)] = Object.assign({}, E.base.pessoas[k(P1)], { nome: 'MARIA JOSÉ  DA SILVA', email: P1, gerencia: 'GERX', diretoria: 'DIRX' });

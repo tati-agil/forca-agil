@@ -732,18 +732,24 @@
     var nAntes = porNome(antes), nAgora = porNome(agora);
     var par = function (o, nomes, k, p) { return o[k] ? k : nomes[norm((p || {}).nome)] || ''; };
     var conta = function () { return { tecnicos: 0, gestores: 0, diretores: 0, assessores: 0, semNivel: 0 }; };
-    var out = { antes: Object.keys(antes).length, agora: Object.keys(agora).length, entraram: [], sairam: [], niveisAntes: conta(), niveisAgora: conta() };
+    /* quem mudou a conta de cada nível: entrou/saiu da base ou trocou de nível */
+    var nomes = function () { return { tecnicos: [], gestores: [], diretores: [], assessores: [], semNivel: [] }; };
+    var out = { maisNivel: nomes(), menosNivel: nomes(), antes: Object.keys(antes).length, agora: Object.keys(agora).length, entraram: [], sairam: [], niveisAntes: conta(), niveisAgora: conta() };
     Object.keys(agora).forEach(function (k) {
-      out.niveisAgora[publicoDoNivel((agora[k] || {}).nivel) || 'semNivel']++;
-      if (!par(antes, nAntes, k, agora[k])) out.entraram.push(String((agora[k] || {}).nome || k).trim());
+      var nv = publicoDoNivel((agora[k] || {}).nivel) || 'semNivel', nome = String((agora[k] || {}).nome || k).trim();
+      out.niveisAgora[nv]++;
+      if (!par(antes, nAntes, k, agora[k])) { out.entraram.push(nome); out.maisNivel[nv].push(nome); }
     });
     Object.keys(antes).forEach(function (k) {
       var q = par(agora, nAgora, k, antes[k]);
-      out.niveisAntes[publicoDoNivel((antes[k] || {}).nivel) || (q ? publicoDoNivel((agora[q] || {}).nivel) : '') || 'semNivel']++;
-      if (!q) out.sairam.push(String((antes[k] || {}).nome || k).trim());
+      var na = q ? publicoDoNivel((agora[q] || {}).nivel) : '', nv = publicoDoNivel((antes[k] || {}).nivel) || na || 'semNivel', nome = String((antes[k] || {}).nome || k).trim();
+      out.niveisAntes[nv]++;
+      if (!q) { out.sairam.push(nome); out.menosNivel[nv].push(nome); }
+      else if ((na || 'semNivel') !== nv) { out.maisNivel[na || 'semNivel'].push(nome); out.menosNivel[nv].push(nome); }
     });
     var alfa = function (a, b) { return a.localeCompare(b, 'pt-BR'); };
     out.entraram.sort(alfa); out.sairam.sort(alfa);
+    Object.keys(out.maisNivel).forEach(function (n) { out.maisNivel[n].sort(alfa); out.menosNivel[n].sort(alfa); });
     return out;
   }
 

@@ -3491,6 +3491,14 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
   #page-painel .pnl-aa td:last-child:empty { display: none; }
   #page-painel .pnl-aa td:nth-child(n+2):nth-child(-n+4)::before { content: attr(data-label); display: block; font-size: var(--arq-fs-meta); font-weight: 400; color: var(--ink-3); }
 }
+#page-painel .pnl-aa-lista > summary { cursor: pointer; color: var(--cyan-soft); font-size: var(--arq-fs-aux); margin-top: 4px; width: fit-content; }
+#page-painel .pnl-aa-lista > summary:hover { text-decoration: underline; }
+#page-painel .pnl-aa-nomes { max-height: 320px; overflow-y: auto; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+#page-painel .pnl-aa-nomes ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 3px 14px; }
+#page-painel .pnl-aa-nomes li { font-size: var(--arq-fs-aux); color: var(--ink); overflow-wrap: anywhere; }
+#page-painel .pnl-aa-nomes li small { color: var(--ink-3); font-size: var(--arq-fs-meta); }
+#page-painel .pnl-aa-nomes h4 { margin: 10px 0 4px; font-family: var(--font-head); font-weight: 600; font-size: var(--arq-fs-aux); color: var(--gold); }
+#page-painel .pnl-aa-nomes h4:first-child { margin-top: 0; }
 /* Mobilização (10/12): "Ainda não fizeram" como uma conta só, uma linha por categoria */
 .pnl-card > .pnl-nota + .pnl-barra { margin-top: 12px; }
 .pnl-falta { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line); }

@@ -96,7 +96,7 @@ Imagens e templates ficam em `forca-agil/assets/` e `forca-agil/cert-template-*.
 
 ## 3. Dicionário do banco
 
-Firebase Realtime Database, projeto `kyber-agil`. **49 nós** na raiz de `database.rules.json`.
+Firebase Realtime Database, projeto `kyber-agil`. **50 nós** na raiz de `database.rules.json`.
 "Módulos" lista os arquivos que leem ou gravam o nó (conferido por busca no código).
 Para **quem pode ler e gravar**, a fonte é sempre `database.rules.json`.
 
@@ -120,6 +120,7 @@ Para **quem pode ler e gravar**, a fonte é sempre `database.rules.json`.
 | `programa-calendario` | Dias sem expediente do Painel do Programa: `<AAAA-MM-DD>` → `{ motivo, em, por }`. Sábado e domingo nunca contam (regra do núcleo). | painel-programa, painel-programa-admin | Admin geral grava; admin e convidados leem. |
 | `programa-nao-participa` | Pessoas da base indicadas como "não vão fazer" (`<chave>: true`, sem o motivo). Entra na segunda conta do painel; inscrever a pessoa no ADMIN retira a indicação na mesma gravação, com auditoria (02/12/2026); a página Turmas não deixa a própria pessoa registrar interesse e pede para falar com a GETHO. | painel-programa, painel-programa-admin, admin (portas de inscrição), app (Turmas) | Admin geral grava, sempre junto com o detalhe; admin e convidados leem a lista; a própria pessoa lê só a própria marca. |
 | `programa-nao-participa-detalhe` | Motivo da indicação: `{ motivo (ferias, licenca ou outro), volta?, em (servidor), por }`. | painel-programa-admin | Só o admin geral lê e grava. |
+| `programa-fora-publico` | Pessoas fora do público do programa, para a consulta Público: antes e agora (10/12/2026): `<id>: { nome, cargo, grupo: cargo|inativa, saiu (opcional: para onde foi) }`. Só nome e cargo, sem CPF nem matrícula. | painel-programa | Só o admin geral lê; ninguém grava pelo site (carga pelo console do Firebase). |
 | `programa-conflitos` | Marcações da consulta Conflitos do Painel (02/12/2026): `<id do conflito>: { estado: tratado|aceito, nota (obrigatória em aceito), em, por, tipo, resumo }`. O id vem do núcleo (`tipo|turma|pessoa`); ausente = em aberto. | painel-programa | Só o admin geral lê e grava; cada marcação e cada reabertura vão também para `programa-config-auditoria`. |
 | `programa-publico-alvo` | Base oficial do público-alvo, versionada: `versoes/<n>` = `{ importadaEm, importadaPor, total, origem, pessoas: { <chave>: { email, nome, gerencia, diretoria, nivel? } } }` (imutável depois de gravada) e `vigente` = n. `nivel` (`tecnico` | `gestor` | `diretor` | `assessor`, da coluna nível da planilha) define o público no painel; diretor e assessor só ocupam vaga em turma sem público de cargo e não geram turma extra. | painel-programa, painel-programa-admin | Admin geral grava (versão nova + vigente na mesma gravação, só depois da prévia); admin e convidados leem. Sem `nivel`, técnico/gestor vem de `fa-gerentes`. |
 | `fa-avaliacao-autorizados` | Perfil funcional "Avaliação" (`avaliacao` ou `avaliacao-arquitetura`), de A FLORESTA, que saiu do site em 09/12/2026. | auth | `auth.js` ainda lê (perfil da sessão); não há mais tela que conceda; só admin geral grava. |
