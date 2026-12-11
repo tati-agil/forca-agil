@@ -195,6 +195,7 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('N1 realizados = núcleo', (await texto(x.page, '[data-pnl="realizou"]')) === String(r.realizou), [await texto(x.page, '[data-pnl="realizou"]'), r.realizou]);
   ok('N2 público = núcleo (base vigente)', (await texto(x.page, '[data-pnl="publico"]')) === String(r.N));
   ok('N3 pendentes = núcleo', (await texto(x.page, '[data-pnl="pendentes"]')) === String(r.pendentes));
+  ok('N3f pessoas treinadas num quadro separado da cobertura', !(await x.page.$('.pnl-cob [data-pnl="treinados"]')) && /outra conta/.test(await texto(x.page, '[data-pnl="treinados"]')));
   ok('N3b pessoas treinadas (alunos + facilitadores) = núcleo', (await texto(x.page, '[data-pnl="treinados-total"]')) === String(r.treinados.total) && (await texto(x.page, '[data-pnl="treinados-facilitadores"]')) === String(r.treinados.facilitadores), [await texto(x.page, '[data-pnl="treinados"]'), r.treinados]);
   { const dv = r.divisaoBase, t = async (s) => texto(x.page, '[data-pnl="' + s + '"]');
     ok('N3c base oficial = fez + não fez + não vai fazer + facilitadores (núcleo)', (await t('base-total')) === String(dv.total) && (await t('base-fez')) === String(dv.fez) && (await t('base-nao-fez')) === String(dv.naoFez) && (await t('base-nao-vai')) === String(dv.naoVai) && (await t('base-facilitadores')) === String(dv.facilitadores) && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, [await t('divisao-base'), dv]); }
