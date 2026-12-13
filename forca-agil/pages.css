@@ -3545,8 +3545,6 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
 .pnl-cal-visao { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .pnl-cal-visao .btn[aria-pressed="true"] { border-color: var(--gold); color: var(--ink); }
 .pnl-cal--sem-sim .pnl-t--nt, .pnl-cal--sem-sim .pnl-t--ng, .pnl-cal--sem-sim .pnl-leg-sim { display: none; }
-.pnl-t--cancel, .pnl-leg i.pnl-t--cancel { background: rgba(255,59,48,.08); border-color: rgba(255,120,110,.7); border-style: dashed; }
-.pnl-t--cancel { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgba(255,120,110,.9); }
 .pnl-dia .pnl-t-qt, .pnl-t-qt { display: inline; margin: 0; font-family: var(--font-mono); font-weight: 700; color: var(--gold); }
 .pnl-t--t, .pnl-leg i.pnl-t--t { background: rgba(90,160,238,.22); border-color: rgba(90,160,238,.6); }
 .pnl-t--g, .pnl-leg i.pnl-t--g { background: rgba(185,163,255,.20); border-color: rgba(185,163,255,.6); }

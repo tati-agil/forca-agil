@@ -723,15 +723,14 @@
   function calendario(r) {
     if (!r.uteis.length) return '<article class="pnl-card"><h2>Calendário útil</h2><p class="pnl-nota">Sem dias úteis entre a primeira data possível e o prazo.</p></article>';
     var marca = {}; function m(dia, txt, cls, qt, dica) { (marca[dia] = marca[dia] || []).push('<span class="pnl-t ' + cls + '" title="' + esc((qt ? qt.titulo + ' · ' : '') + (dica || txt)) + '">' + (qt ? '<b class="pnl-t-qt" data-pnl="cal-ocupacao">' + esc(qt.curto) + '</b> ' : '') + esc(txt) + '</span>'); }
-    var temCancelada = false;
     /* início: a semana da primeira turma (as já realizadas também aparecem, esmaecidas como os dias que passaram) */
     var inicioIso = r.primeiraData;
     r.turmas.forEach(function (t) {
       var d0 = !t.cancelada && (t.dias || []).slice().sort()[0];
       if (d0 && d0 < inicioIso) inicioIso = d0;
       var fim = t.encerrada ? ' · encerrada' : '';
-      // Turma cancelada continua no calendário, riscada e marcada, para não parecer dia livre nem turma que conta.
-      if (t.cancelada) { (t.dias || []).forEach(function (d) { temCancelada = true; m(d, 'Cancelada · ' + t.label, 'pnl-t--cancel'); }); return; }
+      // Turma cancelada não aparece no calendário (decisão da dona, 13/12/2026); segue listada em Turmas do programa.
+      if (t.cancelada) return;
       // Interessados + inscritos (registros ativos) sobre as vagas, para ver de relance quanto cada turma já tem.
       var qt = { curto: t.ocupacao + (t.vagas ? '/' + t.vagas : ''), titulo: t.ocupacao + ' interessados e inscritos' + (t.vagas ? ' para ' + t.vagas + ' vagas' : '') };
       // Turma de vários encontros aparece em todos os dias (ocupa o calendário), mas o número só no 1º: os outros dizem
@@ -758,7 +757,7 @@
       if (iso >= r.primeiraData) passada = false;
       semana += '<div class="pnl-dia' + (ind ? ' pnl-dia--ind' : '') + (fora ? ' pnl-dia--fora' : '') + '"><b>' + br(iso) + '</b>' + (ind ? '<span class="pnl-nota">' + esc(ind) + '</span>' : '') + (marca[iso] || []).join('') + '</div>';
     }
-    return h + '</div></div><div class="pnl-leg"><span><i class="pnl-t--t"></i>Turma de técnicos</span><span><i class="pnl-t--g"></i>Turma de gestores</span><span class="pnl-leg-sim"><i class="pnl-t--nt"></i>Nova de técnicos (simulada)</span><span class="pnl-leg-sim"><i class="pnl-t--ng"></i>Nova de gestores (simulada)</span><span><i class="pnl-dia--ind"></i>Dia sem expediente</span><span><b class="pnl-t-qt">18/20</b>&nbsp;interessados + inscritos / vagas (só no 1º encontro; "2º de 5" = mesma turma, mesmas pessoas)</span>' + (temCancelada ? '<span data-pnl="leg-cancelada"><i class="pnl-t--cancel"></i>Turma cancelada (não conta)</span>' : '') + '</div></article>';
+    return h + '</div></div><div class="pnl-leg"><span><i class="pnl-t--t"></i>Turma de técnicos</span><span><i class="pnl-t--g"></i>Turma de gestores</span><span class="pnl-leg-sim"><i class="pnl-t--nt"></i>Nova de técnicos (simulada)</span><span class="pnl-leg-sim"><i class="pnl-t--ng"></i>Nova de gestores (simulada)</span><span><i class="pnl-dia--ind"></i>Dia sem expediente</span><span><b class="pnl-t-qt">18/20</b>&nbsp;interessados + inscritos / vagas (só no 1º encontro; "2º de 5" = mesma turma, mesmas pessoas)</span>' + '</div></article>';
   }
   function evolucao(r) {
     if (!r.evolucao.length) return '<article class="pnl-card"><h2>Realizado acumulado</h2><p class="pnl-nota">Ainda não há turma encerrada com realização.</p></article>';
