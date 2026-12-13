@@ -9509,6 +9509,73 @@
     return 'andamento';
   }
 
+  /* Equipe de facilitação por turma (pedido da dona, 03/12/2026): todas as turmas, com quem é responsável e quem
+     facilita, filtradas por evento, situação e equipe ("sem equipe", "sem responsável"), e o Excel do que está filtrado.
+     Só leitura: monta com os mesmos dados que a lista de facilitadores já leu (turmas-equipe, turmas, turmas-config,
+     eventos); para mudar a equipe, continua sendo o botão Equipe da turma. */
+  var SIT_EQT = { programada: 'Programada', andamento: 'Em andamento ou sem conclusão', concluida: 'Concluída', cancelada: 'Cancelada' };
+  function linhasEquipePorTurma(equipe, turmas, config, eventos) {
+    return Object.keys(turmas).map(function (k) {
+      var t = turmas[k] || {}, dias = (t.dias || []).slice().sort(), membros = equipe[k] || {};
+      var lista = Object.keys(membros).map(function (m) { var x = membros[m] || {}; return { nome: x.name || x.email || m, email: x.email || '', papel: x.papel }; })
+        .sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+      var resp = lista.filter(function (x) { return x.papel === 'responsavel'; }), apoio = lista.filter(function (x) { return x.papel !== 'responsavel'; });
+      return { key: k, eventoKey: t.eventoKey || '', evento: (eventos[t.eventoKey] || {}).nome || '—', turma: t.label || k, primeiro: dias[0] || '',
+        datas: dias.map(function (d) { return d.split('-').reverse().join('/'); }).join(', '), fase: faseTurmaFacilitacao(t, config[k]),
+        resp: resp, apoio: apoio, total: lista.length };
+    }).sort(function (a, b) { return a.primeiro < b.primeiro ? -1 : a.primeiro > b.primeiro ? 1 : a.turma.localeCompare(b.turma, 'pt-BR', { numeric: true }); });
+  }
+  function montarEquipePorTurma(c, equipe, turmas, config, eventos) {
+    var todas = linhasEquipePorTurma(equipe, turmas, config, eventos);
+    var evs = {}; todas.forEach(function (l) { if (l.eventoKey) evs[l.eventoKey] = l.evento; });
+    var sec = document.createElement('section');
+    sec.setAttribute('data-eqt', 'secao');
+    sec.innerHTML = '<h4 style="margin-top:32px">Equipe de facilitação por turma</h4>' +
+      '<p class="admin-empty" style="margin-bottom:12px">Quem é responsável e quem facilita em cada turma. Use os filtros para achar as turmas sem equipe ou sem responsável; o Excel leva só o que está filtrado. Para mudar a equipe, use o botão Equipe da turma em Eventos.</p>' +
+      '<div class="sorteios-filtros">' +
+        '<label class="sorteios-filtro">Evento <select data-eqt-filtro="evento"><option value="">Todos</option>' +
+          Object.keys(evs).sort(function (a, b) { return evs[a].localeCompare(evs[b], 'pt-BR'); }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(evs[k]) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="sorteios-filtro">Situação da turma <select data-eqt-filtro="situacao"><option value="ativas">Todas, menos as canceladas</option><option value="">Todas</option>' +
+          Object.keys(SIT_EQT).map(function (k) { return '<option value="' + k + '">' + SIT_EQT[k] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="sorteios-filtro">Equipe <select data-eqt-filtro="equipe"><option value="">Todas</option><option value="sem-equipe">Sem ninguém na equipe</option><option value="sem-responsavel">Sem responsável</option><option value="com-equipe">Com equipe</option></select></label>' +
+        '<button type="button" class="btn btn--sm" data-eqt="exportar">&#x1F4CA; Excel</button>' +
+      '</div>' +
+      '<p class="admin-empty" data-eqt="contagem" role="status"></p><div data-eqt="lista"></div>';
+    c.appendChild(sec);
+    var f = function (n) { return sec.querySelector('[data-eqt-filtro="' + n + '"]').value; };
+    function filtradas() {
+      var ev = f('evento'), sit = f('situacao'), eq = f('equipe');
+      return todas.filter(function (l) {
+        if (ev && l.eventoKey !== ev) return false;
+        if (sit === 'ativas' ? l.fase === 'cancelada' : sit && l.fase !== sit) return false;
+        if (eq === 'sem-equipe') return l.total === 0;
+        if (eq === 'sem-responsavel') return !l.resp.length;
+        if (eq === 'com-equipe') return l.total > 0;
+        return true;
+      });
+    }
+    var nomes = function (xs) { return xs.map(function (x) { return x.nome; }).join(', '); };
+    function desenhar() {
+      var ls = filtradas();
+      sec.querySelector('[data-eqt="contagem"]').textContent = ls.length + (ls.length === 1 ? ' turma' : ' turmas') +
+        ' · ' + ls.filter(function (l) { return !l.total; }).length + ' sem ninguém na equipe · ' + ls.filter(function (l) { return !l.resp.length; }).length + ' sem responsável';
+      sec.querySelector('[data-eqt="lista"]').innerHTML = ls.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Evento</th><th>Turma</th><th>Data</th><th>Situação</th><th>Responsável</th><th>Facilitadores</th></tr></thead><tbody>' +
+        ls.map(function (l) {
+          return '<tr data-eqt-turma="' + esc(l.key) + '"><td>' + esc(l.evento) + '</td><td>' + esc(l.turma) + '</td><td>' + esc(l.datas || '—') + '</td><td>' + esc(SIT_EQT[l.fase] || l.fase) + '</td>' +
+            '<td>' + (l.resp.length ? esc(nomes(l.resp)) : '<span style="color:var(--accent)">' + (l.total ? 'sem responsável' : 'sem equipe') + '</span>') + '</td>' +
+            '<td>' + (l.apoio.length ? esc(nomes(l.apoio)) : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Nenhuma turma com esses filtros.</p>';
+    }
+    sec.addEventListener('change', function (e) { if (e.target.closest('[data-eqt-filtro]')) desenhar(); });
+    sec.querySelector('[data-eqt="exportar"]').addEventListener('click', function () {
+      var mail = function (xs) { return xs.map(function (x) { return x.email; }).join(', '); };
+      toXls(['Evento', 'Turma', 'Data', 'Situação', 'Responsável', 'E-mail do responsável', 'Facilitadores', 'E-mails dos facilitadores', 'Pessoas na equipe'],
+        filtradas().map(function (l) { return [l.evento, l.turma, l.datas, SIT_EQT[l.fase] || l.fase, nomes(l.resp), mail(l.resp), nomes(l.apoio), mail(l.apoio), l.total]; }),
+        'equipe-por-turma-' + todayISO() + '.csv');
+    });
+    desenhar();
+  }
+
   /* ---- Facilitadores ----
      "Pessoas autorizadas a atuar como facilitadores" — um cadastro
      global e de baixo custo (mesmo padrão de Diretores): quem estiver
@@ -9622,6 +9689,8 @@
             if (verBtn) { abrirFichaFacilitador(dbList.filter(function (x) { return x.key === verBtn.dataset.ver; })[0], facilitacoesDe(verBtn.dataset.ver)); }
           });
         }
+
+        montarEquipePorTurma(c, equipe, turmas, config, eventos);
 
         const form = document.createElement('div');
         form.className = 'admin-colab-form';

@@ -581,7 +581,9 @@
          fora-da-base         ocupa uma turma do programa, mas não está na base oficial (nem é facilitador);
          facilitador-inscrito está na lista de facilitadores e ocupa uma turma do programa;
          nao-vai-fez          indicada como "não vai fazer" e realizou;
-         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma.
+         nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma;
+         turma-cancelada      continua inscrita ou interessada numa turma cancelada (03/12/2026: o cancelamento preserva o
+                              registro de propósito, e o painel não o conta; o conflito pede que alguém mova ou retire a pessoa).
          outro-email          cadastro fora da base com o MESMO nome de alguém da base (e-mail diferente): o que ela faz por ele
                               não conta. Substitui o fora-da-base da mesma pessoa, para não listar duas vezes;
          area-diferente       área do cadastro ≠ gerência e ≠ diretoria da base (o mesmo critério de cadastroXBase);
@@ -589,7 +591,12 @@
        (09/12/2026, pedido da dona) Conta bloqueada não entra em outro-email.
        Quem faltou e saiu da turma depois NÃO é conflito (decisão da dona, 09/12/2026): a falta segue no histórico. */
     var rotTurma = {}; listaT.forEach(function (t) { rotTurma[t.key] = t; });
-    var conflitos = [];
+    var conflitos = [], pessoaDe = {};
+    pessoas.forEach(function (p) { pessoaDe[p.k] = p; });
+    var hojeDe = function (p) {
+      if (!p) return 'fora da base';
+      return p.situacao === 'realizou' ? 'realizou em ' + ((rotTurma[p.realizou.turma] || {}).label || p.realizou.turma) : p.situacao === 'inscrita' ? 'inscrita em ' + p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', ') : p.situacao === 'interessada' ? 'interessada' : 'sem turma';
+    };
     var normNome = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); };
     var baseC = base || {}, porNomeBase = {}, outroEmail = {};
     Object.keys(baseC).forEach(function (k) { var n = normNome((baseC[k] || {}).nome); if (n) (porNomeBase[n] = porNomeBase[n] || []).push(k); });
@@ -609,11 +616,11 @@
       conflitos.push({ id: 'area-diferente|' + d.k, tipo: 'area-diferente', pessoa: d.k, nome: d.nome, email: d.email, turma: '', data: '', detalhe: 'no cadastro: ' + d.cadastro + ' · na planilha: ' + [d.gerencia, d.diretoria].filter(Boolean).join(' / ') });
     });
     listaT.forEach(function (t) {
-      if (t.cancelada) return;
       var reg = interesse[t.key] || {};
       Object.keys(reg).forEach(function (k) {
         var r = reg[k]; if (!registroAtivo(r)) return;
         var nome = (base && base[k] && base[k].nome) || r.name || r.email || k, sit = confirmada(r) ? 'inscrita' : 'interessada';
+        if (t.cancelada) { conflitos.push({ id: 'turma-cancelada|' + t.key + '|' + k, tipo: 'turma-cancelada', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma cancelada · hoje: ' + hojeDe(pessoaDe[k]) }); return; }
         if (facil[k]) conflitos.push({ id: 'facilitador-inscrito|' + t.key + '|' + k, tipo: 'facilitador-inscrito', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma' });
         else if (!(base && base[k]) && !outroEmail[k]) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
       });

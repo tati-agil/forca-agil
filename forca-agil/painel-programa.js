@@ -903,6 +903,7 @@
     ['nome-diferente', 'Nome diferente da planilha', 'O e-mail é o mesmo, mas o nome está escrito de outro jeito. Não muda as contas. Corrija em ADMIN › Cadastrados ou importe a planilha corrigida.'],
     ['facilitador-inscrito', 'Facilitadores inscritos em turma', 'Estão na lista de facilitadores (fora do público) e também ocupam uma turma. A inscrição não conta para nada no painel.'],
     ['nao-vai-inscrita', '"Não vai fazer" e inscritas', 'Indicadas como "não vai fazer", mas inscritas numa turma: retire a indicação (se vai fazer) ou a inscrição (se não vai).'],
+    ['turma-cancelada', 'Em turma cancelada', 'Continuam inscritas ou interessadas numa turma que foi cancelada. O cancelamento guarda o registro e o painel não o conta: mova a pessoa para outra turma ou retire-a, conforme o caso.'],
     ['nao-vai-fez', '"Não vai fazer" e já fizeram', 'Indicadas como "não vai fazer", mas já realizaram (contam como realizou). Retire a indicação para limpar a lista.']
   ];
   var ROT_CONFLITO = {}; TIPOS_CONFLITO.forEach(function (x) { ROT_CONFLITO[x[0]] = x[1]; });
