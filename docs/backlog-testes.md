@@ -291,6 +291,8 @@ Não entram nem no checklist nem neste backlog.
 
 ## Pendência registrada (B2 do H2-b): proteger a trilha principal dos questionários
 
+> **Histórico (09/12/2026):** A FLORESTA saiu do site e vive no Portal do Mapa (pasta `mapa_1211`). Encerrada.
+
 As versões publicadas da trilha principal (`questionarios-config/<código>/versoes/<n>` e `versaoPublicada`, que incluem
 P1–P16, S1–S8 e a redação v1 de O1–O9) continuam graváveis pelos perfis com escrita no nó: hoje dá para alterar ou
 apagar uma versão já publicada e voltar o ponteiro. O B2 protegeu só a trilha do motor novo (`motores/<v>`), por

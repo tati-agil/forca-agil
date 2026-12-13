@@ -4,7 +4,9 @@
 (function () {
   'use strict';
 
-  const PAGES   = ['home','turmas','conteudos','treinamento','repositorio','avaliacao','avaliacoes','minha-area','ajuda','admin','facilitador','checkin','painel'];
+  /* 09/12/2026: A FLORESTA (#arquitetura, página 'avaliacoes') saiu do site — vive no Portal do Mapa (pasta mapa_1211). Endereço
+     antigo da Floresta não é mais página: cai no Início, como qualquer endereço desconhecido. */
+  const PAGES   = ['home','turmas','conteudos','treinamento','repositorio','avaliacao','minha-area','ajuda','admin','facilitador','checkin','painel'];
 
   /* "Já dá pra confiar no false do isAdmin()?" — enquanto a lista de admins
      não terminou de carregar, ele responde false por não saber ainda, e isso
@@ -95,7 +97,7 @@
       const s = window.faAuth && window.faAuth.getSession();
       if (!s || (!podeVerAdmin(s) && adminDecidido())) { location.hash = '#home'; return; }
       /* "Avaliação + Configuração" não tem mais nada no ADMIN: a área dela (Avaliações e Mapa) é a Gestão da Floresta */
-      if (soGestao(s)) { location.hash = '#arquitetura?arq=inicio'; return; }
+      if (soGestao(s)) { location.hash = '#home'; return; }   /* a Gestão da Floresta saiu do site (09/12/2026) */
     }
 
     if (page === 'facilitador' && !podeVerFacilitador(window.faAuth && window.faAuth.getSession())) {
@@ -178,8 +180,8 @@
         page = 'home';
         history.replaceState(null, '', '#home');
       } else if (s && soGestao(s)) {
-        page = 'avaliacoes';
-        history.replaceState(null, '', '#arquitetura?arq=inicio');
+        page = 'home';   /* a Gestão da Floresta saiu do site (09/12/2026) */
+        history.replaceState(null, '', '#home');
       }
     }
 

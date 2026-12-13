@@ -394,7 +394,7 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   const por = (t) => c.conflitos.filter((x) => x.tipo === t);
   ok('CF1 inscrita fora da base: um conflito, com o nome do registro e a turma', por('fora-da-base').length === 1 && por('fora-da-base')[0].nome === 'FORA DA BASE' && por('fora-da-base')[0].turma === 'C', por('fora-da-base'));
   ok('CF2 facilitador inscrito: um conflito (e não aparece como fora da base)', por('facilitador-inscrito').length === 1 && por('facilitador-inscrito')[0].pessoa === k(S), por('facilitador-inscrito'));
-  ok('CF3 faltou e saiu: um conflito na turma da falta, dizendo onde a pessoa está hoje', por('faltou-e-saiu').length === 1 && por('faltou-e-saiu')[0].turma === 'A' && /inscrita em C/.test(por('faltou-e-saiu')[0].detalhe), por('faltou-e-saiu'));
+  ok('CF3 faltou e saiu da turma depois: não é conflito (decisão da dona, 09/12/2026)', por('faltou-e-saiu').length === 0, por('faltou-e-saiu'));
   ok('CF4 "não vai fazer" e realizou / e inscrita: um de cada', por('nao-vai-fez').length === 1 && por('nao-vai-fez')[0].pessoa === k(Q) && por('nao-vai-inscrita').length === 1 && por('nao-vai-inscrita')[0].pessoa === k(R2), [por('nao-vai-fez'), por('nao-vai-inscrita')]);
   ok('CF5 ids fixos e únicos (a marcação continua valendo entre leituras)', new Set(c.conflitos.map((x) => x.id)).size === c.conflitos.length && JSON.stringify(calc(cenario()).conflitos) === '[]' && c.conflitos.every((x) => /^[a-z-]+[|]/.test(x.id)), c.conflitos.map((x) => x.id));
   /* CF7 (03/12): quem continua inscrita ou interessada numa turma cancelada vira conflito, dizendo onde está hoje */
@@ -402,6 +402,36 @@ console.log('\n== CF. conflitos (decisão da dona, 02/12/2026) ==');
   const tc = cc.conflitos.filter((x) => x.tipo === 'turma-cancelada');
   ok('CF7 turma cancelada com gente registrada: um conflito por pessoa, com a situação de hoje, e a inscrição não conta', tc.length === 2 && tc.every((x) => x.turma === 'D' && /turma cancelada/.test(x.detalhe)) && /inscrita na turma cancelada · hoje: inscrita em C$/.test(tc.find((x) => x.pessoa === k(R2)).detalhe) && /interessada na turma cancelada/.test(tc.find((x) => x.pessoa === k(Q)).detalhe), tc);
   ok('CF6 conflitos não mudam as contas (público, realizado)', c.N === 3 && c.realizou === 1, [c.N, c.realizou]);
+  { /* QF (10/12/2026): quem ainda não fez, cada pessoa em uma categoria só */
+    const base4 = calc(cenario()), soma = (f) => f.inscrita + f.interessada + f.faltou + f['sem-inscricao'] + f['sem-cadastro'] + f['nao-vai'];
+    const q = calc(cenario((E) => {
+      reg(E, 'a', P1, INS); outro(E, 'a', ['2026-09-01', '2026-09-02']); reg(E, 'c', P1, INS);   /* P faltou na A e se inscreveu de novo */
+      reg(E, 'a', Q, INS);                                                                       /* Q faltou e não voltou */
+      delete E.users[k(R2)];                                                                     /* R sem cadastro */
+      reg(E, 'c', S, INS); E.naoParticipa = { [k(S)]: true };                                    /* S inscrita, mas indicada como não vai */
+    }));
+    const fal = {}; q.lista.forEach((p) => { fal[p.chave] = p.falta; });
+    ok('QF1 quem falta: reinscrita conta só em inscrita (já faltou 1), faltou, sem cadastro e não vai fazer — uma categoria por pessoa', fal[k(P1)] === 'inscrita' && q.faltam.inscritaJaFaltou === 1 && fal[k(Q)] === 'faltou' && fal[k(R2)] === 'sem-cadastro' && fal[k(S)] === 'nao-vai', [fal, q.faltam]);
+    ok('QF2 a conta fecha: soma das categorias = público − realizou; a chamar = sem inscritas e sem quem não vai', [q, base4].every((x) => x.faltam.total === x.N - x.realizou && soma(x.faltam) === x.faltam.total && x.faltam.inscrita + x.faltam.chamar + x.faltam['nao-vai'] === x.faltam.total), [q.faltam, base4.faltam]); }
+  { /* AA (10/12/2026): público antes e agora */
+    const x = N.comparaPublico({ a: { nome: 'ANA', nivel: 'tecnico' }, b_prov: { nome: 'BIA LIMA' }, c: { nome: 'CAIO' } }, { a: { nome: 'ANA MARIA', nivel: 'tecnico' }, b: { nome: 'Bia  Lima', nivel: 'gestor' }, d: { nome: 'DAN', nivel: 'assessor' } });
+    ok('AA1 e-mail corrigido (mesmo nome) e nome corrigido (mesmo e-mail) não são entrada nem saída; nível antigo vem da base atual', x.antes === 3 && x.agora === 3 && x.entraram.join() === 'DAN' && x.sairam.join() === 'CAIO' && x.niveisAntes.tecnicos === 1 && x.niveisAntes.gestores === 1 && x.niveisAntes.semNivel === 1 && x.niveisAgora.assessores === 1, x);
+    ok('AA2 nomes por nível: quem entrou e quem saiu', x.maisNivel.assessores.join() === 'DAN' && x.menosNivel.semNivel.join() === 'CAIO' && !x.maisNivel.gestores.length, [x.maisNivel, x.menosNivel]);
+    const y = N.comparaPublico({ a: { nome: 'ANA', nivel: 'tecnico' } }, { a: { nome: 'ANA', nivel: 'gestor' } });
+    ok('AA3 quem muda de nível aparece nos dois níveis e não entra nem sai da base', y.maisNivel.gestores.join() === 'ANA' && y.menosNivel.tecnicos.join() === 'ANA' && !y.entraram.length && !y.sairam.length, y); }
+  /* cadastro × planilha (09/12/2026): nome, área e mesma pessoa com outro e-mail */
+  const montar = (extra) => cenario((E) => {
+    E.base.pessoas[k(P1)] = Object.assign({}, E.base.pessoas[k(P1)], { nome: 'MARIA JOSÉ  DA SILVA', email: P1, gerencia: 'GERX', diretoria: 'DIRX' });
+    E.users[k(P1)] = { name: 'Maria Jose da Silva', email: P1, area: 'dirx' };
+    if (extra) extra(E);
+  });
+  const tipos = (E, t) => calc(E).conflitos.filter((x) => x.tipo === t);
+  ok('CF7 acento, maiúscula, espaço sobrando e área = diretoria não são conflito', calc(montar()).conflitos.length === 0, calc(montar()).conflitos);
+  { const E = montar((E) => { E.users[k(P1)].name = 'MARIA JOZE DA SILVA'; E.users[k(P1)].area = 'OUTRA'; }), nd = tipos(E, 'nome-diferente'), ad = tipos(E, 'area-diferente');
+    ok('CF8 nome diferente e área diferente: um de cada, com os dois valores e id fixo', nd.length === 1 && nd[0].id === 'nome-diferente|' + k(P1) && /MARIA JOZE/.test(nd[0].detalhe) && /MARIA JOSÉ/.test(nd[0].detalhe) && ad.length === 1 && ad[0].id === 'area-diferente|' + k(P1) && /OUTRA/.test(ad[0].detalhe) && /GERX/.test(ad[0].detalhe), [nd, ad]); }
+  { const e2 = 'mariaj@previ.com.br', E = montar((E) => { E.users[k(e2)] = { name: 'MARIA JOSE DA SILVA', email: e2, area: 'GERX' }; reg(E, 'c', e2, Object.assign({ name: 'MARIA JOSE DA SILVA', email: e2 }, INS)); }), oe = tipos(E, 'outro-email');
+    ok('CF9 mesmo nome com outro e-mail: um conflito com o e-mail da planilha, sem repetir em "fora da base"', oe.length === 1 && oe[0].pessoa === k(e2) && oe[0].detalhe.includes(P1) && tipos(E, 'fora-da-base').length === 0, calc(E).conflitos);
+    E.users[k(e2)].blocked = true; ok('CF10 conta bloqueada não entra em "outro e-mail"', tipos(E, 'outro-email').length === 0); }
 }
 
 console.log('\n' + oks + ' ok, ' + falhas + ' falha(s)');

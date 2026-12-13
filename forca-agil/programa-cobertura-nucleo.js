@@ -219,7 +219,7 @@
           var pres = t.dias.filter(function (dd) { return ck[dd] && ck[dd][p.k]; }).length, sem = t.diasSemRegistro.filter(function (dd) { return !(ck[dd] && ck[dd][p.k]); }).length;
           var minimo = Math.round(pres / t.dias.length * 1000) / 10, maximo = Math.round((pres + sem) / t.dias.length * 1000) / 10;
           if (minimo >= t.pctMin) { t.realizados++; p.realizacoes.push(t.key); /* pessoas da base que realizaram NESTA turma (mesma regra do realizado) */ if (!p.realizou || t.conclusao < p.realizou.data) p.realizou = { turma: t.key, data: t.conclusao }; if (!registroAtivo(r)) p.realizouComRemocao = true; }
-          else if (maximo < t.pctMin) { p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' }); if (registroAtivo(r)) t.faltaram++; else { t.faltaramSairam++; (p.saiuDepois = p.saiuDepois || []).push(t.key); } }
+          else if (maximo < t.pctMin) { p.ausencias.push({ turma: t.key, tipo: pres === 0 ? 'nao-compareceu' : 'frequencia-insuficiente' }); if (registroAtivo(r)) t.faltaram++; else t.faltaramSairam++; }
           else { p.naoVerificavel.push(t.key); t.naoVerificaveis++; }
           return;
         }
@@ -526,6 +526,23 @@
     /* ---------- lista por pessoa (para a exportação; quem pode ver nomes é decisão da tela) ---------- */
     var rotT = {}; listaT.forEach(function (t) { rotT[t.key] = t.label; });
     var nomesT = function (ks) { return ks.map(function (x) { return rotT[x] || x; }).join('; '); };
+    /* QUEM AINDA NÃO FEZ (decisão da dona, 10/12/2026): cada pessoa que ainda não realizou cai em UMA categoria, nesta
+       ordem — não vai fazer > já inscrita > interessada > faltou e não se inscreveu de novo > tem cadastro, sem inscrição >
+       sem cadastro. A soma é o público menos quem realizou; "chamar" é quem precisa de ação. Quem faltou e já se
+       inscreveu de novo conta só como inscrita. */
+    var categoriaFalta = function (p) {
+      if (p.situacao === 'realizou') return '';
+      if (p.naoVai) return 'nao-vai';
+      if (p.situacao === 'inscrita' || p.situacao === 'interessada') return p.situacao;
+      return p.ausencias.length ? 'faltou' : p.situacao === 'sem-cadastro' ? 'sem-cadastro' : 'sem-inscricao';
+    };
+    var faltam = { total: 0, inscrita: 0, inscritaJaFaltou: 0, interessada: 0, faltou: 0, 'sem-inscricao': 0, 'sem-cadastro': 0, 'nao-vai': 0, chamar: 0 };
+    pessoas.forEach(function (p) {
+      var c = categoriaFalta(p); if (!c) return;
+      faltam.total++; faltam[c]++;
+      if (c === 'inscrita' && p.ausencias.length) faltam.inscritaJaFaltou++;
+      if (c !== 'inscrita' && c !== 'nao-vai') faltam.chamar++;
+    });
     var lista = pessoas.map(function (p) {
       return { nome: (base[p.k] || {}).nome || '', email: p.email, diretoria: p.diretoria, gerencia: p.gerencia, publico: p.grupo, situacao: p.situacao, cadastro: p.cadastro,
         realizouEm: p.realizou ? (rotT[p.realizou.turma] || p.realizou.turma) : '', realizouData: p.realizou ? p.realizou.data || '' : '',
@@ -537,6 +554,7 @@
         ausencias: p.ausencias.map(function (a) { return (rotT[a.turma] || a.turma) + (a.tipo === 'nao-compareceu' ? ' (não compareceu)' : ' (frequência insuficiente)'); }).join('; '),
         naoVaiFazer: p.naoVai,
         faltouPendente: p.ausencias.length > 0 && p.situacao !== 'realizou',
+        falta: categoriaFalta(p),
         /* Relatório de pessoas (nov/2026): os mesmos registros que decidem a situação, com o evento de cada turma */
         registros: [].concat(
           p.realizacoes.map(function (x) { return { tipo: 'realizou', eventoKey: (T[x] || {}).eventoKey, turma: rotT[x] || x, data: (T[x] || {}).conclusao || '' }; }),
@@ -562,11 +580,16 @@
        id fixo (tipo|turma|pessoa), para a marcação continuar valendo entre leituras. Nada aqui muda as contas do painel.
          fora-da-base         ocupa uma turma do programa, mas não está na base oficial (nem é facilitador);
          facilitador-inscrito está na lista de facilitadores e ocupa uma turma do programa;
-         faltou-e-saiu        estava inscrita no encontro, faltou e saiu da turma depois (a falta fica no histórico);
          nao-vai-fez          indicada como "não vai fazer" e realizou;
          nao-vai-inscrita     indicada como "não vai fazer" e está inscrita numa turma;
          turma-cancelada      continua inscrita ou interessada numa turma cancelada (03/12/2026: o cancelamento preserva o
-                              registro de propósito, e o painel não o conta; o conflito pede que alguém mova ou retire a pessoa). */
+                              registro de propósito, e o painel não o conta; o conflito pede que alguém mova ou retire a pessoa).
+         outro-email          cadastro fora da base com o MESMO nome de alguém da base (e-mail diferente): o que ela faz por ele
+                              não conta. Substitui o fora-da-base da mesma pessoa, para não listar duas vezes;
+         area-diferente       área do cadastro ≠ gerência e ≠ diretoria da base (o mesmo critério de cadastroXBase);
+         nome-diferente       nome do cadastro ≠ nome da base (sem contar acento, maiúscula e espaço sobrando).
+       (09/12/2026, pedido da dona) Conta bloqueada não entra em outro-email.
+       Quem faltou e saiu da turma depois NÃO é conflito (decisão da dona, 09/12/2026): a falta segue no histórico. */
     var rotTurma = {}; listaT.forEach(function (t) { rotTurma[t.key] = t; });
     var conflitos = [], pessoaDe = {};
     pessoas.forEach(function (p) { pessoaDe[p.k] = p; });
@@ -574,6 +597,24 @@
       if (!p) return 'fora da base';
       return p.situacao === 'realizou' ? 'realizou em ' + ((rotTurma[p.realizou.turma] || {}).label || p.realizou.turma) : p.situacao === 'inscrita' ? 'inscrita em ' + p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', ') : p.situacao === 'interessada' ? 'interessada' : 'sem turma';
     };
+    var normNome = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); };
+    var baseC = base || {}, porNomeBase = {}, outroEmail = {};
+    Object.keys(baseC).forEach(function (k) { var n = normNome((baseC[k] || {}).nome); if (n) (porNomeBase[n] = porNomeBase[n] || []).push(k); });
+    Object.keys(users).forEach(function (k) {
+      var u = users[k] || {}, b = baseC[k];
+      if (!b) {
+        var iguais = (!u.blocked && !facil[k] && porNomeBase[normNome(u.name)]) || [];
+        if (!iguais.length) return;
+        outroEmail[k] = true;
+        conflitos.push({ id: 'outro-email|' + k, tipo: 'outro-email', pessoa: k, nome: String(u.name).trim(), email: u.email || k, turma: '', data: '',
+          detalhe: 'na planilha: ' + iguais.map(function (x) { return (baseC[x] || {}).email || x; }).join(', ') + (iguais.some(function (x) { return users[x]; }) ? ' (esse também tem cadastro)' : '') });
+      } else if (normNome(u.name) && normNome(b.nome) && normNome(u.name) !== normNome(b.nome)) {
+        conflitos.push({ id: 'nome-diferente|' + k, tipo: 'nome-diferente', pessoa: k, nome: String(b.nome).trim(), email: b.email || u.email || k, turma: '', data: '', detalhe: 'no cadastro: ' + String(u.name).trim() + ' · na planilha: ' + String(b.nome).trim() });
+      }
+    });
+    cadastroXBase(users, baseC).divergentes.forEach(function (d) {
+      conflitos.push({ id: 'area-diferente|' + d.k, tipo: 'area-diferente', pessoa: d.k, nome: d.nome, email: d.email, turma: '', data: '', detalhe: 'no cadastro: ' + d.cadastro + ' · na planilha: ' + [d.gerencia, d.diretoria].filter(Boolean).join(' / ') });
+    });
     listaT.forEach(function (t) {
       var reg = interesse[t.key] || {};
       Object.keys(reg).forEach(function (k) {
@@ -581,15 +622,11 @@
         var nome = (base && base[k] && base[k].nome) || r.name || r.email || k, sit = confirmada(r) ? 'inscrita' : 'interessada';
         if (t.cancelada) { conflitos.push({ id: 'turma-cancelada|' + t.key + '|' + k, tipo: 'turma-cancelada', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma cancelada · hoje: ' + hojeDe(pessoaDe[k]) }); return; }
         if (facil[k]) conflitos.push({ id: 'facilitador-inscrito|' + t.key + '|' + k, tipo: 'facilitador-inscrito', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma' });
-        else if (!(base && base[k])) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
+        else if (!(base && base[k]) && !outroEmail[k]) conflitos.push({ id: 'fora-da-base|' + t.key + '|' + k, tipo: 'fora-da-base', pessoa: k, nome: nome, email: r.email || '', turma: t.label, data: t.primeiro, detalhe: sit + ' na turma, e-mail fora da planilha' });
       });
     });
     pessoas.forEach(function (p) {
-      var b = (base || {})[p.k] || {}, nome = b.nome || p.email || p.k, hoje = hojeDe(p);
-      (p.saiuDepois || []).forEach(function (tk) {
-        var t = rotTurma[tk] || {};
-        conflitos.push({ id: 'faltou-e-saiu|' + tk + '|' + p.k, tipo: 'faltou-e-saiu', pessoa: p.k, nome: nome, email: p.email, turma: t.label || tk, data: t.primeiro || '', detalhe: 'hoje: ' + hoje });
-      });
+      var b = (base || {})[p.k] || {}, nome = b.nome || p.email || p.k;
       if (naoVai[p.k] && p.situacao === 'realizou') conflitos.push({ id: 'nao-vai-fez|' + p.k, tipo: 'nao-vai-fez', pessoa: p.k, nome: nome, email: p.email, turma: (rotTurma[p.realizou.turma] || {}).label || '', data: p.realizou.data, detalhe: 'indicada como "não vai fazer" e realizou' });
       else if (naoVai[p.k] && p.inscricoes.length) conflitos.push({ id: 'nao-vai-inscrita|' + p.k, tipo: 'nao-vai-inscrita', pessoa: p.k, nome: nome, email: p.email, turma: p.inscricoes.map(function (x) { return (rotTurma[x] || {}).label || x; }).join(', '), data: (rotTurma[p.inscricoes[0]] || {}).primeiro || '', detalhe: 'indicada como "não vai fazer" e inscrita' });
     });
@@ -602,6 +639,7 @@
     return {
       conflitos: conflitos,
       divisaoBase: divisaoBase,
+      faltam: faltam,
       treinados: { alunos: real, facilitadores: listaFacil.length, total: real + listaFacil.length },
       facilitadoresLista: listaFacil,
       realista: realista,
@@ -678,7 +716,7 @@
     Object.keys(pessoas).forEach(function (k) {
       var p = pessoas[k] || {}, u = users[k]; out.naBase++; if (!u) return; out.comCadastro++;
       var a = norm(u.area), g = norm(p.gerencia), d = norm(p.diretoria);
-      var item = { nome: String(p.nome || u.name || '').trim(), email: p.email || u.email || '', cadastro: a, gerencia: g, diretoria: d };
+      var item = { k: k, nome: String(p.nome || u.name || '').trim(), email: p.email || u.email || '', cadastro: a, gerencia: g, diretoria: d };
       if (!a) { out.semArea.push(item); return; }
       if (a === g || a === d) { out.coincidem++; return; }
       out.divergentes.push(item);
@@ -688,6 +726,37 @@
     out.divergentes.sort(function (x, y) { return x.cadastro.localeCompare(y.cadastro, 'pt-BR') || x.diretoria.localeCompare(y.diretoria, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR') || porNome(x, y); });
     out.semArea.sort(function (x, y) { return x.diretoria.localeCompare(y.diretoria, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR') || porNome(x, y); });
     out.pares = Object.keys(pares).map(function (k) { return pares[k]; }).sort(function (x, y) { return y.pessoas - x.pessoas || x.cadastro.localeCompare(y.cadastro, 'pt-BR') || x.gerencia.localeCompare(y.gerencia, 'pt-BR'); });
+    return out;
+  }
+
+  /* PÚBLICO: ANTES E AGORA (pedido da dona, 10/12/2026 — prestação de contas). Compara duas versões da base: quem entrou,
+     quem saiu e quantos por nível. A mesma pessoa é reconhecida pela chave (e-mail) ou, se o e-mail foi corrigido, pelo
+     nome; o nível que a versão antiga não guardava vem da versão atual da mesma pessoa. */
+  function comparaPublico(antes, agora) {
+    antes = antes || {}; agora = agora || {};
+    var norm = function (s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(); };
+    var porNome = function (o) { var m = {}; Object.keys(o).forEach(function (k) { var n = norm((o[k] || {}).nome); if (n) m[n] = k; }); return m; };
+    var nAntes = porNome(antes), nAgora = porNome(agora);
+    var par = function (o, nomes, k, p) { return o[k] ? k : nomes[norm((p || {}).nome)] || ''; };
+    var conta = function () { return { tecnicos: 0, gestores: 0, diretores: 0, assessores: 0, semNivel: 0 }; };
+    /* quem mudou a conta de cada nível: entrou/saiu da base ou trocou de nível */
+    var nomes = function () { return { tecnicos: [], gestores: [], diretores: [], assessores: [], semNivel: [] }; };
+    var out = { maisNivel: nomes(), menosNivel: nomes(), antes: Object.keys(antes).length, agora: Object.keys(agora).length, entraram: [], sairam: [], niveisAntes: conta(), niveisAgora: conta() };
+    Object.keys(agora).forEach(function (k) {
+      var nv = publicoDoNivel((agora[k] || {}).nivel) || 'semNivel', nome = String((agora[k] || {}).nome || k).trim();
+      out.niveisAgora[nv]++;
+      if (!par(antes, nAntes, k, agora[k])) { out.entraram.push(nome); out.maisNivel[nv].push(nome); }
+    });
+    Object.keys(antes).forEach(function (k) {
+      var q = par(agora, nAgora, k, antes[k]);
+      var na = q ? publicoDoNivel((agora[q] || {}).nivel) : '', nv = publicoDoNivel((antes[k] || {}).nivel) || na || 'semNivel', nome = String((antes[k] || {}).nome || k).trim();
+      out.niveisAntes[nv]++;
+      if (!q) { out.sairam.push(nome); out.menosNivel[nv].push(nome); }
+      else if ((na || 'semNivel') !== nv) { out.maisNivel[na || 'semNivel'].push(nome); out.menosNivel[nv].push(nome); }
+    });
+    var alfa = function (a, b) { return a.localeCompare(b, 'pt-BR'); };
+    out.entraram.sort(alfa); out.sairam.sort(alfa);
+    Object.keys(out.maisNivel).forEach(function (n) { out.maisNivel[n].sort(alfa); out.menosNivel[n].sort(alfa); });
     return out;
   }
 
@@ -706,7 +775,7 @@
     return { situacao: pessoa.cadastro ? 'sem-engajamento' : 'sem-cadastro', turmas: [] };
   }
 
-  var api = { situacaoNosEventos: situacaoNosEventos, PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, cadastroXBase: cadastroXBase, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
+  var api = { situacaoNosEventos: situacaoNosEventos, PUBLICOS: PUBLICOS, publicoDoNivel: publicoDoNivel, calcular: calcular, previaBase: previaBase, cadastroXBase: cadastroXBase, comparaPublico: comparaPublico, maximoDeJanelas: maximoDeJanelas, gulosoJanelas: gulosoJanelas, diasUteis: diasUteis, emailKey: emailKey, grupoDoCargo: grupoDoCargo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (raiz) raiz.faProgramaCobertura = api;
 })(typeof window !== 'undefined' ? window : null);

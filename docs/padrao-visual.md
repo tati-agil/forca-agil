@@ -155,16 +155,11 @@ nesta auditoria. Barras customizadas (`::-webkit-scrollbar`) não foram criadas 
 
 ## 6. Como validar uma tela nova ou alterada
 
-0. **Obrigatório em toda mudança visual:** `node .github/scripts/teste-padrao-visual-floresta.js` (com a raiz servida em
-   `127.0.0.1:8811`). Ele usa `padrao-visual-verificacoes.js` — verificações reutilizáveis sobre os estilos calculados e o
-   Tab real: link na cor do navegador, contraste, "← Voltar" sem estilo de navegação, dois amarelos no mesmo cartão,
-   botão esticado, foco invisível e rolagem lateral a 375 px — e começa provando que cada regra reprova uma regressão
-   injetada. Roda no CI (suíte hermética) e bloqueia o merge. Tela nova de A FLORESTA: acrescentar à lista `TELAS` dele;
-   outra área do site pode reutilizar `verificarTela(page, { escopo })`.
-1. Rodar `node .github/scripts/teste-padrao-visual.js` (servindo a raiz em `127.0.0.1:8811`): critérios explícitos
-   sobre os estilos calculados — piso de 12,8 px, sem negrito sintético, Space Mono só em botões/sobretítulo/códigos,
-   nada na Arial, Anton/Oswald nos títulos, fundo espacial presente, campos escuros, raiz com color-scheme escuro,
-   foco visível em todo controle percorrido pelo Tab, sem rolagem lateral, e nada mudado fora do domínio. Tela nova do domínio: acrescentar à lista `TELAS` do teste.
+1. **Obrigatório em toda mudança visual:** conferir a tela com `verificarTela(page, { escopo, largura })` de
+   `.github/scripts/padrao-visual-verificacoes.js` (estilos calculados e Tab real: link na cor do navegador, contraste,
+   "← Voltar", dois amarelos no mesmo cartão, botão esticado, foco invisível, rolagem lateral a 375 px). Os testes
+   `teste-padrao-visual.js` e `teste-padrao-visual-floresta.js` eram das telas de A FLORESTA, que saiu do site em
+   09/12/2026 (Portal do Mapa); as regras deste documento continuam valendo para o resto do site.
 2. Comparar com as capturas de referência em `screenshots/padrao-visual/` (desktop 1280 e 375 px, escala 1×, fontes
    reais): a tela deve parecer o mesmo FORÇA ÁGIL. Capturas sempre na mesma escala e enquadramento — imagem reduzida
    funde traços finos e dá falsa impressão de borrado.

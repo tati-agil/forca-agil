@@ -168,6 +168,12 @@ async function main() {
   await nega('CF8 pessoa comum não lê', db(COMUM).ref('programa-conflitos').once('value'));
   await pode('CF9 admin lê e reabre (apaga)', db(ADMIN).ref('programa-conflitos/' + cf).remove());
 
+  /* fora do público (10/12/2026): nomes só para o admin geral; ninguém grava pelo site */
+  await pode('FP1 admin lê quem está fora do público', db(ADMIN).ref('programa-fora-publico').once('value'));
+  await nega('FP2 convidado não lê', db(CONV).ref('programa-fora-publico').once('value'));
+  await nega('FP3 pessoa comum não lê', db(COMUM).ref('programa-fora-publico').once('value'));
+  await nega('FP4 ninguém grava pelo site, nem o admin', db(ADMIN).ref('programa-fora-publico/x').set({ nome: 'X', cargo: 'Y', grupo: 'cargo' }));
+
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');
   process.exit(falhas ? 1 : 0);

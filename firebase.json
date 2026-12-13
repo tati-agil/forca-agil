@@ -5,8 +5,6 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "functions/**",
-      "backend/**",
       "scraps/**",
       "screenshots/**",
       "uploads/**",
@@ -62,16 +60,9 @@
   "database": {
     "rules": "database.rules.min.json"
   },
-  "functions": {
-    "source": "functions",
-    "runtime": "nodejs20",
-    "ignore": ["node_modules", ".git", "*.log"],
-    "predeploy": ["node .github/scripts/copiar-modulos-fronteira.js"]
-  },
   "emulators": {
     "database": { "port": 9000 },
     "auth": { "port": 9099 },
-    "functions": { "port": 5001 },
     "ui": { "enabled": false }
   }
 }

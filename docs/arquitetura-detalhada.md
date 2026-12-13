@@ -6,6 +6,10 @@ módulo, rota, nó e prova automatizada. O dicionário do banco e a tabela de m�
 `docs/referencia-tecnica.md` (conferida por `teste-consistencia-docs.js`). Ao mudar um módulo, atualize o trecho
 correspondente aqui (e, se for regra essencial, o resumo no `CLAUDE.md`).
 
+> **Histórico (09/12/2026):** A FLORESTA saiu do site e vive no Portal do Mapa (pasta `mapa_1211`). Os trechos sobre
+> avaliações, Taxonomia, Mapa, Gestão da Floresta, Posicionamento, `functions/` e `backend/` abaixo são só registro do que
+> existiu; os arquivos citados não estão mais no repositório.
+
 ## Architecture
 
 **Single giant `index.html`** (~100KB) contains markup for every route as `.page-section` elements, plus an inline SVG library (icons and the game's character art/gradients). It loads:

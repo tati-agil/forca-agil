@@ -4,6 +4,9 @@ Entregas funcionais aprovadas pela responsável pelo repositório e ainda não i
 Cada uma começa só com autorização própria; registrar aqui não autoriza implementar. Testes que ainda não
 existem ficam em [backlog-testes.md](backlog-testes.md).
 
+> **Histórico (09/12/2026):** A FLORESTA saiu do site e vive no Portal do Mapa (pasta `mapa_1211`). Os itens
+> dela abaixo (1, Squad × Linha, indicador P1–P16) estão encerrados aqui.
+
 ## 1. Jornada Guiada do Mapa da Floresta — entregue na PR 4
 
 *Registrada em 2026-10-13; proposta aprovada e implementada na PR 4 e no ajuste de usabilidade seguinte ("Jornada de Avaliação e Posicionamento", sobre o

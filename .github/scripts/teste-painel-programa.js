@@ -195,11 +195,12 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('N1 realizados = núcleo', (await texto(x.page, '[data-pnl="realizou"]')) === String(r.realizou), [await texto(x.page, '[data-pnl="realizou"]'), r.realizou]);
   ok('N2 público = núcleo (base vigente)', (await texto(x.page, '[data-pnl="publico"]')) === String(r.N));
   ok('N3 pendentes = núcleo', (await texto(x.page, '[data-pnl="pendentes"]')) === String(r.pendentes));
+  ok('N3f pessoas treinadas num quadro separado da cobertura', !(await x.page.$('.pnl-cob [data-pnl="treinados"]')) && /outra conta/.test(await texto(x.page, '[data-pnl="treinados"]')));
   ok('N3b pessoas treinadas (alunos + facilitadores) = núcleo', (await texto(x.page, '[data-pnl="treinados-total"]')) === String(r.treinados.total) && (await texto(x.page, '[data-pnl="treinados-facilitadores"]')) === String(r.treinados.facilitadores), [await texto(x.page, '[data-pnl="treinados"]'), r.treinados]);
   { const dv = r.divisaoBase, t = async (s) => texto(x.page, '[data-pnl="' + s + '"]');
     ok('N3c base oficial = fez + não fez + não vai fazer + facilitadores (núcleo)', (await t('base-total')) === String(dv.total) && (await t('base-fez')) === String(dv.fez) && (await t('base-nao-fez')) === String(dv.naoFez) && (await t('base-nao-vai')) === String(dv.naoVai) && (await t('base-facilitadores')) === String(dv.facilitadores) && dv.fez + dv.naoFez + dv.naoVai + dv.facilitadores === dv.total, [await t('divisao-base'), dv]); }
-  { const dv = r.divisaoBase, nf = dv.naoFezPorSit, t = async (s) => Number(await texto(x.page, '[data-pnl="' + s + '"]'));
-    ok('N3d "Quem está na planilha": ainda não fez aberto em inscritas, interessadas, sem engajamento e sem cadastro, somando', (await t('base-nf-inscrita')) === nf.inscrita && (await t('base-nf-interessada')) === nf.interessada && (await t('base-nf-sem-engajamento')) === nf['sem-engajamento'] && (await t('base-nf-sem-cadastro')) === nf['sem-cadastro'] && nf.inscrita + nf.interessada + nf['sem-engajamento'] + nf['sem-cadastro'] === dv.naoFez, nf);
+  { const dv = r.divisaoBase, nf = r.faltam, t = async (s) => Number(await texto(x.page, '[data-pnl="' + s + '"]'));
+    ok('N3d "Quem está na planilha": ainda não fez aberto nas categorias da Mobilização (inscritas, interessadas, faltaram, sem inscrição, sem cadastro), somando', (await t('base-nf-inscrita')) === nf.inscrita && (await t('base-nf-interessada')) === nf.interessada && (await t('base-nf-faltou')) === nf.faltou && (await t('base-nf-sem-inscricao')) === nf['sem-inscricao'] && (await t('base-nf-sem-cadastro')) === nf['sem-cadastro'] && nf.inscrita + nf.chamar === dv.naoFez, nf);
     const aba = await x.page.evaluate(() => (window.faPainelPrograma._planilha('todos').find((a) => a.nome === 'Planilha por categoria') || { linhas: [] }).linhas.map((l) => l[4]));
     const conta = (c) => aba.filter((x) => x === c).length;
     ok('N3e Excel: aba "Planilha por categoria" com uma linha por pessoa da planilha e as mesmas contas', aba.length === dv.total && conta('Fez') === dv.fez && conta('Facilitador') === dv.facilitadores && conta('Não vai fazer') === dv.naoVai && conta('Ainda não fez') === dv.naoFez, [aba.length, dv]); }
@@ -237,19 +238,15 @@ async function rodada(browser, rotulo, ctxOpts) {
     if (v === 'capacidade') { const vis = (sel) => x.page.$$eval(sel, (l) => l.filter((e) => e.getBoundingClientRect().height > 0).length); const com = await vis('.pnl-cal .pnl-t--nt, .pnl-cal .pnl-t--ng'); const reais = await vis('.pnl-cal .pnl-t--t, .pnl-cal .pnl-t--g'); await x.page.click('[data-pnl-sim="sem"]'); const sem = await vis('.pnl-cal .pnl-t--nt, .pnl-cal .pnl-t--ng'); const reais2 = await vis('.pnl-cal .pnl-t--t, .pnl-cal .pnl-t--g'); const legSem = await vis('.pnl-leg-sim'); const pres = await x.page.getAttribute('[data-pnl-sim="sem"]', 'aria-pressed'); await x.page.click('[data-pnl-sim="com"]'); const volta = await vis('.pnl-cal .pnl-t--nt, .pnl-cal .pnl-t--ng'); ok('C capacidade: calendário Com/Sem simulação — "Sem" esconde só as turmas simuladas (e a legenda delas); "Com" volta', com > 0 && sem === 0 && reais2 === reais && reais > 0 && legSem === 0 && pres === 'true' && volta === com, { com, sem, reais, reais2, legSem, pres, volta }); }
     if (v === 'capacidade') { const ev = await x.page.$$eval('#painelConteudo [data-pnl="turma-evento"]', (l) => l.map((e) => e.textContent)); const th = await x.page.$$eval('#painelConteudo .pnl-tabela', (t) => [...t[t.length - 1].querySelectorAll('thead th')].slice(0, 2).map((e) => e.textContent)); ok('C capacidade: Turmas do programa com Evento e Turma em colunas separadas', th[0] === 'Evento' && th[1] === 'Turma' && ev.length === r.turmas.length && ev.every((e) => e === 'Oficina Técnicos'), { th, ev }); }
     if (v === 'capacidade') { const pub = await x.page.$$eval('[data-pnl="turmas-programa"] tbody tr', (l) => l.map((e) => e.children[3].textContent)); ok('C capacidade: coluna Público mostra o parâmetro Público-alvo do evento (nada fixo)', pub.length === r.turmas.length && pub.every((p) => p === 'Técnicos'), pub); }
-    if (v === 'capacidade') { await x.page.selectOption('#pnlFSit', 'cancelada'); const vis = await x.page.$$eval('[data-pnl="turmas-programa"] tbody tr', (l) => l.filter((e) => !e.hidden).map((e) => e.children[1].textContent)); const cont = await texto(x.page, '[data-pnl="turmas-contagem"]'); await x.page.selectOption('#pnlFSit', ''); const todas = await x.page.$$eval('[data-pnl="turmas-programa"] tbody tr', (l) => l.filter((e) => !e.hidden).length); const alt = await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="turmas-programa"] .table-scroll-wrap'); return { max: parseFloat(getComputedStyle(w).maxHeight), vh: innerHeight }; }); ok('C capacidade: filtros de Turmas do programa (situação cancelada = só a Turma C, contagem; Todos volta tudo) e o quadro cabe abaixo do menu', vis.length === 1 && vis[0] === 'Turma C' && cont === '1 de ' + r.turmas.length + ' turmas' && todas === r.turmas.length && alt.max <= Math.max(260, alt.vh - 220), { vis, cont, todas, alt }); }
-    if (v === 'mobilizacao') { const pl = await x.page.evaluate(() => window.faPainelPrograma._planilha()); const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r); const n = (nome) => (pl.find((a) => a.nome === nome) || { linhas: [] }).linhas.length; ok('X1 admin vê "Exportar Excel com os nomes"; abas = números do painel (Todas, cada situação, faltaram)', await x.page.isVisible('[data-pnl="exportar"]') && n('Todas') === rp.N && n('Sem cadastro') === rp.porSit['sem-cadastro'] && n('Cadastradas sem engajamento') === rp.porSit['sem-engajamento'] && n('Interessadas sem inscrição') === rp.porSit.interessada && n('Inscritas, ainda não realizaram') === rp.porSit.inscrita && n('Realizaram') === rp.realizou && n('Faltaram e seguem pendentes') === rp.ausencias.pendentes && pl.every((a) => a.cab[0] === 'Nome' && a.cab[1] === 'E-mail'), pl.map((a) => [a.nome, a.linhas.length])); const [dl] = await Promise.all([x.page.waitForEvent('download', { timeout: 15000 }), x.page.click('[data-pnl="exportar"]')]); ok('X2 o clique baixa o arquivo .xlsx e avisa com o horário dos dados', /^painel-programa-pessoas-\d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.suggestedFilename()) && /Arquivo gerado/.test(await texto(x.page, '[data-pnl="exportar-msg"]')), dl.suggestedFilename()); }
+    if (v === 'capacidade') { await x.page.selectOption('#pnlFSit', 'cancelada'); const vis = await x.page.$$eval('[data-pnl="turmas-programa"] tbody tr', (l) => l.filter((e) => !e.hidden).map((e) => e.children[1].textContent)); const cont = await texto(x.page, '[data-pnl="turmas-contagem"]'); await x.page.selectOption('#pnlFSit', ''); const todas = await x.page.$$eval('[data-pnl="turmas-programa"] tbody tr', (l) => l.filter((e) => !e.hidden).length); const alt = await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="turmas-programa"] .table-scroll-wrap'); return { max: parseFloat(getComputedStyle(w).maxHeight), vh: innerHeight }; }); ok('C capacidade: filtros de Turmas do programa (situação cancelada = só a Turma C, contagem; Todos volta tudo) e o quadro cabe abaixo do menu', vis.length === 1 && vis[0] === 'Turma C' && cont === '1 de ' + r.turmas.length + ' turmas' && todas === r.turmas.length && (ctxOpts.viewport.width >= 1180 ? alt.max === null || isNaN(alt.max) : alt.max <= Math.max(260, alt.vh - 220)), { vis, cont, todas, alt }); }
+    if (v === 'mobilizacao') { const pl = await x.page.evaluate(() => window.faPainelPrograma._planilha()); const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r); const n = (nome) => (pl.find((a) => a.nome === nome) || { linhas: [] }).linhas.length; ok('X1 admin vê "Exportar Excel com os nomes"; abas = números do painel (Todas, cada categoria de quem falta)', await x.page.isVisible('[data-pnl="exportar"]') && n('Todas') === rp.N && n('Sem cadastro') === rp.faltam['sem-cadastro'] && n('Com cadastro, sem inscrição') === rp.faltam['sem-inscricao'] && n('Interessadas sem inscrição') === rp.faltam.interessada && n('Já inscritas') === rp.faltam.inscrita && n('Realizaram') === rp.realizou && n('Faltaram, sem nova inscrição') === rp.faltam.faltou && n('Não vão fazer') === rp.faltam['nao-vai'] && pl.every((a) => a.cab[0] === 'Nome' && a.cab[1] === 'E-mail'), pl.map((a) => [a.nome, a.linhas.length])); const [dl] = await Promise.all([x.page.waitForEvent('download', { timeout: 15000 }), x.page.click('[data-pnl="exportar"]')]); ok('X2 o clique baixa o arquivo .xlsx e avisa com o horário dos dados', /^painel-programa-pessoas-\d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.suggestedFilename()) && /Arquivo gerado/.test(await texto(x.page, '[data-pnl="exportar-msg"]')), dl.suggestedFilename()); }
     if (v === 'mobilizacao') {
       /* M: cada número da Mobilização abre as pessoas dele (admin geral), uma situação por vez, sem sair da página */
       const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r);
-      const espera = { 'sem-cadastro': rp.porSit['sem-cadastro'], 'sem-engajamento': rp.porSit['sem-engajamento'], interessada: rp.porSit.interessada, inscrita: rp.porSit.inscrita, faltou: rp.ausencias.pendentes };
+      const F = rp.faltam, espera = { inscrita: F.inscrita, interessada: F.interessada, faltou: F.faltou, 'sem-inscricao': F['sem-inscricao'], 'sem-cadastro': F['sem-cadastro'], 'nao-vai': F['nao-vai'] };
+      ok('MB0 a conta fecha: já inscritas + a chamar + não vão fazer = público − realizou, e as linhas somam o total da tela', F.total === rp.N - rp.realizou && F.inscrita + F.chamar + F['nao-vai'] === F.total && Object.values(espera).reduce((a, b) => a + b, 0) === F.total && (await texto(x.page, '[data-pnl="mob-total"]')) === String(F.total) && (await texto(x.page, '[data-pnl="mob-chamar"]')) === String(F.chamar), F);
       const botoes = await x.page.$$eval('[data-pnl-ver]', (l) => l.map((b) => [b.getAttribute('data-pnl-ver'), b.textContent]));
-      ok('MB1 cada cartão com número maior que zero tem "Ver as N pessoas" com o número do cartão', botoes.length > 0 && botoes.length === Object.values(espera).filter(Boolean).length && botoes.every(([c, t]) => espera[c] && (espera[c] === 1 ? /^Ver a pessoa/.test(t) : t.startsWith('Ver as ' + espera[c] + ' pessoas'))), { botoes, espera });
-      ok('MB1b o cartão das inscritas diz que ainda falta realizar ("Inscritas, ainda não realizaram")', (await texto(x.page, '#painelConteudo .pnl-blocos')).includes('Inscritas, ainda não realizaram'));
-      /* MB7: os 5 cartões em 3 + 2 na tela larga (nenhum sozinho numa linha); no celular, um por linha */
-      const linhasCartoes = await x.page.$$eval('[data-pnl="mob-cartoes"] > .pnl-bloco', (l) => { const t = {}; l.forEach((b) => { const y = Math.round(b.getBoundingClientRect().top); t[y] = (t[y] || 0) + 1; }); return Object.keys(t).sort((a, b) => a - b).map((k) => t[k]); });
-      const largo = await x.page.evaluate(() => innerWidth >= 760);
-      ok('MB7 cartões da Mobilização: ' + (largo ? '3 + 2 na tela larga' : 'um por linha no celular'), JSON.stringify(linhasCartoes) === (largo ? '[3,2]' : '[1,1,1,1,1]'), linhasCartoes);
+      ok('MB1 cada linha com número maior que zero tem "Ver as N pessoas" com o número da linha', botoes.length > 0 && botoes.length === Object.values(espera).filter(Boolean).length && botoes.every(([c, t]) => espera[c] && (espera[c] === 1 ? /^Ver a pessoa/.test(t) : t.startsWith('Ver as ' + espera[c] + ' pessoas'))), { botoes, espera });
       for (const [c] of botoes) {
         await x.page.click('[data-pnl-ver="' + c + '"]'); await x.page.waitForTimeout(150);
         const lis = await x.page.$$eval('[data-pnl="mob-lista"] li', (l) => l.length);
@@ -282,7 +279,25 @@ async function rodada(browser, rotulo, ctxOpts) {
         ok('MB4 "Ver as pessoas" é link textual ciano claro (padrão visual), não a cor do navegador', cor === 'rgb(122, 240, 232)', cor);
       }
     }
-    if (v === 'capacidade') { const fixo =await x.page.evaluate(() => { const w = [...document.querySelectorAll('#painelConteudo .table-scroll-wrap')].filter((e) => e.querySelector('.pnl-tabela tbody')).sort((p, q) => q.querySelectorAll('tbody tr').length - p.querySelectorAll('tbody tr').length)[0]; const th = w.querySelector('thead th'); const alt = w.style.maxHeight; w.style.maxHeight = '140px'; w.scrollTop = w.scrollHeight; const rolou = w.scrollTop > 0, d = Math.abs(th.getBoundingClientRect().top - w.getBoundingClientRect().top); w.scrollTop = 0; w.style.maxHeight = alt; return { rolou, d, fundo: getComputedStyle(th).backgroundColor }; }); ok('C capacidade: ao rolar a tabela de turmas, os títulos das colunas continuam à vista, com fundo opaco', fixo.rolou && fixo.d < 2 && !/rgba(.*, 0)|transparent/.test(fixo.fundo), fixo); }
+    if (v === 'capacidade' && ctxOpts.viewport.width < 1180) { const fixo =await x.page.evaluate(() => { const w = [...document.querySelectorAll('#painelConteudo .table-scroll-wrap')].filter((e) => e.querySelector('.pnl-tabela tbody')).sort((p, q) => q.querySelectorAll('tbody tr').length - p.querySelectorAll('tbody tr').length)[0]; const th = w.querySelector('thead th'); const alt = w.style.maxHeight; w.style.maxHeight = '140px'; w.scrollTop = w.scrollHeight; const rolou = w.scrollTop > 0, d = Math.abs(th.getBoundingClientRect().top - w.getBoundingClientRect().top); w.scrollTop = 0; w.style.maxHeight = alt; return { rolou, d, fundo: getComputedStyle(th).backgroundColor }; }); ok('C capacidade: ao rolar a tabela de turmas, os títulos das colunas continuam à vista, com fundo opaco', fixo.rolou && fixo.d < 2 && !/rgba(.*, 0)|transparent/.test(fixo.fundo), fixo); }
+    /* 09/12: rolando a PÁGINA, os títulos das colunas param logo abaixo do menu (o quadro com rolagem própria sumia, com os
+       títulos, embaixo dele). No computador, toda tabela do painel; no celular, a de Ausências, que cabe na largura. */
+    if (ctxOpts.viewport.width >= 1180 ? ['ausencias', 'capacidade'].includes(v) : v === 'ausencias') {
+      const tabs = await x.page.evaluate(async () => {
+        const out = [], el = document.scrollingElement;
+        for (const t of document.querySelectorAll('#painelConteudo .pnl-tabela')) {
+          if (!t.tBodies[0].rows.length) continue;
+          const extras = []; while (t.getBoundingClientRect().height < innerHeight * 1.5) { const c = t.tBodies[0].rows[0].cloneNode(true); extras.push(c); t.tBodies[0].appendChild(c); }
+          const r0 = t.getBoundingClientRect(); el.scrollTo({ top: el.scrollTop + r0.top + r0.height / 2 - 300, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 200));
+          const th = t.querySelector('thead th'), b = th.getBoundingClientRect(), w = t.parentElement;
+          out.push({ larg: Math.round(t.getBoundingClientRect().width) + ' em ' + w.clientWidth, dist: Math.round(b.top - document.querySelector('.nav').getBoundingClientRect().bottom), visivel: !!(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) || document.body).closest('thead'), fundo: getComputedStyle(th).backgroundColor, cabe: t.getBoundingClientRect().right <= w.getBoundingClientRect().right + 1 });
+          extras.forEach((c) => c.remove());
+        }
+        el.scrollTo({ top: 0, behavior: 'instant' }); return out;
+      });
+      ok('C ' + v + ': rolando a página, os títulos das colunas ficam à vista logo abaixo do menu e a tabela cabe no cartão', tabs.length && tabs.every((t) => Math.abs(t.dist) <= 1 && t.visivel && t.cabe && !/rgba(.*, 0)|transparent/.test(t.fundo)), tabs);
+    }
     await foto(x.page, rotulo.slice(0, 3) + '-' + v);
     if (v === 'ausencias' && r.ausenciasPorTurma.length) {   /* 02/12: data de realização da turma e ausências centralizadas */
       const t = await x.page.evaluate(() => { const tb = [...document.querySelectorAll('#painelConteudo .pnl-tabela')].find((e) => /Registro de presença/.test(e.textContent)); return tb && { cab: [...tb.querySelectorAll('thead th')].map((h) => h.textContent), datas: [...tb.querySelectorAll('[data-pnl-aus-data]')].map((c) => c.textContent), centro: [...tb.querySelectorAll('td.pnl-c, th.pnl-c')].every((c) => getComputedStyle(c).textAlign === 'center') }; });
@@ -439,11 +454,17 @@ async function rodada(browser, rotulo, ctxOpts) {
   {
     const dbc = banco(), kf = 'fora_previ_com_br', idc = 'fora-da-base|tf|' + kf;
     dbc['turmas-interesse'].tf[kf] = { name: 'FORA DA BASE', email: 'fora@previ.com.br', area: 'X', status: 'interessado', removed: false, date: '2026-11-01T10:00:00.000Z' };
+    { /* 09/12: cadastro × planilha — nome, área e a mesma pessoa com outro e-mail */
+      const alvo = dbc['programa-publico-alvo'], ps = alvo.versoes[alvo.vigente].pessoas, [k1, k2] = Object.keys(ps), U = dbc['fa-users'];
+      U[k1] = Object.assign({}, U[k1], { name: 'NOME ESCRITO ERRADO', email: ps[k1].email, area: 'OUTRA' });
+      U.outro_mail_previ_com_br = { name: ps[k2].nome, email: 'outro_mail@previ.com.br', area: 'X' }; }
     const y = await abrir(browser, ctxOpts, { db: dbc, user: user(ADM) }, '#painel?v=conflitos');
     await y.page.waitForSelector('[data-pnl="conflitos"] [data-pnl-cf]', { timeout: 15000 });
     const sel = '[data-pnl-cf="' + idc + '"]';
     const item = await texto(y.page, sel);
     ok('CF1 Conflitos: quem ocupa a turma fora da base aparece no grupo certo, com o nome e a turma', !!item && /FORA DA BASE/.test(item) && /Turma F/.test(item) && !!(await y.page.$('[data-pnl-cf-tipo="fora-da-base"] ' + sel)), item);
+    const novos = await y.page.$$eval('[data-pnl-cf-tipo]', (l) => l.map((e) => e.getAttribute('data-pnl-cf-tipo')));
+    ok('CF8 Conflitos: grupos nome diferente, área diferente e mesma pessoa com outro e-mail', ['nome-diferente', 'area-diferente', 'outro-email'].every((t) => novos.includes(t)), novos);
     const abertos0 = await texto(y.page, '[data-pnl="conflitos-abertos"]');
     await y.page.click(sel + ' [data-pnl-cf-acao="aceito"]'); await y.page.click(sel + ' [data-pnl-cf-ok]');
     ok('CF2 "Vai ficar assim" sem nota: pede o porquê e não grava', /por que/i.test(await texto(y.page, sel + ' [data-pnl-cf-msg]')) && await y.page.evaluate(() => !(window.__CFG.db['programa-conflitos'] || {})['fora-da-base|tf|fora_previ_com_br']));
@@ -465,6 +486,48 @@ async function rodada(browser, rotulo, ctxOpts) {
     const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=conflitos');
     await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que Conflitos é só da administração geral' });
     ok('CF7 convidado: a consulta Conflitos não mostra nada (só a administração geral)', /só da administração geral/.test(await texto(z.page, '#painelConteudo')) && !(await z.page.$('[data-pnl-cf]')));
+    await z.ctx.close();
+  }
+
+  /* AA (10/12): Público: antes e agora (prestação de contas) + rótulos dos gráficos que não se sobrepõem */
+  {
+    const dba = banco(), pa = dba['programa-publico-alvo'], v1 = pa.versoes[1], ks = Object.keys(v1.pessoas), v2 = JSON.parse(JSON.stringify(v1));
+    v2.pessoas.nova_previ_com_br = { nome: 'PESSOA NOVA', email: 'nova@previ.com.br', gerencia: 'G0', diretoria: 'DIRA', nivel: 'tecnico' }; delete v2.pessoas[ks[3]]; v2.importadaEm = 5000; pa.versoes[2] = v2; pa.vigente = 2;
+    dba['programa-config'].composicao = { total: 30, situacaoInativa: 1, cargoIncompativel: 5 };
+    dba['programa-config-auditoria'] = { x1: { campo: 'composicao', antes: '', depois: JSON.stringify({ total: 31, situacaoInativa: 2, cargoIncompativel: 5 }), em: 1000, por: ADM } };
+    dba['programa-fora-publico'] = { a: { nome: 'CONS UM', cargo: 'Conselheiro', grupo: 'cargo' }, b: { nome: 'EST DOIS', cargo: 'Estagiário', grupo: 'cargo' }, c: { nome: 'AFAST TRES', cargo: 'Afastado', grupo: 'inativa' }, d: { nome: 'FOI QUATRO', cargo: 'Extraquadro', grupo: 'inativa', saiu: 'passou para a base' } };
+    const fk = ks[12], fm = v1.pessoas[fk].email; dba['programa-config'].facilitadores = { [fk]: fm };
+    const nvk = ks[10]; dba['programa-nao-participa'] = { [nvk]: true };
+    const y = await abrir(browser, ctxOpts, { db: dba, user: user(ADM) }, '#painel?v=publico');
+    await y.page.waitForSelector('[data-pnl-aa="total"]', { timeout: 15000 });
+    const L = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => [e.getAttribute('data-pnl-aa'), [...e.children].map((c) => c.textContent)])));
+    ok('AA1 antes e agora: total somado, base com quem entrou e saiu, cargo, não ativas e não vão fazer', L.total.slice(1, 4).join('|') === '31|30|−1' && L.base.slice(1, 4).join('|') === '24|24|não mudou' && /Entraram: PESSOA NOVA/.test(L.base[4]) && L.base[4].includes('Saíram: ' + v1.pessoas[ks[3]].nome) && /Entraram: PESSOA NOVA/.test(L.tecnicos[4]) && /situação não ativa −1/.test(L.total[4]) && L.cargo.slice(1, 4).join('|') === '5|5|não mudou' && L.inativas.slice(1, 4).join('|') === '2|1|−1' && L.facilitadores.slice(1, 4).join('|') === '0|1|+1' && L.facilitadores[4].includes(v1.pessoas[fk].nome) && L.precisa.slice(1, 4).join('|') === '24|23|−1' && L['nao-vai'].slice(1, 4).join('|') === '0|1|+1', L);
+    await y.page.$$eval('.pnl-aa-lista', (l) => l.forEach((e) => { e.open = true; }));
+    const ab = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => { const d = e.querySelector('.pnl-aa-lista'); return [e.getAttribute('data-pnl-aa'), d ? { n: d.querySelectorAll('li').length, t: d.textContent } : null]; })));
+    ok('AA7 listas que abrem: base inteira, fora do público por cargo, não ativas (com quem saiu) e não vão fazer', ab.base.n === 24 && ab.cargo.n === 2 && /Conselheiro · 1/.test(ab.cargo.t) && /A lista guardada tem 2/.test(ab.cargo.t) && ab.inativas.n === 1 && /AFAST TRES/.test(ab.inativas.t) && /Saiu: FOI QUATRO \(passou para a base\)/.test(L.inativas[4]) && ab['nao-vai'].n === 1 && !ab.total, ab);
+    ok('AA2 cabe na tela, sem rolagem lateral nem erro', await semRolagem(y.page) && !y.erros.length, y.erros);
+    const pvA = await verificarTela(y.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
+    ok('AA3 padrão visual da consulta', !pvA.length, pvA.slice(0, 3));
+    await foto(y.page, rotulo.slice(0, 3) + '-publico');
+    const [dl] = await Promise.all([y.page.waitForEvent('download', { timeout: 15000 }), y.page.click('[data-pnl="aa-excel"]')]);
+    ok('AA4 baixa o Excel', /^publico-antes-e-agora-.*\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    const sobre = await y.page.evaluate(() => {
+      const P = window.faPainelPrograma, r = P._estado().r, caixa = document.createElement('div'); caixa.style.cssText = 'position:absolute;left:0;top:0;width:640px'; document.body.appendChild(caixa);
+      const bate = (html) => { caixa.innerHTML = html; const t = [...caixa.querySelectorAll('svg text')].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() })), out = []; const tela = caixa.querySelector('svg').getBoundingClientRect();
+        t.forEach((a, i) => { if (a.b.right > tela.right + 1 || a.b.left < tela.left - 1 || a.b.top < tela.top - 1 || a.b.bottom > tela.bottom + 1) out.push('fora: ' + a.t); t.slice(i + 1).forEach((c) => { if (a.b.left < c.b.right - 1 && c.b.left < a.b.right - 1 && a.b.top < c.b.bottom - 3 && c.b.top < a.b.bottom - 3) out.push(a.t + ' × ' + c.t); }); }); return out; };
+      const res = {};
+      [[87.6, 91.8, 95.7], [98, 99, 100], [40, 95, 97], [5, 8, 10], [50, 60, 72]].forEach((p) => { res['regua ' + p] = bate(P._regua(Object.assign({}, r, { pct: Object.assign({}, r.pct, { realizado: p[0], maxPlanejado: p[1], maxExpansao: p[2] }) }))); });
+      const mais = (n) => { const d = new Date(r.hoje + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      [0, 1, 3, 30].forEach((n) => { res['evolucao prazo +' + n] = bate(P._evolucao(Object.assign({}, r, { prazo: mais(n) }))); });
+      caixa.remove(); return res;
+    });
+    ok('AA5 rótulos da régua e da Evolução não se sobrepõem nem saem do desenho, mesmo com valores e datas próximos', Object.values(sobre).every((l) => !l.length), sobre);
+    await y.page.evaluate(() => { location.hash = '#painel'; }); await y.page.waitForSelector('[data-pnl="publico-conta"]', { timeout: 10000 });
+    ok('AA8 cartão Cobertura explica o público: planilha − facilitadores', /^23 = 24 da planilha − 1 facilitador$/.test((await texto(y.page, '[data-pnl="publico-conta"]')).trim()), await texto(y.page, '[data-pnl="publico-conta"]'));
+    await y.ctx.close();
+    const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=publico');
+    await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que a consulta é só da administração geral' });
+    ok('AA6 convidado não vê a consulta', !(await z.page.$('[data-pnl-aa]')));
     await z.ctx.close();
   }
 
@@ -550,7 +613,7 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     /* NV10 (02/12): ao rolar a tabela "Com e sem quem não vai fazer", as 2 linhas do cabeçalho ficam presas juntas,
        uma embaixo da outra, e nenhum número aparece por trás delas */
     const cab = await x.page.evaluate(async () => {
-      const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = '170px';
+      const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = '170px'; w.style.overflow = 'auto'; w.querySelector('thead').style.top = '0';
       const t = w.querySelector('tbody'); for (let i = 0; i < 6; i++) t.appendChild(t.rows[0].cloneNode(true));
       w.scrollTop = 120; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const [l1, l2] = [...w.querySelectorAll('thead tr')].map((tr) => tr.getBoundingClientRect()), wr = w.getBoundingClientRect();
@@ -559,7 +622,7 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
       return { presa: Math.abs(l1.top - wr.top) < 3, emOrdem: l2.top >= l1.bottom - 1, porCima: !cel || !!cel.closest('thead') };
     });
     ok('NV10 rolando a tabela, as duas linhas do cabeçalho ficam presas no topo, em ordem, sem números por trás', cab.presa && cab.emOrdem && cab.porCima, cab);
-    await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = ''; w.scrollTop = 0; });
+    await x.page.evaluate(() => { const w = document.querySelector('[data-pnl="nao-vao-tabela"] .table-scroll-wrap'); w.style.maxHeight = ''; w.style.overflow = ''; w.querySelector('thead').style.top = ''; w.scrollTop = 0; });
     /* NV11 (02/12, pedido da dona): a tabela "Com e sem quem não vai fazer" mostra TODAS as gerências, não só as que têm alguém indicado */
     if (quem === ADM) { const esp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.porPublico.todos.diretorias.reduce((s, d) => s + d.gerenciasTodas.length, 0));
       const lin = await x.page.$$eval('[data-pnl="nao-vao-tabela"] tbody tr.pnl-ger', (l) => l.length);
@@ -607,10 +670,12 @@ async function admin(browser, ctxOpts) {
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(500);
   ok('D3 configuração válida grava e acrescenta auditoria', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; const a = window.__CFG.db['programa-config-auditoria'] || {}; return !!c && !!c.facilitadores && Object.keys(a).length >= 2; }));
   await x.page.waitForSelector('#pnlaCompTotal');
-  await x.page.fill('#pnlaCompTotal', '592'); await x.page.fill('#pnlaCompInativa', '6'); await x.page.fill('#pnlaCompCargo', '72'); await x.page.fill('#pnlaMargem', '4'); await x.page.fill('#pnlaOcupacao', '70'); await x.page.fill('#pnlaFacDisp', '2'); await x.page.fill('#pnlaFacTec', '1'); await x.page.fill('#pnlaFacGes', '2'); await x.page.fill('#pnlaFacAberta', '2');
+  await x.page.fill('#pnlaCompTotal', '592'); await x.page.fill('#pnlaCompInativa', '6'); await x.page.fill('#pnlaCompCargo', '72'); await x.page.fill('#pnlaMargem', '4');
+  /* 10/12: formato de turma extra e facilitação compartilhada saíram da tela; valor já gravado é preservado ao salvar */
+  ok('D3e sem os campos de turma extra, facilitação compartilhada e ocupação esperada', !(await x.page.$('[data-pnla="facilitacao"], #pnlaFacDisp, [data-pnla-fmt], #pnlaOcupacao')));
   ok('D3b sem base importada, a conta pede a base (não inventa número)', /Importe a base oficial/.test(await texto(x.page, '#pnlaCompConta')));
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(500);
-  ok('D3c total, situação não ativa, cargo não compatível e margem gravados', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; return c.margem === 4 && c.ocupacaoEsperada === 70 && c.facilitacao && c.facilitacao.disponiveis === 2 && c.facilitacao.gestores === 2 && c.facilitacao.aberta === 2 && c.composicao && c.composicao.total === 592 && c.composicao.situacaoInativa === 6 && c.composicao.cargoIncompativel === 72; }));
+  ok('D3c total, situação não ativa, cargo não compatível e margem gravados; a ocupação esperada já gravada (sem campo na tela) é preservada', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; return c.margem === 4 && c.ocupacaoEsperada === 70 && !c.facilitacao && !c.formatos && c.composicao && c.composicao.total === 592 && c.composicao.situacaoInativa === 6 && c.composicao.cargoIncompativel === 72; }));
   /* planilha com um e-mail repetido e um fora do domínio */
   const linhas = [['ANNOME', 'ANEMAIL', 'GERENCIA', 'DIRETORIA', 'nivel']];
   for (let i = 0; i < 24; i++) linhas.push(['P' + i, 'p' + i + '@previ.com.br', 'G' + (i % 3), i < 12 ? 'DIRA' : 'DIRB', i === 0 ? 'diretor' : i === 1 ? 'assessor' : 'tecnico']);

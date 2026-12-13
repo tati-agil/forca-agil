@@ -39,6 +39,8 @@ function banco() {
       tCanc: tu('X CANCELADA', 'evX', 4, [dia(16)]),
       tConc: tu('Y CONCLUIDA', 'evY', 1, [dia(-20)]),
     },
+    // a lista de tipos de atividade já existe (vazia, o ADMIN grava a lista padrão uma vez ao abrir — comportamento antigo, fora deste teste)
+    'roteiro-tipos-atividade': { t1: { nome: 'Abertura', createdAt: '2026-10-01T10:00:00.000Z' } },
     'turmas-config': { tCanc: { cancelamento: { motivo: 'outro', justificativa: 'teste sintetico', em: '2026-10-01T10:00:00.000Z', por: ADM } }, tConc: { encerrada: true } },
     'turmas-equipe': {
       tOk: { [chave(RESP)]: pessoa(RESP, 'responsavel'), [chave(APOIO)]: pessoa(APOIO, 'facilitador') },
