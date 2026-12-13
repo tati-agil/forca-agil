@@ -1530,6 +1530,17 @@ tr.turma-linha-destaque > td:first-child { box-shadow: inset 3px 0 0 var(--cyan)
   #adminGerentes .admin-table tbody :is(button, select) { scroll-margin-top: calc(var(--nav-h, 73px) + 56px); }
   #adminGerentes .admin-table td { overflow-wrap: anywhere; }
 }
+/* ADMIN › Painel do Programa (convidados, auditoria, dias sem expediente, não vão fazer, base): títulos das colunas sempre à
+   vista ao rolar, como em Gerentes — a partir de 1180 px param logo abaixo do menu; abaixo disso a tabela rola por dentro e eles
+   param no topo do próprio quadro. */
+#adminPainelPrograma .admin-table thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-2); box-shadow: 0 1px 0 var(--line-strong); }
+#adminPainelPrograma .admin-table { overflow: visible; }
+#adminPainelPrograma .table-scroll-wrap { max-height: 70vh; overflow: auto; }
+@media (min-width: 1180px) {
+  #adminPainelPrograma .table-scroll-wrap { max-height: none; overflow: visible; }
+  #adminPainelPrograma .admin-table thead th { top: var(--nav-h, 73px); }
+  #adminPainelPrograma .admin-table td { overflow-wrap: anywhere; }
+}
 /* filas de espera da pessoa na pergunta de entrada (＋ Participante, Confirmar, lote) */
 .fila-pessoa .mov-op { flex-wrap: nowrap; }
 .fila-pessoa .mov-op > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
