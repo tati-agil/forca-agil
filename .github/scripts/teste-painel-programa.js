@@ -735,6 +735,9 @@ async function admin(browser, ctxOpts) {
   await x.page.click('[data-nv-rem="p12_previ_com_br"]'); await x.page.selectOption('#pnlaNaoVao [data-nv-saida-motivo]', 'Vai fazer o programa'); await x.page.click('#pnlaNaoVao [data-sim]'); await x.page.waitForSelector('tr[data-nv="p12_previ_com_br"]', { state: 'detached' });
   ok('D14c retirar (com o motivo da saída) apaga a marca e o motivo e registra a saída na auditoria', await x.page.evaluate(() => !(window.__CFG.db['programa-nao-participa'] || {}).p12_previ_com_br && !(window.__CFG.db['programa-nao-participa-detalhe'] || {}).p12_previ_com_br && Object.values(window.__CFG.db['programa-config-auditoria'] || {}).some((a) => a.campo === 'nao-vai-fazer' && a.motivo === 'Vai fazer o programa')));
   ok('D7 ADMIN sem rolagem lateral', await semRolagem(x.page));
+  const fixoAdm = await x.page.evaluate((larga) => [...document.querySelectorAll('#adminPainelPrograma .admin-table thead th')].map((th) => { const cs = getComputedStyle(th), w = th.closest('.table-scroll-wrap'), ws = w && getComputedStyle(w);
+    return cs.position === 'sticky' && !/rgba\(.*, 0\)|transparent/.test(cs.backgroundColor) && (!w || (larga ? ws.overflowY === 'visible' && parseFloat(cs.top) > 0 : ws.overflowY === 'auto' && parseFloat(cs.top) === 0)); }), ctxOpts.viewport.width >= 1180);
+  ok('D7b ADMIN › Painel: títulos das colunas das tabelas ficam à vista ao rolar (abaixo do menu no computador; no topo do quadro no celular)', fixoAdm.length > 0 && fixoAdm.every(Boolean), fixoAdm);
   const pva = await verificarTela(x.page, { escopo: '#adminPainelPrograma', largura: ctxOpts.viewport.width, focos: 0 });
   ok('D9 padrão visual na aba do ADMIN', !pva.length, pva.slice(0, 3));
   ok('D8 nenhum erro de JavaScript (ADMIN)', !x.erros.length, x.erros);
