@@ -3502,6 +3502,21 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
   #page-painel .pnl-aa td:last-child:empty { display: none; }
   #page-painel .pnl-aa td:nth-child(n+2):nth-child(-n+4)::before { content: attr(data-label); display: block; font-size: var(--arq-fs-meta); font-weight: 400; color: var(--ink-3); }
 }
+/* 13/12/2026: no computador (≥ 1180 px), o título das colunas para logo abaixo do menu ao rolar a página (como em ADMIN ›
+   Gerentes); a caixa deixa de rolar por dentro, que anularia o sticky. Abaixo de 720 px a tabela vira cartões, sem título. */
+@media (min-width: 1180px) {
+  #page-painel .table-scroll-wrap:has(> .pnl-tabela.pnl-aa) { max-height: none; overflow: visible; }
+  #page-painel .pnl-aa thead th { top: var(--nav-h, 73px); }
+}
+/* situação de hoje, por público (barra = mesmos segmentos da barra de situações; detalhe em texto embaixo) */
+#page-painel .pnl-sitpub { margin-top: 20px; }
+#page-painel .pnl-sitpub h3 { font-family: var(--font-head); font-weight: 600; font-size: var(--arq-fs-texto); color: var(--ink); margin: 0 0 4px; }
+#page-painel .pnl-sitpub-l { margin-top: 14px; }
+#page-painel .pnl-sitpub-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: var(--arq-fs-aux); color: var(--ink-2); margin-bottom: 6px; }
+#page-painel .pnl-sitpub-cab b { color: var(--ink); font-weight: 600; }
+#page-painel .pnl-sitpub .pnl-barra span + span { box-shadow: inset 2px 0 0 var(--panel, #0b1020); }
+#page-painel .pnl-sitpub-det { margin: 6px 0 0; font-size: var(--arq-fs-meta); color: var(--ink-2); line-height: 1.6; }
+#page-painel .pnl-sitpub-det b { color: var(--ink); font-variant-numeric: tabular-nums; }
 #page-painel .pnl-aa-lista > summary { cursor: pointer; color: var(--cyan-soft); font-size: var(--arq-fs-aux); margin-top: 4px; width: fit-content; }
 #page-painel .pnl-aa-lista > summary:hover { text-decoration: underline; }
 #page-painel .pnl-aa-nomes { max-height: 320px; overflow-y: auto; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
