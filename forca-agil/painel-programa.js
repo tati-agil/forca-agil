@@ -779,13 +779,15 @@
     var pts = [[dx(ini), dy(0)]]; r.evolucao.forEach(function (p) { pts.push([dx(p.data), pts[pts.length - 1][1]]); pts.push([dx(p.data), dy(p.acumulado)]); }); pts.push([dx(r.hoje), dy(r.realizou)]);
     var s = '<svg class="pnl-evo" viewBox="0 0 900 260" role="img" aria-label="Realizado acumulado e limites até o prazo"><g font-family="Oswald, sans-serif" font-size="13" fill="#8fa0c4">';
     [0, 25, 50, 75, 100].forEach(function (p) { var y = dy(r.N * p / 100); s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - 30) + '" y2="' + y + '" stroke="rgba(120,160,220,.16)"/><text x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + p + '%</text>'; });
-    /* 14/12/2026 (pedido da dona): marcas no dia 1º de cada mês entre o início e o prazo, para dar ideia da evolução; uma marca
-       que encostaria no início, no prazo ou em "hoje" (quando ele fica na linha das datas) não aparece, para não embaralhar */
-    var hojeEmbaixo = dx(fim) - dx(r.hoje) >= 90, mes = new Date(t(ini)); mes.setDate(1); mes.setMonth(mes.getMonth() + 1);
-    while (mes.getTime() < t(fim)) {
-      var iso = mes.getFullYear() + '-' + String(mes.getMonth() + 1).padStart(2, '0') + '-01', xm = dx(iso);
-      if (xm - dx(ini) >= 60 && dx(fim) - xm >= 60 && (!hojeEmbaixo || Math.abs(xm - dx(r.hoje)) >= 50)) s += '<line data-pnl="evo-mes" x1="' + xm + '" y1="20" x2="' + xm + '" y2="' + (H - 20) + '" stroke="rgba(120,160,220,.10)"/><text x="' + xm + '" y="250" text-anchor="middle">' + br(iso) + '</text>';
-      mes.setMonth(mes.getMonth() + 1);
+    /* 14/12/2026 (pedido da dona): marcas a cada 15 dias (dias 1º e 15 de cada mês) entre o início e o prazo, para dar ideia da
+       evolução; uma marca que encostaria no início, no prazo, em "hoje" (quando ele fica na linha das datas) ou na marca anterior
+       não aparece, para não embaralhar */
+    var hojeEmbaixo = dx(fim) - dx(r.hoje) >= 90, d = new Date(t(ini)), ultX = -1e9;
+    d.setDate(d.getDate() < 15 ? 15 : 1); if (d.getDate() === 1) d.setMonth(d.getMonth() + 1);
+    while (d.getTime() < t(fim)) {
+      var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), xm = dx(iso);
+      if (xm - dx(ini) >= 60 && dx(fim) - xm >= 60 && xm - ultX >= 50 && (!hojeEmbaixo || Math.abs(xm - dx(r.hoje)) >= 50)) { s += '<line data-pnl="evo-marca" x1="' + xm + '" y1="20" x2="' + xm + '" y2="' + (H - 20) + '" stroke="rgba(120,160,220,.10)"/><text x="' + xm + '" y="250" text-anchor="middle">' + br(iso) + '</text>'; ultX = xm; }
+      if (d.getDate() === 1) d.setDate(15); else { d.setDate(1); d.setMonth(d.getMonth() + 1); }
     }
     s += '<text x="' + dx(ini) + '" y="250">' + br(ini) + '</text>' +
       /* perto do prazo, "hoje" sobe uma linha e termina no ponto, para não ficar em cima da data-limite (nem sair do gráfico) */
