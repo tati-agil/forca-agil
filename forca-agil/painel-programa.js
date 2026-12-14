@@ -152,7 +152,7 @@
   /* Segunda conta: sem quem a administração indicou que não vai fazer. O público, a meta e a capacidade não mudam. */
   function naoVaoResumo(r) {
     var t = r.porPublico.todos.total; if (!t.naoVao) return '';
-    return '<p class="pnl-sub" data-pnl="nao-vao">' + (t.naoVao === 1 ? '1 pessoa não vai' : t.naoVao + ' pessoas não vão') + ' fazer. ' + (t.naoVao === 1 ? 'Sem ela' : 'Sem elas') + ': <b>' + f1(t.coberturaPossivel) + '%</b> realizado, <b>' + (t.faltaPossivel === 1 ? 'falta 1 pessoa' : 'faltam ' + t.faltaPossivel + ' pessoas') + '</b></p>';
+    return '<p class="pnl-sub" data-pnl="nao-vao">' + /* 14/12/2026 (pedido da dona): "não vão fazer" passa a "não realizado com justificativa" */ (t.naoVao === 1 ? '1 pessoa' : t.naoVao + ' pessoas') + ': não realizado com justificativa. ' + (t.naoVao === 1 ? 'Sem ela' : 'Sem elas') + ': <b>' + f1(t.coberturaPossivel) + '%</b> realizado, <b>' + (t.faltaPossivel === 1 ? 'falta 1 pessoa' : 'faltam ' + t.faltaPossivel + ' pessoas') + '</b></p>';
   }
   /* 02/12 (pedido da dona): os números de quem não vai fazer saem da tabela "Situação por diretoria" e ficam só aqui, com
      as duas informações lado a lado e separadas — "Com todos" (o público inteiro) e "Sem quem não vai fazer". */
