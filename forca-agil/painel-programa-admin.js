@@ -282,7 +282,7 @@
       h += ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Nome</th><th>Diretoria</th><th>Gerência</th><th>Motivo</th><th>Volta em</th><th>Indicado por</th><th></th></tr></thead><tbody>' + ks.map(function (k) {
         var p = pessoas[k], d = det[k] || {}, antes = d.volta && prazo && d.volta <= prazo;
         return '<tr data-nv="' + esc(k) + '"><td>' + esc(nome(k)) + (p ? '' : ' <span class="pnla-atencao">fora da base vigente</span>') + inscricoesDe(k).map(function (h) { return ' ' + h; }).join('') + '</td><td>' + esc(p && p.diretoria || '—') + '</td><td>' + esc(p && p.gerencia || '—') + '</td><td>' + esc(MOTIVOS[d.motivo] || '—') + '</td><td>' + brAno(d.volta) +
-          (antes ? ' <span class="pnla-atencao">volta até a data-limite: ainda pode fazer</span>' : '') + '</td><td>' + esc(d.por || '') + ' · ' + quando(d.em) + '</td><td class="pnla-acoes"><button type="button" class="admin-del-btn" data-nv-rem="' + esc(k) + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Ninguém indicado.</p>';
+          (antes ? ' <span class="pnla-atencao">volta até a data-limite: ainda pode fazer</span>' : '') + '</td><td>' + esc(d.por || '') + ' · ' + quando(d.em) + '</td><td class="pnla-acoes"><button type="button" class="btn btn--sm" data-nv-ed="' + esc(k) + '">Editar</button> <button type="button" class="admin-del-btn" data-nv-rem="' + esc(k) + '">Retirar</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Ninguém indicado.</p>';
       /* 02/12/2026 (pedido da dona): quem saiu da lista e por quê — lido da auditoria do Painel (que nunca some): toda saída
          (Retirar, com o motivo escolhido, e a retirada automática ao inscrever) é um registro "nao-vai-fazer" com o antes
          preenchido e o depois vazio */
@@ -331,6 +331,30 @@
           });
         });
       }
+      /* 13/12/2026 (pedido da dona): editar o motivo (e a data de volta) sem retirar e indicar de novo. Grava o detalhe com o
+         horário e a autoria de quem alterou (as regras exigem), e a auditoria guarda o antes e o depois — não conta como saída. */
+      var rotulo = function (k, dd) { return nome(k) + ' · ' + (MOTIVOS[dd.motivo] || '') + (dd.volta ? ' · volta em ' + brAno(dd.volta) : ''); };
+      el.querySelectorAll('[data-nv-ed]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-nv-ed'), td = b.parentNode, d = det[k] || {};
+          td.innerHTML = '<select class="avp-select" data-nv-ed-motivo aria-label="Motivo">' + Object.keys(MOTIVOS).map(function (m) { return '<option value="' + m + '"' + (m === d.motivo ? ' selected' : '') + '>' + MOTIVOS[m] + '</option>'; }).join('') + '</select>' +
+            ' <input type="date" data-nv-ed-volta aria-label="Volta em (opcional)" value="' + esc(d.volta || '') + '" />' +
+            ' <button type="button" class="btn btn--primary btn--sm" data-nv-ed-ok>Salvar</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button> <span class="pnla-msg" data-nv-ed-msg></span>';
+          td.querySelector('[data-nao]').addEventListener('click', naoVao);
+          td.querySelector('[data-nv-ed-ok]').addEventListener('click', function () {
+            var mot = td.querySelector('[data-nv-ed-motivo]').value, volta = td.querySelector('[data-nv-ed-volta]').value, m = td.querySelector('[data-nv-ed-msg]');
+            if (!MOTIVOS[mot]) { msg(m, 'Escolha o motivo.', true); return; }
+            if (mot === d.motivo && (volta || '') === (d.volta || '')) { msg(m, 'Nada mudou.', true); return; }
+            var nd = { motivo: mot, em: TS(), por: eu() }; if (volta) nd.volta = volta;
+            var upd = {}; upd['programa-nao-participa-detalhe/' + k] = nd;
+            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', rotulo(k, d), rotulo(k, nd), 'Motivo alterado');
+            db().ref().update(upd, function (err) {
+              if (err) { msg(m, 'Não foi possível salvar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
+              naoVao(); setTimeout(function () { msg($('pnlaNvMsg'), nome(k) + ': motivo alterado. O painel considera no próximo "Atualizar dados".'); }, 50);
+            });
+          });
+        });
+      });
       el.querySelectorAll('[data-nv-rem]').forEach(function (b) {
         b.addEventListener('click', function () {
           var k = b.getAttribute('data-nv-rem'), td = b.parentNode, d = det[k] || {};
