@@ -180,31 +180,33 @@
   /* 02/12 (pedido da dona): "extremamente claro" — a planilha inteira como uma conta, de cima para baixo: cada pessoa
      em uma linha só (Facilitador > Fez = aprovado > Não vai fazer > Ainda não fez, aberto pela situação). */
   /* 13/12/2026 (pedido da dona): o número de facilitadores abre a lista de quem são, logo abaixo da linha (só admin geral,
-     como as outras listas de nomes do painel). onde = 'planilha' (os que estão na base) | 'treinados' (todos). */
-  function numFacil(v, k, onde, lista) {
+     como as outras listas de nomes do painel). 14/12/2026 (pedido da dona): vale para todos os números do quadro "Quem está na
+     planilha" — cada um abre as pessoas daquela linha. onde = identificador da lista; lista = [{ nome, email, gerencia }]. */
+  function numLista(v, k, onde, lista) {
     if (!podeExportar() || !lista.length) return '<b data-pnl="' + k + '">' + v + '</b>';
-    return '<b data-pnl="' + k + '"><button type="button" class="pnl-conta-ver" data-pnl-facil="' + onde + '" aria-expanded="false" aria-controls="pnlFacil-' + onde + '" title="Ver quem são">' + v + '</button></b>';
+    return '<b data-pnl="' + k + '"><button type="button" class="pnl-conta-ver" data-pnl-lista-ver="' + onde + '" aria-expanded="false" aria-controls="pnlLista-' + onde + '" title="Ver quem são">' + v + '</button></b>';
   }
-  function nomesFacil(onde, lista) {
+  function nomesLista(onde, lista) {
     if (!podeExportar() || !lista.length) return '';
-    return '<li class="pnl-conta-nomes" id="pnlFacil-' + onde + '" data-pnl-facil-lista="' + onde + '" hidden><ul>' + lista.map(function (x) { return '<li>' + esc(x.nome || x.email) + (x.gerencia ? ' <small>' + esc(x.gerencia) + '</small>' : '') + '</li>'; }).join('') + '</ul></li>';
+    var ord = lista.slice().sort(function (a, b) { return String(a.nome || a.email).localeCompare(String(b.nome || b.email), 'pt-BR'); });
+    return '<li class="pnl-conta-nomes" id="pnlLista-' + onde + '" data-pnl-lista="' + onde + '" hidden><ul>' + ord.map(function (x) { return '<li>' + esc(x.nome || x.email) + (x.gerencia ? ' <small>' + esc(x.gerencia) + '</small>' : '') + '</li>'; }).join('') + '</ul></li>';
   }
   function contaBase(r) {
     var d = r.divisaoBase; if (!d) return '';
-    var li = function (sinal, rot, v, k, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span><b' + (k ? ' data-pnl="' + k + '"' : '') + '>' + v + '</b></li>'; };
+    var lis = r.lista || [], facBase = (r.facilitadoresLista || []).filter(function (x) { return x.naBase; });
+    var de = function (fn) { return lis.filter(fn); };
+    var li = function (sinal, rot, v, k, onde, lista, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span>' + numLista(v, k, onde, lista) + '</li>' + nomesLista(onde, lista); };
     var f = r.faltam || {};   /* as mesmas categorias da Mobilização */
-    var facBase = (r.facilitadoresLista || []).filter(function (x) { return x.naBase; });
+    var sub = function (rot, cat) { return li('', rot, f[cat] || 0, 'base-nf-' + cat, 'nf-' + cat, de(function (p) { return p.situacao !== 'realizou' && !p.naoVaiFazer && p.falta === cat; }), 'pnl-conta-sub'); };
     return '<div class="pnl-conta" data-pnl="divisao-base"><p class="pnl-conta-tit">Quem está na planilha (base oficial)</p><ul>' +
-      li('', 'Total da planilha', d.total, 'base-total', 'pnl-conta-tot') +
-      li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez') +
-      '<li><span><i aria-hidden="true">+</i> Facilitadores</span>' + numFacil(d.facilitadores, 'base-facilitadores', 'planilha', facBase) + '</li>' + nomesFacil('planilha', facBase) +
-      li('+', 'Não vai fazer <small>(indicado com motivo)</small>', d.naoVai, 'base-nao-vai') +
-      li('+', 'Ainda não fez', d.naoFez, 'base-nao-fez') +
-      li('', 'já inscritas numa turma', f.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
-      li('', 'interessadas, sem inscrição', f.interessada || 0, 'base-nf-interessada', 'pnl-conta-sub') +
-      li('', 'faltaram e não se inscreveram de novo', f.faltou || 0, 'base-nf-faltou', 'pnl-conta-sub') +
-      li('', 'com cadastro, sem inscrição', f['sem-inscricao'] || 0, 'base-nf-sem-inscricao', 'pnl-conta-sub') +
-      li('', 'sem cadastro no site', f['sem-cadastro'] || 0, 'base-nf-sem-cadastro', 'pnl-conta-sub') +
+      li('', 'Total da planilha', d.total, 'base-total', 'total', lis.concat(facBase), 'pnl-conta-tot') +
+      li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez', 'fez', de(function (p) { return p.situacao === 'realizou'; })) +
+      li('+', 'Facilitadores', d.facilitadores, 'base-facilitadores', 'planilha', facBase) +
+      /* 14/12/2026 (pedido da dona): "Não vai fazer" e "Ainda não fez" passam a "Não realizado", com e sem justificativa */
+      li('+', 'Não realizado <small>(com justificativa)</small>', d.naoVai, 'base-nao-vai', 'nao-vai', de(function (p) { return p.situacao !== 'realizou' && p.naoVaiFazer; })) +
+      li('+', 'Não realizado <small>(sem justificativa)</small>', d.naoFez, 'base-nao-fez', 'nao-fez', de(function (p) { return p.situacao !== 'realizou' && !p.naoVaiFazer; })) +
+      sub('já inscritas numa turma', 'inscrita') + sub('interessadas, sem inscrição', 'interessada') + sub('faltaram e não se inscreveram de novo', 'faltou') +
+      sub('com cadastro, sem inscrição', 'sem-inscricao') + sub('sem cadastro no site', 'sem-cadastro') +
       '</ul></div>';
   }
   function executiva(r) {
@@ -222,7 +224,7 @@
       '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
       /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
       (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>' +
-      (r.treinados ? '<div class="pnl-conta" data-pnl="treinados"><p class="pnl-conta-tit">Pessoas treinadas <small>(outra conta: não muda a cobertura)</small></p><ul><li><span>Fizeram o programa</span><b>' + r.treinados.alunos + '</b></li><li><span><i aria-hidden="true">+</i> Facilitadores <small>(dão o programa)</small></span>' + numFacil(r.treinados.facilitadores, 'treinados-facilitadores', 'treinados', r.facilitadoresLista || []) + '</li>' + nomesFacil('treinados', r.facilitadoresLista || []) + '<li class="pnl-conta-tot"><span><i aria-hidden="true">=</i> Total de pessoas treinadas</span><b data-pnl="treinados-total">' + r.treinados.total + '</b></li></ul></div>' : '') + contaBase(r);
+      (r.treinados ? '<div class="pnl-conta" data-pnl="treinados"><p class="pnl-conta-tit">Pessoas treinadas <small>(outra conta: não muda a cobertura)</small></p><ul><li><span>Fizeram o programa</span><b>' + r.treinados.alunos + '</b></li><li><span><i aria-hidden="true">+</i> Facilitadores <small>(dão o programa)</small></span>' + numLista(r.treinados.facilitadores, 'treinados-facilitadores', 'treinados', r.facilitadoresLista || []) + '</li>' + nomesLista('treinados', r.facilitadoresLista || []) + '<li class="pnl-conta-tot"><span><i aria-hidden="true">=</i> Total de pessoas</span><b data-pnl="treinados-total">' + r.treinados.total + '</b></li></ul></div>' : '') + contaBase(r);
     if (r.qualidade.alertaExecutivo) h += '<div class="pnl-alerta" data-pnl="alerta-qualidade"><b>Registro de presença:</b> ' + r.qualidade.naoVerificaveisPendentes + ' pessoas estão em turma sem check-in completo; a realização delas não pode ser verificada.</div>';
     h += linkVista('mobilizacao', 'Quem falta e em que situação') + '</article>';
     /* 2. viabilidade */
@@ -398,7 +400,7 @@
       /* 02/12 (pedido da dona): a planilha inteira, uma linha por pessoa, com a categoria da conta "Quem está na planilha" */
       (!pub || pub === 'todos') && r.divisaoBase ? [{ nome: 'Planilha por categoria', cab: ['Nome', 'E-mail', 'Diretoria', 'Gerência', 'Categoria', 'Situação', 'Turma'],
         linhas: r.lista.map(function (p) {
-          var cat = p.situacao === 'realizou' ? 'Fez' : p.naoVaiFazer ? 'Não vai fazer' : 'Ainda não fez';
+          var cat = p.situacao === 'realizou' ? 'Fez' : p.naoVaiFazer ? 'Não realizado (com justificativa)' : 'Não realizado (sem justificativa)';
           return [p.nome, p.email, p.diretoria, p.gerencia, cat, SIT_NOME[p.situacao] || p.situacao, p.realizouEm || p.inscricoes || p.interesses || ''];
         }).concat((r.facilitadoresLista || []).filter(function (f) { return f.naBase; }).map(function (f) { return [f.nome, f.email, f.diretoria, f.gerencia, 'Facilitador', '', '']; })) }] : []).concat(
       (!pub || pub === 'todos') && r.facilitadoresLista && r.facilitadoresLista.length ? [{ nome: 'Facilitadores', cab: ['Nome', 'E-mail', 'Na base oficial'],
@@ -1103,8 +1105,8 @@
     }
     var nb = e.target.closest && e.target.closest('[data-pnl-nomes]');
     if (nb) { var ab2 = nb.getAttribute('aria-expanded') !== 'true', lin = document.querySelector('[data-pnl-nomes-de="' + nb.getAttribute('data-pnl-nomes') + '"]'); nb.setAttribute('aria-expanded', ab2 ? 'true' : 'false'); nb.firstChild.textContent = ab2 ? '▾' : '▸'; if (lin) lin.hidden = !ab2; return; }
-    var fb = e.target.closest && e.target.closest('[data-pnl-facil]');
-    if (fb) { var abF = fb.getAttribute('aria-expanded') !== 'true', lf = document.querySelector('[data-pnl-facil-lista="' + fb.getAttribute('data-pnl-facil') + '"]'); fb.setAttribute('aria-expanded', abF ? 'true' : 'false'); if (lf) lf.hidden = !abF; return; }
+    var fb = e.target.closest && e.target.closest('[data-pnl-lista-ver]');
+    if (fb) { var abF = fb.getAttribute('aria-expanded') !== 'true', lf = document.querySelector('[data-pnl-lista="' + fb.getAttribute('data-pnl-lista-ver') + '"]'); fb.setAttribute('aria-expanded', abF ? 'true' : 'false'); if (lf) lf.hidden = !abF; return; }
     var vp = e.target.closest && e.target.closest('[data-pnl-ver]');
     if (vp) {
       /* um cartão aberto por vez: abrir outro troca a lista; tocar no aberto fecha */
