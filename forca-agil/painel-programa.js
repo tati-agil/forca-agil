@@ -179,14 +179,25 @@
   }
   /* 02/12 (pedido da dona): "extremamente claro" — a planilha inteira como uma conta, de cima para baixo: cada pessoa
      em uma linha só (Facilitador > Fez = aprovado > Não vai fazer > Ainda não fez, aberto pela situação). */
+  /* 13/12/2026 (pedido da dona): o número de facilitadores abre a lista de quem são, logo abaixo da linha (só admin geral,
+     como as outras listas de nomes do painel). onde = 'planilha' (os que estão na base) | 'treinados' (todos). */
+  function numFacil(v, k, onde, lista) {
+    if (!podeExportar() || !lista.length) return '<b data-pnl="' + k + '">' + v + '</b>';
+    return '<b data-pnl="' + k + '"><button type="button" class="pnl-conta-ver" data-pnl-facil="' + onde + '" aria-expanded="false" aria-controls="pnlFacil-' + onde + '" title="Ver quem são">' + v + '</button></b>';
+  }
+  function nomesFacil(onde, lista) {
+    if (!podeExportar() || !lista.length) return '';
+    return '<li class="pnl-conta-nomes" id="pnlFacil-' + onde + '" data-pnl-facil-lista="' + onde + '" hidden><ul>' + lista.map(function (x) { return '<li>' + esc(x.nome || x.email) + (x.gerencia ? ' <small>' + esc(x.gerencia) + '</small>' : '') + '</li>'; }).join('') + '</ul></li>';
+  }
   function contaBase(r) {
     var d = r.divisaoBase; if (!d) return '';
     var li = function (sinal, rot, v, k, cls) { return '<li' + (cls ? ' class="' + cls + '"' : '') + '><span>' + (sinal ? '<i aria-hidden="true">' + sinal + '</i> ' : '') + rot + '</span><b' + (k ? ' data-pnl="' + k + '"' : '') + '>' + v + '</b></li>'; };
     var f = r.faltam || {};   /* as mesmas categorias da Mobilização */
+    var facBase = (r.facilitadoresLista || []).filter(function (x) { return x.naBase; });
     return '<div class="pnl-conta" data-pnl="divisao-base"><p class="pnl-conta-tit">Quem está na planilha (base oficial)</p><ul>' +
       li('', 'Total da planilha', d.total, 'base-total', 'pnl-conta-tot') +
       li('=', 'Fez <small>(aprovado com a frequência mínima)</small>', d.fez, 'base-fez') +
-      li('+', 'Facilitadores', d.facilitadores, 'base-facilitadores') +
+      '<li><span><i aria-hidden="true">+</i> Facilitadores</span>' + numFacil(d.facilitadores, 'base-facilitadores', 'planilha', facBase) + '</li>' + nomesFacil('planilha', facBase) +
       li('+', 'Não vai fazer <small>(indicado com motivo)</small>', d.naoVai, 'base-nao-vai') +
       li('+', 'Ainda não fez', d.naoFez, 'base-nao-fez') +
       li('', 'já inscritas numa turma', f.inscrita || 0, 'base-nf-inscrita', 'pnl-conta-sub') +
@@ -211,7 +222,7 @@
       '<p class="pnl-pend"><span data-pnl="pendentes">' + r.pendentes + '</span> pendentes</p>' + naoVaoResumo(r) +
       /* 02/12 (decisão da dona): alunos e facilitadores separados, somados no total de treinados; a cobertura acima é só dos alunos */
       (r.margem ? '<p class="pnl-sub" data-pnl="meta">Meta: <b>' + r.meta + '</b> (público − margem de ' + r.margem + ') · ' + (r.metaAtingida ? '<b class="pnl-ouro">meta atingida</b>' : 'faltam <b>' + r.faltamParaMeta + '</b>') + '</p>' : '') + '<p class="pnl-sub">Data-limite: <b class="pnl-ouro">' + brAno(r.prazo) + '</b></p></div></div>' +
-      (r.treinados ? '<div class="pnl-conta" data-pnl="treinados"><p class="pnl-conta-tit">Pessoas treinadas <small>(outra conta: não muda a cobertura)</small></p><ul><li><span>Fizeram o programa</span><b>' + r.treinados.alunos + '</b></li><li><span><i aria-hidden="true">+</i> Facilitadores <small>(dão o programa)</small></span><b data-pnl="treinados-facilitadores">' + r.treinados.facilitadores + '</b></li><li class="pnl-conta-tot"><span><i aria-hidden="true">=</i> Total de pessoas treinadas</span><b data-pnl="treinados-total">' + r.treinados.total + '</b></li></ul></div>' : '') + contaBase(r);
+      (r.treinados ? '<div class="pnl-conta" data-pnl="treinados"><p class="pnl-conta-tit">Pessoas treinadas <small>(outra conta: não muda a cobertura)</small></p><ul><li><span>Fizeram o programa</span><b>' + r.treinados.alunos + '</b></li><li><span><i aria-hidden="true">+</i> Facilitadores <small>(dão o programa)</small></span>' + numFacil(r.treinados.facilitadores, 'treinados-facilitadores', 'treinados', r.facilitadoresLista || []) + '</li>' + nomesFacil('treinados', r.facilitadoresLista || []) + '<li class="pnl-conta-tot"><span><i aria-hidden="true">=</i> Total de pessoas treinadas</span><b data-pnl="treinados-total">' + r.treinados.total + '</b></li></ul></div>' : '') + contaBase(r);
     if (r.qualidade.alertaExecutivo) h += '<div class="pnl-alerta" data-pnl="alerta-qualidade"><b>Registro de presença:</b> ' + r.qualidade.naoVerificaveisPendentes + ' pessoas estão em turma sem check-in completo; a realização delas não pode ser verificada.</div>';
     h += linkVista('mobilizacao', 'Quem falta e em que situação') + '</article>';
     /* 2. viabilidade */
@@ -1050,6 +1061,8 @@
     }
     var nb = e.target.closest && e.target.closest('[data-pnl-nomes]');
     if (nb) { var ab2 = nb.getAttribute('aria-expanded') !== 'true', lin = document.querySelector('[data-pnl-nomes-de="' + nb.getAttribute('data-pnl-nomes') + '"]'); nb.setAttribute('aria-expanded', ab2 ? 'true' : 'false'); nb.firstChild.textContent = ab2 ? '▾' : '▸'; if (lin) lin.hidden = !ab2; return; }
+    var fb = e.target.closest && e.target.closest('[data-pnl-facil]');
+    if (fb) { var abF = fb.getAttribute('aria-expanded') !== 'true', lf = document.querySelector('[data-pnl-facil-lista="' + fb.getAttribute('data-pnl-facil') + '"]'); fb.setAttribute('aria-expanded', abF ? 'true' : 'false'); if (lf) lf.hidden = !abF; return; }
     var vp = e.target.closest && e.target.closest('[data-pnl-ver]');
     if (vp) {
       /* um cartão aberto por vez: abrir outro troca a lista; tocar no aberto fecha */
