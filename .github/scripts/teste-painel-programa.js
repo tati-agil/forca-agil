@@ -534,6 +534,15 @@ async function rodada(browser, rotulo, ctxOpts) {
     ok('AA5 rótulos da régua e da Evolução não se sobrepõem nem saem do desenho, mesmo com valores e datas próximos', Object.values(sobre).every((l) => !l.length), sobre);
     await y.page.evaluate(() => { location.hash = '#painel'; }); await y.page.waitForSelector('[data-pnl="publico-conta"]', { timeout: 10000 });
     ok('AA8 cartão Cobertura explica o público: planilha − facilitadores', /^23 = 24 da planilha − 1 facilitador$/.test((await texto(y.page, '[data-pnl="publico-conta"]')).trim()), await texto(y.page, '[data-pnl="publico-conta"]'));
+    { const r = await y.page.evaluate(() => window.faPainelPrograma._estado().r);   /* o número de facilitadores abre quem são (admin geral) */
+    const nomesF = r.facilitadoresLista.filter((f) => f.naBase).map((f) => f.nome || f.email);
+    const fechada = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => e.hidden);
+    await y.page.click('[data-pnl-facil="planilha"]');
+    const aberta = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => ({ hidden: e.hidden, nomes: [...e.querySelectorAll('li')].map((l) => l.firstChild.textContent.trim()) }));
+    await y.page.click('[data-pnl-facil="planilha"]');
+    const fechouDeNovo = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => e.hidden);
+    ok('N3g clicar no número de facilitadores mostra quem são (e clicar de novo fecha)', fechada && !aberta.hidden && JSON.stringify(aberta.nomes) === JSON.stringify(nomesF) && fechouDeNovo, { fechada, aberta, nomesF, fechouDeNovo });
+    }
     await y.ctx.close();
     const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=publico');
     await esperarCondicao(z.page, () => /administração geral/.test((document.getElementById('painelConteudo') || {}).textContent || ''), null, { limite: 15000, descricao: 'o aviso de que a consulta é só da administração geral' });
