@@ -203,7 +203,7 @@ async function rodada(browser, rotulo, ctxOpts) {
     ok('N3d "Quem está na planilha": ainda não fez aberto nas categorias da Mobilização (inscritas, interessadas, faltaram, sem inscrição, sem cadastro), somando', (await t('base-nf-inscrita')) === nf.inscrita && (await t('base-nf-interessada')) === nf.interessada && (await t('base-nf-faltou')) === nf.faltou && (await t('base-nf-sem-inscricao')) === nf['sem-inscricao'] && (await t('base-nf-sem-cadastro')) === nf['sem-cadastro'] && nf.inscrita + nf.chamar === dv.naoFez, nf);
     const aba = await x.page.evaluate(() => (window.faPainelPrograma._planilha('todos').find((a) => a.nome === 'Planilha por categoria') || { linhas: [] }).linhas.map((l) => l[4]));
     const conta = (c) => aba.filter((x) => x === c).length;
-    ok('N3e Excel: aba "Planilha por categoria" com uma linha por pessoa da planilha e as mesmas contas', aba.length === dv.total && conta('Fez') === dv.fez && conta('Facilitador') === dv.facilitadores && conta('Não vai fazer') === dv.naoVai && conta('Ainda não fez') === dv.naoFez, [aba.length, dv]); }
+    ok('N3e Excel: aba "Planilha por categoria" com uma linha por pessoa da planilha e as mesmas contas', aba.length === dv.total && conta('Fez') === dv.fez && conta('Facilitador') === dv.facilitadores && conta('Não realizado (com justificativa)') === dv.naoVai && conta('Não realizado (sem justificativa)') === dv.naoFez, [aba.length, dv]); }
   if (process.env.FA_FOTOS) await x.page.locator('[data-pnl="bloco-cobertura"]').screenshot({ path: path.join(process.env.FA_FOTOS, 'cobertura-' + ctxOpts.viewport.width + '.png') });
   ok('N4 os quatro blocos', (await x.page.$$('[data-pnl^="bloco-"]')).length === 4);
   ok('N5 decisões = as do núcleo (no máximo três, na mesma ordem)', JSON.stringify(await x.page.$$eval('[data-pnl-decisao]', (l) => l.map((e) => e.getAttribute('data-pnl-decisao')))) === JSON.stringify(r.decisoes.map((d) => d.tipo)));
@@ -536,12 +536,15 @@ async function rodada(browser, rotulo, ctxOpts) {
     ok('AA8 cartão Cobertura explica o público: planilha − facilitadores', /^23 = 24 da planilha − 1 facilitador$/.test((await texto(y.page, '[data-pnl="publico-conta"]')).trim()), await texto(y.page, '[data-pnl="publico-conta"]'));
     { const r = await y.page.evaluate(() => window.faPainelPrograma._estado().r);   /* o número de facilitadores abre quem são (admin geral) */
     const nomesF = r.facilitadoresLista.filter((f) => f.naBase).map((f) => f.nome || f.email);
-    const fechada = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => e.hidden);
-    await y.page.click('[data-pnl-facil="planilha"]');
-    const aberta = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => ({ hidden: e.hidden, nomes: [...e.querySelectorAll('li')].map((l) => l.firstChild.textContent.trim()) }));
-    await y.page.click('[data-pnl-facil="planilha"]');
-    const fechouDeNovo = await y.page.$eval('[data-pnl-facil-lista="planilha"]', (e) => e.hidden);
+    const fechada = await y.page.$eval('[data-pnl-lista="planilha"]', (e) => e.hidden);
+    await y.page.click('[data-pnl-lista-ver="planilha"]');
+    const aberta = await y.page.$eval('[data-pnl-lista="planilha"]', (e) => ({ hidden: e.hidden, nomes: [...e.querySelectorAll('li')].map((l) => l.firstChild.textContent.trim()) }));
+    await y.page.click('[data-pnl-lista-ver="planilha"]');
+    const fechouDeNovo = await y.page.$eval('[data-pnl-lista="planilha"]', (e) => e.hidden);
     ok('N3g clicar no número de facilitadores mostra quem são (e clicar de novo fecha)', fechada && !aberta.hidden && JSON.stringify(aberta.nomes) === JSON.stringify(nomesF) && fechouDeNovo, { fechada, aberta, nomesF, fechouDeNovo });
+    const contas = await y.page.$$eval('[data-pnl="divisao-base"] [data-pnl-lista-ver]', (bs) => bs.map((b) => { b.click(); const l = document.querySelector('[data-pnl-lista="' + b.getAttribute('data-pnl-lista-ver') + '"]'); return [b.getAttribute('data-pnl-lista-ver'), Number(b.textContent), l && !l.hidden ? l.querySelectorAll('li').length : -1]; }));
+    ok('N3h cada número do quadro "Quem está na planilha" abre a lista de pessoas, com tantos nomes quanto o número', contas.length >= 4 && contas.every((c) => c[1] === c[2]) && contas.some((c) => c[0] === 'nao-fez'), contas);
+    ok('N3i rótulos: "Não realizado (com/sem justificativa)" e "Total de pessoas" (sem "treinadas")', /Não realizado \(com justificativa\)/.test(await texto(y.page, '[data-pnl="divisao-base"]')) && /Não realizado \(sem justificativa\)/.test(await texto(y.page, '[data-pnl="divisao-base"]')) && !/Total de pessoas treinadas/.test(await texto(y.page, '[data-pnl="treinados"]')));
     }
     await y.ctx.close();
     const z = await abrir(browser, ctxOpts, { db: banco(), user: user(CONV) }, '#painel?v=publico');
