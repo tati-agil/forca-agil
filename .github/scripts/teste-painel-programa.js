@@ -505,6 +505,16 @@ async function rodada(browser, rotulo, ctxOpts) {
     await y.page.$$eval('.pnl-aa-lista', (l) => l.forEach((e) => { e.open = true; }));
     const ab = await y.page.$$eval('[data-pnl-aa]', (l) => Object.fromEntries(l.map((e) => { const d = e.querySelector('.pnl-aa-lista'); return [e.getAttribute('data-pnl-aa'), d ? { n: d.querySelectorAll('li').length, t: d.textContent } : null]; })));
     ok('AA7 listas que abrem: base inteira, fora do público por cargo, não ativas (com quem saiu) e não vão fazer', ab.base.n === 24 && ab.cargo.n === 2 && /Conselheiro · 1/.test(ab.cargo.t) && /A lista guardada tem 2/.test(ab.cargo.t) && ab.inativas.n === 1 && /AFAST TRES/.test(ab.inativas.t) && /Saiu: FOI QUATRO \(passou para a base\)/.test(L.inativas[4]) && ab['nao-vai'].n === 1 && !ab.total, ab);
+    const sp = await y.page.evaluate(() => {
+      const r = window.faPainelPrograma._estado().r, linhas = [...document.querySelectorAll('[data-pnl-sitpub]')];
+      const porG = {}; r.lista.forEach((p) => { porG[p.publico] = (porG[p.publico] || 0) + 1; });
+      return { ordem: linhas.map((l) => l.getAttribute('data-pnl-sitpub')), confere: linhas.every((l) => { const g = l.getAttribute('data-pnl-sitpub'), n = porG[g]; const det = [...l.querySelectorAll('.pnl-sitpub-det b')].reduce((s, b) => s + Number(b.textContent), 0); const larg = [...l.querySelectorAll('.pnl-barra span')].reduce((s, e) => s + parseFloat(e.style.width), 0); return new RegExp('^' + n + ' pessoa').test(l.querySelector('.pnl-sitpub-cab span').textContent) && det === n && Math.abs(larg - 100) < 0.01; }), legenda: document.querySelectorAll('[data-pnl="sit-publico"] .pnl-leg span').length };
+    });
+    ok('AA9 situação por público: técnicos, gestores, assessores, diretores (os que existem), cada barra soma o grupo e o detalhe em texto também', sp.ordem.length > 0 && sp.ordem.join(',') === ['tecnicos', 'gestores', 'assessores', 'diretores'].filter((g) => sp.ordem.includes(g)).join(',') && sp.confere && sp.legenda === 4, sp);
+    if (ctxOpts.viewport.width >= 1180) {
+      const fixo = await y.page.evaluate(() => { const th = document.querySelector('.pnl-aa thead th'), w = th.closest('.table-scroll-wrap'), cs = getComputedStyle(th); return { pos: cs.position, top: parseFloat(cs.top), over: getComputedStyle(w).overflowY }; });
+      ok('AA10 no computador, o título das colunas para abaixo do menu ao rolar a página', fixo.pos === 'sticky' && fixo.top > 0 && fixo.over === 'visible', fixo);
+    }
     ok('AA2 cabe na tela, sem rolagem lateral nem erro', await semRolagem(y.page) && !y.erros.length, y.erros);
     const pvA = await verificarTela(y.page, { escopo: '#page-painel', largura: ctxOpts.viewport.width, focos: 0 });
     ok('AA3 padrão visual da consulta', !pvA.length, pvA.slice(0, 3));

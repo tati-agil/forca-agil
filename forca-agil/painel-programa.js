@@ -860,6 +860,32 @@
     return '<details class="pnl-aa-lista"><summary>' + (n === 1 ? 'Ver a pessoa' : 'Ver as ' + n + ' pessoas') + '</summary><div class="pnl-aa-nomes" tabindex="0" role="region" aria-label="' + esc(l.rot) + '">' + miolo + '</div>' + (n !== l.agora ? '<p class="pnl-nota">A lista guardada tem ' + n + (n === 1 ? ' nome' : ' nomes') + '; o número da linha é ' + l.agora + '.</p>' : '') + '</details>';
   }
   function difTxt(l) { var d = l.agora - l.antes; return d ? (d > 0 ? '+' : '−') + Math.abs(d) : 'não mudou'; }
+  /* 13/12/2026 (pedido da dona): situação de hoje por público (técnicos, gestores, assessores, diretores) — cada pessoa uma
+     vez, a soma é o público do grupo. A barra usa os mesmos quatro segmentos e cores da barra de situações do painel; embaixo,
+     o detalhe completo em texto (a leitura não depende só da cor). Tudo lido de r.lista (núcleo), nada recalculado. */
+  var SIT_PUB_ORDEM = ['tecnicos', 'gestores', 'assessores', 'diretores'];
+  var SIT_DET = [['realizou', 'Realizou'], ['inscrita', 'Já inscrita'], ['interessada', 'Interessada'], ['faltou', 'Faltou e não se inscreveu de novo'], ['sem-inscricao', 'Com cadastro, sem inscrição'], ['sem-cadastro', 'Sem cadastro'], ['nao-vai', 'Não vai fazer']];
+  function situacaoPorPublico(r) {
+    return SIT_PUB_ORDEM.map(function (g) {
+      var c = { total: 0 }; SIT_DET.forEach(function (s) { c[s[0]] = 0; });
+      r.lista.forEach(function (p) { if (p.publico !== g) return; c.total++; c[p.situacao === 'realizou' ? 'realizou' : p.falta]++; });
+      return { g: g, c: c };
+    }).filter(function (x) { return x.c.total; });
+  }
+  function graficoSituacaoPublico(r) {
+    var gs = situacaoPorPublico(r); if (!gs.length) return '';
+    var segs = [['Realizou', function (c) { return c.realizou; }, COR.realizou], ['Já inscrita', function (c) { return c.inscrita; }, COR.inscrita],
+      ['Precisa ser chamada', function (c) { return c.interessada + c.faltou + c['sem-inscricao'] + c['sem-cadastro']; }, COR['sem-cadastro']], ['Não vai fazer', function (c) { return c['nao-vai']; }, '#8a94a8']];
+    return '<div class="pnl-sitpub" data-pnl="sit-publico"><h3>Situação de hoje, por público</h3><p class="pnl-nota">Cada pessoa uma vez: a soma de cada barra é o público daquele grupo.</p>' +
+      gs.map(function (x) {
+        var c = x.c, pctR = c.total ? Math.round(c.realizou / c.total * 1000) / 10 : 0;
+        return '<div class="pnl-sitpub-l" data-pnl-sitpub="' + x.g + '"><div class="pnl-sitpub-cab"><b>' + esc(PUBS[x.g]) + '</b><span>' + c.total + (c.total === 1 ? ' pessoa' : ' pessoas') + ' · ' + String(pctR).replace('.', ',') + '% realizou</span></div>' +
+          '<div class="pnl-barra" role="img" aria-label="' + esc(PUBS[x.g]) + ': ' + segs.map(function (s) { return s[0] + ' ' + s[1](c); }).join(', ') + '">' +
+          segs.map(function (s) { var v = s[1](c); return v ? '<span title="' + esc(s[0] + ': ' + v) + '" style="width:' + (v / c.total * 100) + '%;background:' + s[2] + '"></span>' : ''; }).join('') + '</div>' +
+          '<p class="pnl-sitpub-det">' + SIT_DET.filter(function (s) { return c[s[0]]; }).map(function (s) { return s[1] + ' <b>' + c[s[0]] + '</b>'; }).join(' · ') + '</p></div>';
+      }).join('') +
+      '<div class="pnl-leg">' + segs.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[0] + '</span>'; }).join('') + '</div></div>';
+  }
   function publicoAntesAgora(r) {
     var tit = '<h2>Público: antes e agora</h2>';
     if (!podeExportar()) return '<article class="pnl-card">' + tit + '<p class="pnl-nota">Esta consulta é só da administração geral.</p></article>';
@@ -874,6 +900,7 @@
       ls.map(function (l) {
         return '<tr data-pnl-aa="' + l.k + '"' + (l.sub ? ' class="pnl-aa-sub"' : l.forte ? ' class="pnl-aa-tot"' : '') + '><td data-label="O que">' + esc(l.rot) + '</td><td class="pnl-n" data-label="Antes">' + l.antes + '</td><td class="pnl-n" data-label="Agora"><b>' + l.agora + '</b></td><td data-label="Mudança"' + (l.agora !== l.antes ? ' class="pnl-aa-mudou"' : '') + '>' + difTxt(l) + '</td><td data-label="Por quê">' + esc(l.expl || '') + listaAA(l) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (c && !c.fecha ? '<p class="pnl-nota" data-pnl="aa-total">O total digitado em ADMIN › Painel do Programa é ' + c.total + '; a soma dá ' + c.soma + '. Corrija lá para o aviso do painel sair.</p>' : '') +
+      graficoSituacaoPublico(r) +
       '<div class="pnl-exportar"><button type="button" class="btn btn--sm" data-pnl="aa-excel">Baixar em Excel</button><p class="pnl-nota" data-pnl="aa-msg" aria-live="polite"></p></div></article>';
   }
   function baixarAntesAgora() {
@@ -885,7 +912,8 @@
         gravarXlsx([{ nome: 'Antes e agora', cab: ['O que', 'Antes', 'Agora', 'Mudança', 'Por quê'], linhas: ls.map(function (l) { return [(l.sub ? '   ' : '') + l.rot, l.antes, l.agora, difTxt(l), l.expl || '']; }) },
           { nome: 'Base', cab: ['Nome', 'Gerência'], linhas: nomes('base').map(function (p) { return [p.nome, p.det]; }) },
           { nome: 'Fora do público', cab: ['Nome', 'Cargo ou situação', 'Grupo'], linhas: nomes('cargo').map(function (p) { return [p.nome, p.det, 'Cargo não compatível']; }).concat(nomes('inativas').map(function (p) { return [p.nome, p.det, 'Situação não ativa']; })) },
-          { nome: 'Não vão fazer', cab: ['Nome', 'Gerência'], linhas: nomes('nao-vai').map(function (p) { return [p.nome, p.det]; }) }], 'publico-antes-e-agora-' + r.hoje + '.xlsx');
+          { nome: 'Não vão fazer', cab: ['Nome', 'Gerência'], linhas: nomes('nao-vai').map(function (p) { return [p.nome, p.det]; }) },
+          { nome: 'Situação por público', cab: ['Público', 'Total'].concat(SIT_DET.map(function (s) { return s[1]; })), linhas: situacaoPorPublico(r).map(function (x) { return [PUBS[x.g], x.c.total].concat(SIT_DET.map(function (s) { return x.c[s[0]]; })); }) }], 'publico-antes-e-agora-' + r.hoje + '.xlsx');
         if (m) m.textContent = 'Arquivo gerado.';
       } catch (e) { if (m) m.textContent = 'Não foi possível gerar o arquivo.'; }
     });
