@@ -105,6 +105,7 @@ async function main() {
   await pode('N1 admin indica (marca e motivo juntos)', db(ADMIN).ref().update(nv(ADMIN, { volta: '2027-01-05' })));
   await nega('N2 convidado não indica', db(CONV).ref().update(nv(CONV)));
   await nega('N3 motivo inventado recusado', db(ADMIN).ref().update(nv(ADMIN, { motivo: 'doenca' })));
+  await pode('N3b motivo "saiu" (Saiu da empresa) aceito', db(ADMIN).ref().update(nv(ADMIN, { motivo: 'saiu' })));
   await nega('N4 autoria de outra pessoa recusada', db(ADMIN).ref().update(nv(SUPER)));
   await nega('N5 marca sem motivo recusada', db(ADMIN).ref('programa-nao-participa/' + emailKey('b@previ.com.br')).set(true));
   await nega('N6 texto livre recusado', db(ADMIN).ref().update(nv(ADMIN, { obs: 'x' })));

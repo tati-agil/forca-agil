@@ -3272,7 +3272,7 @@
      registro em programa-config-auditoria — e a caixa de confirmação avisa antes. Vale em todas as portas que inscrevem:
      Confirmar, Adicionar pessoa como Inscrita, adicionar em lote e mover/tirar da lista como Inscrita. Leitura que não
      responde (8 s) ou falha não trava a inscrição: segue sem retirar, e a caixa diz que não deu para verificar. */
-  var MOTIVO_NAO_VAI = { ferias: 'Férias', licenca: 'Licença', outro: 'Outro motivo' };
+  var MOTIVO_NAO_VAI = { ferias: 'Férias', licenca: 'Licença', saiu: 'Saiu da empresa', outro: 'Outro motivo' };
   function lerNaoVaiFazer(eKeys, cb) {
     var respondeu = false, fim = function (v) { if (respondeu) return; respondeu = true; cb(v); };
     setTimeout(function () { fim(null); }, 8000);

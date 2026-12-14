@@ -255,7 +255,7 @@
   }
 
   /* ---------- 5. não vão fazer ---------- */
-  var MOTIVOS = { ferias: 'Férias', licenca: 'Licença', outro: 'Outro motivo' };
+  var MOTIVOS = { ferias: 'Férias', licenca: 'Licença', saiu: 'Saiu da empresa', outro: 'Outro motivo' };   /* 13/12/2026: "Saiu da empresa" (pedido da dona) */
   var SAIDAS = ['Vai fazer o programa', 'Já fez', 'Voltou de férias ou licença', 'Indicação errada', 'Outro'];
   function naoVao() {
     var el = $('pnlaNaoVao'); if (!el) return;
