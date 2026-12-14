@@ -874,15 +874,19 @@
   }
   function graficoSituacaoPublico(r) {
     var gs = situacaoPorPublico(r); if (!gs.length) return '';
+    /* 13/12/2026 (pedido da dona): só neste gráfico, "faltou e não se inscreveu de novo", "com cadastro, sem inscrição" e
+       "sem cadastro" viram uma situação só, "Não fez" (o Excel e o quadro "Quem está na planilha" mantêm o detalhe) */
     var segs = [['Realizou', function (c) { return c.realizou; }, COR.realizou], ['Já inscrita', function (c) { return c.inscrita; }, COR.inscrita],
-      ['Precisa ser chamada', function (c) { return c.interessada + c.faltou + c['sem-inscricao'] + c['sem-cadastro']; }, COR['sem-cadastro']], ['Não vai fazer', function (c) { return c['nao-vai']; }, '#8a94a8']];
+      ['Interessada', function (c) { return c.interessada; }, COR.interessada],
+      ['Não fez', function (c) { return c.faltou + c['sem-inscricao'] + c['sem-cadastro']; }, COR['sem-cadastro']], ['Não vai fazer', function (c) { return c['nao-vai']; }, '#8a94a8']];
+    segs = segs.filter(function (s) { return gs.some(function (x) { return s[1](x.c); }); });   /* a legenda só traz o que aparece */
     return '<div class="pnl-sitpub" data-pnl="sit-publico"><h3>Situação de hoje, por público</h3><p class="pnl-nota">Cada pessoa uma vez: a soma de cada barra é o público daquele grupo.</p>' +
       gs.map(function (x) {
         var c = x.c, pctR = c.total ? Math.round(c.realizou / c.total * 1000) / 10 : 0;
         return '<div class="pnl-sitpub-l" data-pnl-sitpub="' + x.g + '"><div class="pnl-sitpub-cab"><b>' + esc(PUBS[x.g]) + '</b><span>' + c.total + (c.total === 1 ? ' pessoa' : ' pessoas') + ' · ' + String(pctR).replace('.', ',') + '% realizou</span></div>' +
           '<div class="pnl-barra" role="img" aria-label="' + esc(PUBS[x.g]) + ': ' + segs.map(function (s) { return s[0] + ' ' + s[1](c); }).join(', ') + '">' +
           segs.map(function (s) { var v = s[1](c); return v ? '<span title="' + esc(s[0] + ': ' + v) + '" style="width:' + (v / c.total * 100) + '%;background:' + s[2] + '"></span>' : ''; }).join('') + '</div>' +
-          '<p class="pnl-sitpub-det">' + SIT_DET.filter(function (s) { return c[s[0]]; }).map(function (s) { return s[1] + ' <b>' + c[s[0]] + '</b>'; }).join(' · ') + '</p></div>';
+          '<p class="pnl-sitpub-det">' + segs.filter(function (s) { return s[1](c); }).map(function (s) { return s[0] + ' <b>' + s[1](c) + '</b>'; }).join(' · ') + '</p></div>';
       }).join('') +
       '<div class="pnl-leg">' + segs.map(function (s) { return '<span><i style="background:' + s[2] + '"></i>' + s[0] + '</span>'; }).join('') + '</div></div>';
   }
