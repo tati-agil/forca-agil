@@ -53,19 +53,29 @@
 
   var SEM_EVENTO = '__sem_evento__';
 
-  /* Quantas pessoas estão confirmadas em CADA turma. Antes era um número só,
-     somando tudo; com o escopo por evento/turma ele precisa ser por turma,
-     senão o "% de participação" de uma turma seria dividido pelo total de
-     inscritos do programa inteiro. */
-  function participantesPorTurma(interesseData, configData) {
+  /* Quantas pessoas REALIZARAM cada turma — é a base do "% de participação"
+     das avaliações. Por turma (com o escopo por evento/turma, o percentual de
+     uma turma não pode ser dividido pelo total do programa inteiro).
+     15/12/2026 (pedido da dona): antes contava todo inscrito confirmado, e quem
+     faltou não tem direito a avaliar — o card mostrava 478 "participantes"
+     quando 473 realizaram, e o percentual saía menor que o real. Agora vale a
+     MESMA regra do "Resultado" da planilha de turmas e do certificado: inscrição
+     confirmada, não removida, e presença em pelo menos ceil(dias × mínimo do
+     evento / 100) encontros (mínimo ausente = 75%). Turma cancelada: ninguém. */
+  function participantesPorTurma(interesseData, configData, turmasData, eventosData, checkinData) {
     var out = {};
     Object.keys(interesseData).forEach(function (turmaKey) {
       var n = 0;
-      /* turma cancelada não foi realizada: quem estava nela não é participante */
       if (window.faTurmasUtil.turmaCancelada((configData || {})[turmaKey])) { out[turmaKey] = 0; return; }
+      var t = (turmasData || {})[turmaKey] || {}, dias = t.dias || [];
+      var ev = (eventosData || {})[t.eventoKey] || {}, pct = Number(ev.percentualMinimo);
+      if (!(pct > 0)) pct = 75;
+      var minDias = Math.ceil(dias.length * pct / 100), ck = (checkinData || {})[turmaKey] || {};
       Object.keys(interesseData[turmaKey] || {}).forEach(function (uKey) {
         var e = interesseData[turmaKey][uKey];
-        if (e && !e.removed && e.status === 'inscrito' && e.confirmedByAdmin) n++;
+        if (!(e && !e.removed && e.status === 'inscrito' && e.confirmedByAdmin) || !dias.length) return;
+        var presentes = dias.filter(function (dia) { return ck[dia] && ck[dia][uKey]; }).length;
+        if (presentes >= minDias) n++;
       });
       out[turmaKey] = n;
     });
@@ -79,8 +89,8 @@
      com o escopo passaria a ser descartada em silêncio — o total mudaria sem
      explicação. Então ela entra no catálogo como turma órfã, no grupo "sem
      evento", com o rótulo que ficou gravado na própria avaliação. */
-  function montarCatalogo(turmasData, eventosData, interesseData, avals, configData) {
-    var porTurma = participantesPorTurma(interesseData, configData);
+  function montarCatalogo(turmasData, eventosData, interesseData, avals, configData, checkinData) {
+    var porTurma = participantesPorTurma(interesseData, configData, turmasData, eventosData, checkinData);
     var turmas = Object.keys(turmasData).map(function (tk) {
       var t = turmasData[tk] || {};
       var evKey = t.eventoKey || SEM_EVENTO;
@@ -138,12 +148,14 @@
       firebase.database().ref('turmas-interesse').once('value'),
       firebase.database().ref('eventos').once('value'),
       firebase.database().ref('turmas-config').once('value'),
+      firebase.database().ref('turmas-checkin').once('value'),
     ]).then(function (res) {
       var avaliacoesRaw = res[0].val() || {};
       var turmasData    = res[1].val() || {};
       var interesseData = res[2].val() || {};
       var eventosData   = res[3].val() || {};
       var configData    = res[4].val() || {};
+      var checkinData   = res[5].val() || {};
 
       var avals = [];
       Object.keys(avaliacoesRaw).forEach(function (turmaKey) {
@@ -152,7 +164,7 @@
         });
       });
 
-      var cat = montarCatalogo(turmasData, eventosData, interesseData, avals, configData);
+      var cat = montarCatalogo(turmasData, eventosData, interesseData, avals, configData, checkinData);
       cb({ avals: avals, turmas: cat.turmas, eventos: cat.eventos });
     }).catch(function (err) {
       console.error('[dashboard]', err);
@@ -337,7 +349,7 @@
       ['🔍 O escopo (evento e turma)',
        'Os filtros no topo decidem de quais eventos e turmas são TODOS os números desta tela — cards, gráficos, destaques, temas e respostas individuais. Dá para marcar mais de um evento e mais de uma turma ao mesmo tempo, para comparar. Sem nada marcado, a tela mostra tudo junto, como sempre mostrou.'],
       ['👥 Participantes',
-       'Quantas pessoas estão confirmadas nas turmas do escopo. Conta quem tem inscrição confirmada pela organização e não foi removida. Quem só manifestou interesse não entra, e turma cancelada não conta.'],
+       'Quantas pessoas REALIZARAM as turmas do escopo: inscrição confirmada pela organização, não removida, e presença na frequência mínima do evento (a mesma regra do certificado e do "Resultado" da planilha de turmas). Quem faltou não entra — não tem direito a avaliar. Quem só manifestou interesse também não, e turma cancelada não conta.'],
       ['✅ Avaliações recebidas',
        'Quantas avaliações foram enviadas, somando todas as turmas. O percentual ao lado é esse número dividido pelo de Participantes. Atenção: quem responde sem estar confirmado — um admin testando, por exemplo — soma no primeiro número e não no segundo, então o percentual pode passar de 100%.'],
       ['⭐ Média geral',
@@ -598,7 +610,7 @@
     }
 
     html += '<div class="dash-stats-row">';
-    html += statCard('👥', 'Participantes', dados.participantes, 'Total de inscritos', '#9b7fff');
+    html += statCard('👥', 'Participantes', dados.participantes, 'Realizaram a turma', '#9b7fff');
     /* fmt1 aqui também: este era o único percentual da tela que saía com
        ponto ("27.8%") no meio de outros que já saíam com vírgula. */
     html += statCard('✅', 'Avaliações recebidas', dados.total, fmt1(dados.pctParticipacao) + '% de participação', '#4caf7d');
@@ -815,7 +827,7 @@
     if (ctx.eventos.length > 1) partes.push(nEv + (nEv !== 1 ? ' eventos' : ' evento'));
     partes.push(nTu + (nTu !== 1 ? ' turmas' : ' turma'));
     partes.push(avalsEscopo.length + (avalsEscopo.length !== 1 ? ' avaliações' : ' avaliação'));
-    partes.push(participantes + (participantes !== 1 ? ' inscritos' : ' inscrito'));
+    partes.push(participantes + (participantes !== 1 ? ' participantes' : ' participante'));
     return 'Mostrando: ' + partes.join(' · ');
   }
 
@@ -862,7 +874,10 @@
       dados.resumoEscopo = resumoDoEscopo(ctx, turmasEscopo, avalsEscopo, participantes);
       dados.filtrando = !!(ctx.escopoEv.length || ctx.escopoTu.length);
 
-      barra.innerHTML = htmlEscopo(ctx, dados);
+      barra.innerHTML = htmlEscopo(ctx, dados) +
+        '<div class="dash-exportar"><button type="button" class="btn btn--sm" data-acao="exportar">&#x2193; Exportar avaliações (planilha)</button>' +
+        '<span class="dash-exportar-nota">' + (dados.filtrando ? 'só as do filtro escolhido' : 'todas as turmas e eventos') + '</span></div>';
+      ctx.avalsEscopo = avalsEscopo; ctx.turmasEscopo = turmasEscopo;
       conteudo.innerHTML = htmlConteudo(dados);
       abrirRespostas = ligarRespostas(conteudo, dados.avals || [], dados.turmasArr);
       ligarBusca(barra);
@@ -916,6 +931,9 @@
         ctx.focoBusca = ctx.aberto === campo;
       } else if (acao === 'fechar') {
         ctx.aberto = null;
+      } else if (acao === 'exportar') {
+        exportarAvaliacoes(ctx.avalsEscopo || [], ctx.turmasEscopo || []);
+        return;
       } else if (acao === 'limpar') {
         ctx.escopoEv = []; ctx.escopoTu = []; ctx.aberto = null;
       } else if (acao === 'escolher') {
@@ -942,6 +960,51 @@
     });
 
     desenhar();
+  }
+
+  /* 15/12/2026 (pedido da dona): exportar as avaliações por turma e evento.
+     Uma linha por avaliação, com Evento e Turma na frente e TODAS as perguntas
+     (as notas por item da organização e dos facilitadores viram uma coluna cada).
+     Respeita o filtro da tela. Anonimato: nome e e-mail só de quem marcou
+     "Quero me identificar" — o mesmo que as respostas individuais mostram. */
+  function celulaCsv(v) {
+    if (v === null || v === undefined) return '';
+    if (Array.isArray(v)) v = v.join('; ');
+    if (typeof v === 'number') return String(v).replace('.', ',');
+    v = String(v);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;   /* não deixar o Excel ler texto como fórmula */
+    return v;
+  }
+  function exportarAvaliacoes(avals, turmas) {
+    var porTurma = {};
+    turmas.forEach(function (t) { porTurma[t.key] = t; });
+    var perg = Object.keys(PERGUNTAS).filter(function (k) { return k !== 'orgItens' && k !== 'facItens'; });
+    var cab = ['Evento', 'Turma', 'Enviada em', 'Identificada', 'Nome', 'E-mail']
+      .concat(perg.map(function (k) { return PERGUNTAS[k]; }))
+      .concat(Object.keys(ORG_LABEL).map(function (k) { return 'Organização — ' + ORG_LABEL[k]; }))
+      .concat(Object.keys(FAC_LABEL).map(function (k) { return 'Facilitadores — ' + FAC_LABEL[k]; }));
+    var ordenadas = avals.slice().sort(function (a, b) {
+      var ta = porTurma[a.turmaKey] || {}, tb = porTurma[b.turmaKey] || {};
+      return ((ta.eventoOrder || 0) - (tb.eventoOrder || 0)) || String(ta.label || '').localeCompare(String(tb.label || ''), 'pt-BR') ||
+        String(a.timestamp || '').localeCompare(String(b.timestamp || ''));
+    });
+    var linhas = ordenadas.map(function (a) {
+      var t = porTurma[a.turmaKey] || {}, id = !!a.identificado;
+      var quando = a.timestamp ? new Date(a.timestamp) : null;
+      return [t.eventoNome || '', t.label || a.turmaLabel || a.turmaKey, quando && !isNaN(quando) ? quando.toLocaleString('pt-BR') : '',
+        id ? 'Sim' : 'Não', id ? (a.nomeExibido || '') : '', id ? (a.userEmail || '') : '']
+        .concat(perg.map(function (k) { return a[k]; }))
+        .concat(Object.keys(ORG_LABEL).map(function (k) { return (a.orgItens || {})[k]; }))
+        .concat(Object.keys(FAC_LABEL).map(function (k) { return (a.facItens || {})[k]; }));
+    });
+    var txt = [cab].concat(linhas).map(function (l) {
+      return l.map(function (c) { var s = celulaCsv(c).replace(/"/g, '""'); return /["\n\r;]/.test(s) ? '"' + s + '"' : s; }).join(';');
+    }).join('\r\n');
+    var blob = new Blob(['\ufeff' + txt], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob), el = document.createElement('a');
+    el.href = url; el.download = 'avaliacoes-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(el); el.click(); document.body.removeChild(el);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 100);
   }
 
   /* Opção sem chave é o "Todos": limpa a dimensão inteira. */

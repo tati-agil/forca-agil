@@ -18,10 +18,15 @@
  * bate e o teste acusa.
  *
  * O QUE ELE EXIGE:
- *   1. sem filtro, a tela soma tudo (7 avaliações, 35 inscritos, média 8,6);
+ *   1. sem filtro, a tela soma tudo (7 avaliações, 33 participantes, média 8,6);
+ *      Participantes = quem REALIZOU a turma (presença na frequência mínima):
+ *      na turma 1, 1 dos 10 inscritos faltou e 1 teve só 1 de 2 dias com
+ *      mínimo de 75% — ficam 8; nas outras, todos estiveram presentes;
  *   2. escolhendo um evento, cards, gráfico, temas e respostas individuais
- *      passam a ser só dele (5 avaliações, 18 inscritos, média 8,0);
- *   3. escolhendo uma turma dentro dele, idem (3 avaliações, 10, média 9,0);
+ *      passam a ser só dele (5 avaliações, 16 participantes, média 8,0);
+ *   3. escolhendo uma turma dentro dele, idem (3 avaliações, 8, média 9,0);
+ *   9. "Exportar avaliações" baixa uma planilha com Evento e Turma em cada
+ *      linha, todas as do filtro, e sem nome nem e-mail de quem é anônimo;
  *   4. dá para marcar mais de um evento e mais de uma turma ao mesmo tempo;
  *   5. cada turma aparece com o nome INTEIRO e agrupada sob seu evento;
  *   6. turma sem avaliação aparece com "—", nunca com nota zero;
@@ -55,6 +60,12 @@ function inscritos(n) {
   for (let i = 0; i < n; i++) o['p' + i] = { status: 'inscrito', confirmedByAdmin: ADM, name: 'P' + i };
   return o;
 }
+/* presença: todos os inscritos em todos os dias, menos os de 'faltou' (nenhum dia) e 'meio' (só o 1º dia) */
+function presenca(n, dias, faltou, meio) {
+  const ck = {};
+  dias.forEach((d, j) => { ck[d] = {}; for (let i = 0; i < n; i++) { const k = 'p' + i; if ((faltou || []).includes(k)) continue; if ((meio || []).includes(k) && j > 0) continue; ck[d][k] = true; } });
+  return ck;
+}
 
 /* Nome comprido de propósito: os rótulos reais são assim ('OFICINA DE
    AGILIDADE — TURMA 2 — SETEMBRO/2026'), e era com eles que os nomes se
@@ -77,7 +88,7 @@ function banco() {
       ev2: { nome: 'OFICINA DE AGILIDADE', order: 2, publicado: true, cargaHoraria: '8' },
     },
     turmas: {
-      t1: { label: T1, eventoKey: 'ev1', dias: ['2026-09-01'] },
+      t1: { label: T1, eventoKey: 'ev1', dias: ['2026-09-01', '2026-09-02'] },
       t2: { label: T2, eventoKey: 'ev1', dias: ['2026-10-01'] },
       t3: { label: T3, eventoKey: 'ev2', dias: ['2026-11-01'] },
       t4: { label: T4, eventoKey: 'ev2', dias: ['2026-12-01'] },
@@ -92,7 +103,8 @@ function banco() {
       t3: { a6: aval(10, 10, 'IA aplicada à Agilidade', 'Excelente, turma 3', T3),
             a7: aval(10, 10, 'IA aplicada à Agilidade', 'Muito boa, turma 3', T3) },
     },
-    'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {},
+    'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-publico': {},
+    'turmas-checkin': { t1: presenca(10, ['2026-09-01', '2026-09-02'], ['p0'], ['p1']), t2: presenca(8, ['2026-10-01']), t3: presenca(12, ['2026-11-01']), t4: presenca(5, ['2026-12-01']) },
     'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {}, pedidos: {}, holocron: {},
   };
 }
@@ -243,7 +255,7 @@ const FORMATOS = [
       const t = await lerTela(page);
       const p = [];
       if (t.avaliacoes !== '7') p.push('avaliações deveria ser 7, é ' + t.avaliacoes);
-      if (t.participantes !== '35') p.push('participantes deveria ser 35, é ' + t.participantes);
+      if (t.participantes !== '33') p.push('participantes (quem realizou) deveria ser 33, é ' + t.participantes);
       if (t.media !== '8,6 / 10') p.push('média geral deveria ser 8,6, é ' + t.media);
       if (t.eventosNoGrafico.length !== 2) {
         p.push('o gráfico deveria agrupar os 2 eventos, agrupou ' + t.eventosNoGrafico.length);
@@ -255,6 +267,20 @@ const FORMATOS = [
       registrar('sem filtro, soma tudo e separa por evento', p);
     }
 
+    /* 9. Exportar avaliações: uma linha por avaliação, Evento e Turma na frente, sem nome/e-mail de anônimo. */
+    {
+      const p = [];
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('[data-acao="exportar"]')]);
+      const txt = fs.readFileSync(await dl.path(), 'utf8').replace(/^﻿/, '');
+      const linhas = txt.split(/\r\n/).filter(Boolean), cab = linhas[0].split(';');
+      if (cab[0] !== 'Evento' || cab[1] !== 'Turma') p.push('cabeçalho deveria começar por Evento;Turma, é ' + cab.slice(0, 2).join(';'));
+      if (linhas.length !== 8) p.push('deveria ter 7 avaliações + cabeçalho, tem ' + linhas.length + ' linhas');
+      if (!linhas.some((l) => l.indexOf('JORNADA DE IMERSÃO;' + T1 + ';') === 0)) p.push('linha da turma 1 sem evento e turma na frente');
+      if (!linhas.some((l) => l.indexOf('OFICINA DE AGILIDADE;' + T3 + ';') === 0)) p.push('linha da turma 3 sem evento e turma na frente');
+      if (!cab.some((c) => /Organização — /.test(c)) || !cab.some((c) => /Facilitadores — /.test(c))) p.push('faltam as colunas dos itens de organização/facilitadores');
+      if (linhas.slice(1).some((l) => { const c = l.split(';'); return c[3] !== 'Não' || c[4] || c[5]; })) p.push('anônimo saiu com nome ou e-mail');
+      registrar('exportar avaliações: planilha com evento e turma, todas as do escopo, anônimo sem nome', p);
+    }
     /* 2. Turma sem avaliação: travessão, não zero. */
     {
       const t = await lerTela(page);
@@ -329,7 +355,7 @@ const FORMATOS = [
       const t = await lerTela(page);
       const p = [];
       if (t.avaliacoes !== '5') p.push('avaliações do evento deveria ser 5, é ' + t.avaliacoes);
-      if (t.participantes !== '18') p.push('inscritos do evento deveria ser 18, é ' + t.participantes);
+      if (t.participantes !== '16') p.push('participantes do evento deveria ser 16, é ' + t.participantes);
       if (t.media !== '8,0 / 10') p.push('média do evento deveria ser 8,0, é ' + t.media);
       if (t.turmas.length !== 2) p.push('deveria mostrar só as 2 turmas do evento, mostrou ' + t.turmas.length);
       if (t.temas.some((x) => x.indexOf('IA aplicada') !== -1)) {
@@ -347,7 +373,7 @@ const FORMATOS = [
       const t = await lerTela(page);
       const p = [];
       if (t.avaliacoes !== '3') p.push('avaliações da turma deveria ser 3, é ' + t.avaliacoes);
-      if (t.participantes !== '10') p.push('inscritos da turma deveria ser 10, é ' + t.participantes);
+      if (t.participantes !== '8') p.push('participantes da turma deveria ser 8 (1 faltou, 1 abaixo do mínimo), é ' + t.participantes);
       if (t.media !== '9,0 / 10') p.push('média da turma deveria ser 9,0, é ' + t.media);
       if (t.turmas.length !== 1) p.push('deveria mostrar só a turma escolhida, mostrou ' + t.turmas.length);
       registrar('escolhendo uma turma, a tela inteira é dela', p);

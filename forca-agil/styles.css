@@ -1678,6 +1678,9 @@ html:not(.js) .reveal { opacity: 1 !important; transform: none !important; }
 .dash-escopo:empty { display: none; }
 .dash-escopo-controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .dash-escopo-resumo { font-family: var(--font-mono); font-size: .72rem; color: var(--ink-3); margin: 0; }
+/* 15/12/2026: exportar as avaliações (planilha) — ação secundária (.btn azul), com o alcance ao lado */
+.dash-exportar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
+.dash-exportar-nota { font-family: var(--font-mono); font-size: .72rem; color: var(--ink-3); }
 .dash-escopo-limpar {
   background: none; border: none; color: var(--cyan); cursor: pointer;
   font-family: inherit; font-size: .72rem; text-decoration: underline; padding: 4px;
