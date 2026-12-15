@@ -84,7 +84,7 @@ function banco() {
       tFilaCanc: { cancelamento: CANC },
       tOffCanc: { cancelamento: CANC }
     },
-    'turmas-checkin': { tConcl: {} }, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-sorteio': {}, avaliacoes: {}, pedidos: {}, holocron: {},
+    'turmas-checkin': { tConcl: { '2026-01-11': { [chave(ANA)]: true } }, tJaCanc: { '2026-01-10': { [chave(ANA)]: true, [chave(BIA)]: true } } }, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-sorteio': {}, avaliacoes: {}, pedidos: {}, holocron: {},
     'turmas-equipe': { tJaCanc: { [chave(ANA)]: { email: ANA, name: 'ANA LIMA', papel: 'facilitador' } }, tConcl: { [chave(ANA)]: { email: ANA, name: 'ANA LIMA', papel: 'facilitador' } } }
   };
 }
@@ -345,9 +345,10 @@ const cartao = (page, tk, fn) => page.evaluate(([k, f]) => {
       await abaAdmin(page, 'Dashboard');
       await page.waitForSelector('.dash-stat-card', { timeout: 15000 });
       await page.waitForTimeout(200);
-      const n = await page.evaluate(() => (document.body.innerText.match(/(\d+) inscritos?/i) || [])[1]);
-      /* confirmadas fora de turma cancelada: tConcl (ANA) e tAntesVale (BIA). tJaCanc (2) e tAntesCanc (1) não contam */
-      anota('Dashboard: quem está em turma cancelada não conta como participante', n === '2', 'lido: ' + n);
+      const n = await page.evaluate(() => (document.body.innerText.match(/(\d+) participantes?/i) || [])[1]);
+      /* participantes = quem REALIZOU a turma (presença na frequência mínima). Só ANA em tConcl. tJaCanc tem ANA e BIA presentes,
+         mas foi cancelada: não conta. tAntesVale (BIA) ainda não aconteceu: sem presença, não conta. */
+      anota('Dashboard: quem está em turma cancelada não conta como participante', n === '1', 'lido: ' + n);
       /* Excel completo: as pessoas continuam na turma, e a situação diz que ela foi cancelada */
       await abaAdmin(page, 'Eventos');
       await esperarCondicao(page, () => !!document.querySelector('#exportExcelCompletoBtn'), null, { limite: 15000, descricao: 'o botão Excel completo' });
