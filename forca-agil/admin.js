@@ -10202,6 +10202,20 @@
           return freq === null || freq >= minPct;
         });
         if (!elegiveis.length) { adminAlert('Nenhum participante atingiu o percentual mínimo de ' + minPct + '% de presença.'); return; }
+        /* 16/12/2026 (pedido da dona): PDF em lote sai num .zip com uma pasta e todos os certificados dentro (ver
+           faCertif.downloadPasta); o botão mostra o andamento e fica desligado até terminar. Trocar a turma no meio cancela. */
+        if (usePDF && certif.downloadPasta) {
+          var rotulo = dlTodosPDF.textContent;
+          var pasta = 'Certificados - ' + (_evento && _evento.nome ? _evento.nome + ' - ' : '') + turma.label;
+          var itens = elegiveis.map(function (p) { return { data: buildData(p, turma), nome: 'certificado_' + (p.name || p.email).replace(/\s+/g, '_').toLowerCase() }; });
+          var fim = function () { dlTodosPDF.textContent = rotulo; updateLoteButtons(); };
+          dlTodosPDF.disabled = true; if (dlTodos) dlTodos.disabled = true;
+          certif.downloadPasta(pasta, itens, function (feitos, total) {
+            if (!selecaoAtual(minha) || !_pronto) return false;
+            dlTodosPDF.textContent = feitos < total ? '⏳ Gerando ' + (feitos + 1) + ' de ' + total + '…' : '⬇ Baixando a pasta…';
+          }).then(fim, function () { fim(); adminAlert('Não foi possível gerar os certificados agora. Tente de novo; nada foi baixado.'); });
+          return;
+        }
         var i = 0;
         function next() {
           if (i >= elegiveis.length || !selecaoAtual(minha)) return;  /* trocou a turma no meio: para */

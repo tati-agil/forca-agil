@@ -1351,11 +1351,16 @@ tr.turma-linha-destaque > td:first-child { box-shadow: inset 3px 0 0 var(--cyan)
 }
 .cert-list-header {
   display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 10px;
   margin-bottom: 14px;
 }
+/* 16/12/2026: o lote em PDF sai num .zip com uma pasta — a dica diz o que vai chegar */
+.cert-lote-dica { flex-basis: 100%; text-align: right; font-size: .78rem; color: var(--ink-3); }
+@media (max-width: 600px) { .cert-lote-dica { text-align: left; } }
 .cert-list-title {
   font-family: var(--font-mono); font-size: .88rem; text-transform: uppercase;
   letter-spacing: .05em; color: var(--ink-2); margin: 0;
+  flex: 1 1 auto;   /* 16/12/2026: os dois "Baixar todos" ficam juntos à direita */
 }
 .cert-participant-row {
   display: flex; align-items: center; gap: 12px;

@@ -314,6 +314,71 @@
     });
   }
 
+  /* ── Lote numa pasta (.zip) ──────────────────────────────────────────
+     16/12/2026 (pedido da dona: "baixar todos (PDF) criar uma pasta com todos dentro"). O navegador não cria pasta
+     no computador; o que ele entrega é UM arquivo .zip com uma pasta dentro e um PDF por participante — no Windows,
+     abrir o zip já mostra a pasta, e "Extrair tudo" a cria. Antes, um download por pessoa (o navegador bloqueava ou
+     perguntava a cada um). Os PDFs são gerados um de cada vez (um canvas por vez, sem acumular imagens na tela) e o
+     zip é "armazenado" (sem compressão: PDF com JPEG já vem comprimido). Desenha por window.faCertif.draw — o mesmo
+     caminho da prévia, para os testes conferirem os dados de cada certificado.
+     itens: [{ data, nome }]; progresso(feitos, total) devolvendo false cancela (ex.: trocou a turma no meio). */
+  function downloadPasta(pasta, itens, progresso) {
+    var nomePasta = _nomeArquivo(pasta) || 'Certificados', usados = {}, arquivos = [], i = 0;
+    function proximo() {
+      if (progresso && progresso(i, itens.length) === false) return Promise.resolve(false);
+      if (i >= itens.length) {
+        _triggerDownload(_zip(nomePasta, arquivos), nomePasta + '.zip');
+        return Promise.resolve(true);
+      }
+      var it = itens[i++], canvas = document.createElement('canvas');
+      return window.faCertif.draw(canvas, it.data, 2).then(function () {
+        var base = _nomeArquivo(it.nome) || 'certificado', nome = base, n = 2;
+        while (usados[nome.toLowerCase()]) nome = base + '_' + (n++);   /* dois participantes com o mesmo nome */
+        usados[nome.toLowerCase()] = true;
+        arquivos.push({ nome: nome + '.pdf', u8: _canvasToPDFU8(canvas) });
+        canvas.width = canvas.height = 0;
+        return proximo();
+      });
+    }
+    return proximo();
+  }
+  /* nome de arquivo válido no Windows, no Mac e no celular (acentos ficam: o zip marca os nomes como UTF-8) */
+  function _nomeArquivo(s) {
+    return String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 120);
+  }
+  var _crcTab = null;
+  function _crc32(u8) {
+    if (!_crcTab) { _crcTab = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; _crcTab[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) crc = _crcTab[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function _utf8(s) { return new TextEncoder().encode(s); }
+  /* zip "armazenado" (método 0), com a entrada da pasta e os arquivos dentro dela; nomes em UTF-8 (bit 11) */
+  function _zip(pasta, arquivos) {
+    var d = new Date(), hora = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+        dia = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    var partes = [], central = [], pos = 0;
+    var entradas = [{ nome: pasta + '/', u8: new Uint8Array(0), dir: true }].concat(arquivos.map(function (a) { return { nome: pasta + '/' + a.nome, u8: a.u8 }; }));
+    entradas.forEach(function (e) {
+      var nm = _utf8(e.nome), crc = _crc32(e.u8), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, hora, true); h.setUint16(12, dia, true); h.setUint32(14, crc, true);
+      h.setUint32(18, e.u8.length, true); h.setUint32(22, e.u8.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, hora, true); c.setUint16(14, dia, true); c.setUint32(16, crc, true);
+      c.setUint32(20, e.u8.length, true); c.setUint32(24, e.u8.length, true); c.setUint16(28, nm.length, true);
+      c.setUint16(30, 0, true); c.setUint16(32, 0, true); c.setUint16(34, 0, true); c.setUint16(36, 0, true);
+      c.setUint32(38, e.dir ? 0x10 : 0, true); c.setUint32(42, pos, true);
+      partes.push(new Uint8Array(h.buffer), nm, e.u8); pos += 30 + nm.length + e.u8.length;
+      central.push(new Uint8Array(c.buffer), nm);
+    });
+    var tamCentral = central.reduce(function (s, x) { return s + x.length; }, 0), fim = new DataView(new ArrayBuffer(22));
+    fim.setUint32(0, 0x06054b50, true); fim.setUint16(8, entradas.length, true); fim.setUint16(10, entradas.length, true);
+    fim.setUint32(12, tamCentral, true); fim.setUint32(16, pos, true);
+    return new Blob(partes.concat(central, [new Uint8Array(fim.buffer)]), { type: 'application/zip' });
+  }
+
   function _triggerDownload(blob, name) {
     var url = URL.createObjectURL(blob);
     var a   = document.createElement('a');
@@ -325,7 +390,8 @@
 
   /* Gera PDF minimal com a imagem do canvas embutida como JPEG (DCTDecode).
      Página customizada 864 × 648 pt (proporção 4:3 = exata do certificado). */
-  function _canvasToPDFBlob(canvas) {
+  function _canvasToPDFBlob(canvas) { return new Blob([_canvasToPDFU8(canvas)], { type: 'application/pdf' }); }
+  function _canvasToPDFU8(canvas) {
     var jpegUrl = canvas.toDataURL('image/jpeg', 0.93);
     var imgB64  = jpegUrl.split(',')[1];
     var imgU8   = _b64ToU8(imgB64);
@@ -389,7 +455,7 @@
       buf.set(part, pos); pos += part.length;
     });
 
-    return new Blob([buf], { type: 'application/pdf' });
+    return buf;
   }
 
   function _strToU8(s) {
@@ -423,6 +489,7 @@
     },
     download:        download,
     downloadPDF:     downloadPDF,
+    downloadPasta:   downloadPasta,
     fmtDataEmissao:  fmtDataEmissao,
     CFG:             CFG,
     /* Mede um campo exatamente como drawFieldText vai desenhá-lo (com

@@ -1410,7 +1410,8 @@ body.aguardando-auth>#bootStatus{z-index:900}
             <div class="cert-list-header">
               <h4 class="cert-list-title" id="certListTitle">Participantes inscritos</h4>
               <button class="btn btn--sm" id="certBaixarTodos">⬇ Baixar todos (PNG)</button>
-              <button class="btn btn--sm" id="certBaixarTodosPDF">⬇ Baixar todos (PDF)</button>
+              <button class="btn btn--sm" id="certBaixarTodosPDF" aria-describedby="certBaixarTodosPDFDica">⬇ Baixar todos (PDF, numa pasta)</button>
+              <span id="certBaixarTodosPDFDica" class="cert-lote-dica">Sai um arquivo .zip com uma pasta e um PDF por participante.</span>
             </div>
             <div id="certParticipantesList"></div>
           </div>
