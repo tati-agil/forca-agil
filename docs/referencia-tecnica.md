@@ -75,7 +75,7 @@ alguém precisa).
 | pasta `apresentacao-porto-lume/` de forca-agil | (pasta própria) | Apresentação "Missão Porto Lume" do Episódio IV (versão de oficina de 08/11: `index.html`, `js/`, `audio/`, `fontes/`), aberta por `game.js` como o jogo, só para admin (`soAdmin` em game-data.js); o script que estava dentro do HTML foi para `js/principal.js` (CSP). Aberta direto, volta ao Treinamento. Não grava nada. |
 | `forca-agil/jogo-ultima-transmissao.css` | jogo-ultima-transmissao.html | Estilo do jogo: tela única de projetor; no celular, letra maior e rolagem. |
 | `forca-agil/qrcode.min.js` | index.html | Biblioteca de QR Code (vendorizada). |
-| `forca-agil/certif.js` | index.html | Geração do certificado sobre `cert-template-v3.png`. |
+| `forca-agil/certif.js` | index.html | Geração do certificado sobre `cert-template-v3.png`; lote em PDF num .zip com uma pasta (`downloadPasta`). |
 | `forca-agil/admin.js` | index.html | Painel ADMIN (eventos, turmas, participantes, cadastros, admins, diretores, facilitadores, sorteios, roteiro); exportações CSV (`toXls`). Carrega o Manual sob demanda. |
 | `forca-agil/painel-programa-admin.js` | index.html | ADMIN › Painel do Programa (`window.faInitPainelAdmin`, chamado por `admin.js` ao abrir o ADMIN): convidados, configuração do programa com auditoria, dias sem expediente e importação da base oficial (.xlsx/.csv pela `xlsx.mini.min.js` sob demanda) com prévia e confirmação; a base vigente mostra o arquivo de origem e pode ser baixada ("Baixar a base vigente (Excel)", só leitura) no mesmo formato do importador, para corrigir e importar de novo. |
 | `forca-agil/avaliacao.js` | index.html | "Avaliar oficina" (`#avaliacao`): formulário da oficina por turma. |

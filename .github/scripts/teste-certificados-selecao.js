@@ -14,7 +14,9 @@
  *   5. prévia atrasada (o desenho demora) e troca de turma no meio: a prévia antiga nunca aparece;
  *   6. prévia e download recebem EXATAMENTE os mesmos dados (a mesma composição, buildData);
  *   7. troca de conta com a prévia aberta (com a autorização lenta): a gerente nunca vê o painel, a lista ou a prévia;
- *   8. nada é gravado; sem erro de JS; sem rolagem lateral.
+ *   8. nada é gravado; sem erro de JS; sem rolagem lateral;
+ *   9. (16/12/2026) "Baixar todos (PDF)" entrega UM .zip com a pasta da turma e um PDF válido por participante, todos da
+ *      turma escolhida; o botão mostra o andamento; trocar de turma no meio cancela (nada baixado). No código, bloco "8.".
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -86,6 +88,21 @@ function tela(page) {
       largura: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
+}
+/* lê um .zip pelo diretório central (nomes UTF-8) e confere o CRC de cada arquivo */
+function lerZip(b) {
+  let fim = b.length - 22; while (fim >= 0 && b.readUInt32LE(fim) !== 0x06054b50) fim--;
+  const n = b.readUInt16LE(fim + 10); let p = b.readUInt32LE(fim + 16); const out = [];
+  const tab = []; for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; tab[i] = c >>> 0; }
+  const crc = (u) => { let c = 0xFFFFFFFF; for (const x of u) c = tab[(c ^ x) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  for (let i = 0; i < n; i++) {
+    const tam = b.readUInt32LE(p + 20), ln = b.readUInt16LE(p + 28), lx = b.readUInt16LE(p + 30), lc = b.readUInt16LE(p + 32), loc = b.readUInt32LE(p + 42), c = b.readUInt32LE(p + 16);
+    const nome = b.slice(p + 46, p + 46 + ln).toString('utf8');
+    const ini = loc + 30 + b.readUInt16LE(loc + 26) + b.readUInt16LE(loc + 28), dados = b.slice(ini, ini + tam);
+    out.push({ nome, dados, crcOk: crc(dados) === c && b.readUInt32LE(loc) === 0x04034b50 });
+    p += 46 + ln + lx + lc;
+  }
+  return out;
 }
 const so = (t, nomes) => t.nomes.length === nomes.length && nomes.every((n) => t.nomes.includes(n));
 const nomesDe = (l) => l.map(NOME);
@@ -189,6 +206,37 @@ const nomesDe = (l) => l.map(NOME);
         JSON.stringify(r));
       const t6 = await tela(page);
       anota('5/6 @' + F + ': sem gravação, sem erro de JS', !t6.escritas && !erros.length, JSON.stringify(erros));
+      await ctx.close();
+    }
+    /* 8. (16/12/2026) "Baixar todos (PDF)" entrega UM .zip com uma pasta e um PDF por participante; trocar de turma no
+          meio da geração cancela (nada baixado) */
+    {
+      const { ctx, page, erros } = await abrir(browser, vp, mob);
+      await page.selectOption('#certEventoSelect', 'ev1'); await page.selectOption('#certTurmaSelect', 'tA');
+      await esperarCondicao(page, () => document.querySelectorAll('#certParticipantesList .cert-p-name').length === 2, null, { descricao: 'lista da A' });
+      await page.evaluate(() => { window.__desenhos = []; });
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.locator('#certBaixarTodosPDF').evaluate((el) => el.click())]);
+      const zip = fs.readFileSync(await dl.path()), ent = lerZip(zip);
+      const pasta = 'Certificados - EVENTO UM CS - TURMA A CS/';
+      const pdfs = ent.filter((e) => !e.nome.endsWith('/'));
+      const r8 = await page.evaluate(() => ({ d: window.__desenhos.map((x) => x.identificacaoTurma), rot: document.getElementById('certBaixarTodosPDF').textContent, lig: !document.getElementById('certBaixarTodosPDF').disabled }));
+      anota('8 @' + F + ': "Baixar todos (PDF)" baixa um .zip com a pasta da turma e um PDF de verdade por participante',
+        dl.suggestedFilename() === 'Certificados - EVENTO UM CS - TURMA A CS.zip' && ent[0].nome === pasta && pdfs.length === 2 && pdfs.every((e) => e.nome.indexOf(pasta) === 0 && /\.pdf$/.test(e.nome) && e.dados.slice(0, 5).toString('latin1') === '%PDF-' && e.crcOk) &&
+        pdfs.map((e) => e.nome.slice(pasta.length)).sort().join() === 'certificado_alfa_dois_cs.pdf,certificado_alfa_um_cs.pdf',
+        JSON.stringify({ f: dl.suggestedFilename(), n: ent.map((e) => e.nome + ':' + e.crcOk) }));
+      anota('8 @' + F + ': cada certificado do lote é da turma escolhida; no fim o botão volta ao normal',
+        r8.d.length === 2 && r8.d.every((t) => t === 'TURMA A CS') && /Baixar todos \(PDF/.test(r8.rot) && r8.lig, JSON.stringify(r8));
+      /* cancelar: geração lenta e troca de turma */
+      let baixou = false; page.on('download', () => { baixou = true; });
+      await page.evaluate(() => { window.__atrasoDraw = 900; });
+      await page.locator('#certBaixarTodosPDF').evaluate((el) => el.click());
+      await page.waitForTimeout(300);
+      const andando = await page.evaluate(() => document.getElementById('certBaixarTodosPDF').textContent);
+      await page.selectOption('#certTurmaSelect', 'tB');
+      await page.waitForTimeout(3000);
+      anota('8 @' + F + ': durante a geração o botão mostra o andamento; trocar de turma no meio cancela (nada baixado)', /Gerando 1 de 2/.test(andando) && !baixou, JSON.stringify({ andando, baixou }));
+      const t8 = await tela(page);
+      anota('8 @' + F + ': sem gravação, sem erro de JS, sem rolagem lateral', !t8.escritas && !erros.length && !t8.largura, JSON.stringify({ erros, l: t8.largura }));
       await ctx.close();
     }
     /* 7. troca de conta com a prévia aberta e a autorização da gerente lenta */
