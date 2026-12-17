@@ -135,6 +135,7 @@
       importante: [
         'Ações que mudam a situação de alguém pedem confirmação e ficam registradas (quem fez e quando).',
         'Check-in é aberto pelo admin para um dia; a presença registrada alimenta a frequência e o certificado.',
+        'Roteiro (Eventos › Roteiro › Editar atividade): colar uma tabela (Excel, Google Sheets, Word, e-mail) num campo de texto vira uma tabela de verdade, com a primeira linha como cabeçalho — no formulário, na leitura e na impressão. Uma linha só com colunas continua texto. Tabela larga rola dentro dela no celular.',
         'Certificados › "Baixar todos (PDF, numa pasta)" (turma concluída): sai um único arquivo .zip com uma pasta "Certificados - evento - turma" e um PDF por participante com a frequência mínima. No computador, abra o zip ou use "Extrair tudo" para ter a pasta; o botão mostra o andamento ("Gerando 3 de 20…") e trocar de turma no meio cancela. O "Baixar todos (PNG)" continua um arquivo por pessoa.',
         'Adicionar administrador (aba Administradores, só super-admin): ao digitar parte do nome ou do e-mail aparecem os Cadastrados que combinam (sem diferença de acento); escolher um preenche nome e e-mail. Quem já é admin aparece marcado e não pode ser escolhido. Quem não tem cadastro continua podendo ser digitado à mão.',
         'Canal de criação (Cadastrados, coluna "Cadastro e canal", filtro em Mais filtros e Excel): por onde a conta foi criada — "Painel do administrador" ou "Formulário de cadastro" (cadastros anteriores a 14/08/2026 aparecem como formulário pelo fluxo da época, sem marca individual); um caso sem evidência aparece como "Não comprovado", nunca presumido. O canal não comprova quem preencheu o formulário (ele não registra quem digitou); pelo painel, fica registrado o administrador que criou. É diferente da liberação administrativa (quem autorizou o acesso). Calculado na hora, sem gravar nada.',
@@ -149,7 +150,7 @@
         'O que só uma pessoa consegue conferir depois de publicar está no checklist pós-deploy do repositório (docs/checklist-pos-deploy.md).',
       ],
       fonte: ['admin.js e os módulos de cada aba', 'database.rules.json'],
-      prova: ['teste-checagens-interface.js', 'teste-acoes-cadastrado.js', 'teste-editar-cadastro.js', 'teste-roteiro-texto-rico.js', 'teste-contas-teste.js', 'teste-rules-contas-teste.js', 'teste-admin-outros-publicos.js', 'teste-rules-outros-publicos.js'] },
+      prova: ['teste-checagens-interface.js', 'teste-acoes-cadastrado.js', 'teste-editar-cadastro.js', 'teste-roteiro-texto-rico.js', 'teste-roteiro-colar-tabela.js', 'teste-contas-teste.js', 'teste-rules-contas-teste.js', 'teste-admin-outros-publicos.js', 'teste-rules-outros-publicos.js'] },
     { id: 'painel-programa', titulo: 'Painel do Programa',
       oque: 'A visão executiva do programa (menu "Painel", endereço #painel): quanto do público-alvo já realizou, se as turmas e o calendário permitem chegar a 100% até a data-limite, o que impede e quais decisões tomar. Consultas por diretoria, mobilização, ausências, capacidade e evolução.',
       quem: 'Admin geral e os convidados incluídos em ADMIN › Painel do Programa. Convidado só consulta: não vê o ADMIN e não grava nada. Precisa de conta no site (@previ.com.br).',

@@ -558,6 +558,10 @@
 .rico-html-view div:last-child, .rico-html-view p:last-child { margin-bottom: 0; }
 .rico-html-view blockquote { margin: 0 0 4px; }
 /* imagem colada num campo do roteiro: nunca passa da largura da caixa (celular incluído) */
+/* 17/12/2026: tabela colada no roteiro (formulário e leitura); larga demais rola dentro dela, não a página */
+.roteiro-rico-area table, .rico-html-view table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 6px 0; font-size: .92em; }
+.roteiro-rico-area th, .roteiro-rico-area td, .rico-html-view th, .rico-html-view td { border: 1px solid var(--line, rgba(255,255,255,.18)); padding: 4px 8px; text-align: left; vertical-align: top; min-width: 60px; }
+.roteiro-rico-area th, .rico-html-view th { font-weight: 700; background: rgba(255,255,255,.05); }
 .roteiro-rico-area img, .rico-html-view img { display: block; max-width: 100%; height: auto; margin: 6px 0; border-radius: 4px; }
 
 /* ---- Tabela de presença por dia ---- */
