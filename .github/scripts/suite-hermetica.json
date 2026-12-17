@@ -178,6 +178,12 @@
       "sobre": "Hermético. Colar uma imagem (print de tela) num campo de texto rico do Roteiro mostrava a imagem, mas o Salvar a descartava sem aviso (o sanitizador só conhecia tags de texto). Agora a imagem é reduzida no navegador (até 1200 px, JPEG, até ~350 KB) e gravada no próprio campo como data:image; imagem externa continua descartada; colar texto + imagem (Excel) cola só o texto; reabrir mostra a imagem dentro da largura da caixa."
     },
     {
+      "arquivo": ".github/scripts/teste-roteiro-impressao-vao.js",
+      "nome": "Roteiro impresso: atividades só com título não pulam de página em bloco",
+      "duracao": 12,
+      "sobre": "Hermético. O roteiro-base do Episódio III (1 atividade com texto + 6 só com título) saía com um vão grande na página 1 e as 6 empurradas juntas para a página 2: o break-after:avoid do horário (último filho do cartão) vazava para o espaço entre cartões. Confere no estilo calculado de impressão que nenhum cartão segura a quebra para o próximo e que o título continua preso ao horário, no Roteiro completo e no Passo a passo; e que esse roteiro sai numa folha A4."
+    },
+    {
       "arquivo": ".github/scripts/teste-roteiro-colar-tabela.js",
       "nome": "Tabela colada no roteiro vira tabela de verdade (desktop e iPhone)",
       "duracao": 15,
