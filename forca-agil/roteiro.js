@@ -112,7 +112,10 @@
      editor quanto no que é lido de volta — inclusive dados antigos, que
      eram texto puro e passam pela mesma peneira (heurística: só tratamos
      como HTML de verdade quando o valor já contém alguma dessas tags). ---- */
-  var RICO_TAGS_PERMITIDAS = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1, BLOCKQUOTE: 1 };
+  /* 17/12/2026 (pedido da dona: roteiro do Episódio III com tabela colada "estranha, cortada"): tabelas passam a ser
+     permitidas (sem atributo nenhum — o sanitizador zera todos), para colar a agenda de uma planilha ou do Word como tabela */
+  var RICO_TAGS_PERMITIDAS = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1, BLOCKQUOTE: 1,
+    TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TH: 1, TD: 1 };
   var RICO_ALINHAMENTOS = ['left', 'center', 'right', 'justify'];
   /* Imagem colada (ver colarImagem): só sobrevive como <img> cujo src é a
      própria imagem embutida em base64 — nunca um endereço externo, um
@@ -190,7 +193,7 @@
      de alguma tag da lista permitida, e trata cada um do jeito certo. */
   function htmlRicoSeguro(valor) {
     if (!valor) return '';
-    var pareceHtml = /<\s*(b|strong|i|em|u|ul|ol|li|div|br|p|span|img)[\s>/]/i.test(valor);
+    var pareceHtml = /<\s*(b|strong|i|em|u|ul|ol|li|div|br|p|span|img|table|tr|td|th)[\s>/]/i.test(valor);
     var html = pareceHtml ? valor : esc(valor).replace(/\n/g, '<br>');
     return sanitizarHtmlRico(html);
   }
@@ -346,11 +349,25 @@
       return;
     }
     e.preventDefault();
-    var html = esc(texto)
+    var tabela = tabelaDoTexto(texto);
+    var html = tabela || esc(texto)
       .replace(/\r\n/g, '\n')
       .replace(/\t/g, '\u00A0\u00A0\u00A0\u00A0')
       .replace(/\n/g, '<br>');
     document.execCommand('insertHTML', false, html);
+  }
+  /* 17/12/2026: texto colado de uma tabela (Excel, Google Sheets, Word, e-mail) chega com uma linha por linha da tabela e um
+     TAB entre as células. Com duas linhas ou mais e algum TAB, vira uma <table> de verdade (a primeira linha como cabeçalho);
+     uma linha só com TAB continua texto, como antes. Só o TEXTO entra — nunca o HTML de origem. */
+  function tabelaDoTexto(texto) {
+    var linhas = String(texto).replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n');
+    if (linhas.length < 2 || !linhas.some(function (l) { return l.indexOf('\t') !== -1; })) return '';
+    var cols = Math.max.apply(null, linhas.map(function (l) { return l.split('\t').length; }));
+    return '<table><tbody>' + linhas.map(function (l, i) {
+      var c = l.split('\t'); while (c.length < cols) c.push('');
+      var tag = i ? 'td' : 'th';
+      return '<tr>' + c.map(function (x) { return '<' + tag + '>' + (esc(x.trim()) || '<br>') + '</' + tag + '>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table><br>';
   }
 
   function imagemDoClipboard(dados) {
@@ -1728,7 +1745,9 @@
       '.rp-detalhe .rp-campo-txt div, .rp-detalhe .rp-campo-txt p{margin:0 0 3px;}' +
       '.rp-detalhe .rp-campo-txt div:last-child, .rp-detalhe .rp-campo-txt p:last-child{margin-bottom:0;}' +
       '.rp-detalhe .rp-campo-txt ul, .rp-detalhe .rp-campo-txt ol{margin:2px 0 4px 18px;padding:0;}' +
-      '.rp-detalhe .rp-campo-txt li{margin:0 0 2px;}',
+      '.rp-detalhe .rp-campo-txt li{margin:0 0 2px;}' +
+      '.rp-detalhe .rp-campo-txt table{border-collapse:collapse;margin:3px 0;}' +
+      '.rp-detalhe .rp-campo-txt th, .rp-detalhe .rp-campo-txt td{border:1px solid #9aa3b5;padding:2px 5px;text-align:left;vertical-align:top;}',
       corpo
     );
   }
@@ -1854,6 +1873,7 @@
   }
   function blocoTextoImpressaoHtml(valor) {
     if (!valor) return '';
+    if (/<table[\s>]/i.test(String(valor))) return htmlRicoSeguro(valor);   /* 17/12/2026: tabela sai como tabela */
     var html = inlineMarkdownImpressao(desfazerEscapesMarkdown(htmlRicoSeguro(valor)));
     return pareceListaRicoImpressao(html) ? html : markdownBlocoImpressaoHtml(html);
   }
@@ -1947,6 +1967,9 @@
       '.rp-campo-txt div, .rp-campo-txt p{margin:0 0 4px;}' +
       '.rp-campo-txt div:last-child, .rp-campo-txt p:last-child{margin-bottom:0;}' +
       '.rp-campo-txt blockquote{margin:0 0 4px;}' +
+      '.rp-campo-txt table{border-collapse:collapse;margin:4px 0 6px;font-size:.95em;}' +
+      '.rp-campo-txt th, .rp-campo-txt td{border:1px solid #9aa3b5;padding:3px 6px;text-align:left;vertical-align:top;}' +
+      '.rp-campo-txt th{font-weight:700;}' +
       '.rp-campo-txt ul, .rp-campo-txt ol{margin:2px 0 6px 20px;padding:0;}' +
       '.rp-campo-txt li{margin:0 0 3px;}' +
       '.rp-campo-txt li:last-child{margin-bottom:0;}' +
@@ -2023,6 +2046,9 @@
       '.rp-campo-txt div, .rp-campo-txt p{margin:0 0 4px;}' +
       '.rp-campo-txt div:last-child, .rp-campo-txt p:last-child{margin-bottom:0;}' +
       '.rp-campo-txt blockquote{margin:0 0 4px;}' +
+      '.rp-campo-txt table{border-collapse:collapse;margin:4px 0 6px;font-size:.95em;}' +
+      '.rp-campo-txt th, .rp-campo-txt td{border:1px solid #9aa3b5;padding:3px 6px;text-align:left;vertical-align:top;}' +
+      '.rp-campo-txt th{font-weight:700;}' +
       '.rp-campo-txt ul, .rp-campo-txt ol{margin:2px 0 6px 20px;padding:0;}' +
       '.rp-campo-txt li{margin:0 0 3px;}' +
       '.rp-campo-txt li:last-child{margin-bottom:0;}' +

@@ -178,6 +178,12 @@
       "sobre": "Hermético. Colar uma imagem (print de tela) num campo de texto rico do Roteiro mostrava a imagem, mas o Salvar a descartava sem aviso (o sanitizador só conhecia tags de texto). Agora a imagem é reduzida no navegador (até 1200 px, JPEG, até ~350 KB) e gravada no próprio campo como data:image; imagem externa continua descartada; colar texto + imagem (Excel) cola só o texto; reabrir mostra a imagem dentro da largura da caixa."
     },
     {
+      "arquivo": ".github/scripts/teste-roteiro-colar-tabela.js",
+      "nome": "Tabela colada no roteiro vira tabela de verdade (desktop e iPhone)",
+      "duracao": 15,
+      "sobre": "Hermético. Colar uma tabela (Excel, Sheets, Word, e-mail) num campo do Roteiro deixava as células como blocos de espaço e as linhas grudadas (o roteiro do Episódio III). Agora o texto com TAB em duas linhas ou mais vira <table> (1ª linha como cabeçalho); uma linha só continua texto; o sanitizador aceita TABLE/TR/TH/TD sem nenhum atributo; tabela larga rola dentro dela, não a página; reabrir e salvar não muda nada."
+    },
+    {
       "arquivo": ".github/scripts/teste-turmas-expansiveis.js",
       "nome": "Turmas e Minha Área — acordeão de turma não mistura uma com a outra (desktop e iPhone)",
       "duracao": 8,
