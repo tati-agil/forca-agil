@@ -1954,6 +1954,11 @@
       '.rp-atv-sub{margin-left:28px;background:var(--ppanel);border-color:var(--pline);}' +
       '.rp-tipo{font-weight:400;color:var(--pink3);font-size:.82rem;}' +
       '.rp-atv-meta{font-size:.78rem;color:var(--pcyan);margin:4px 0 10px;font-family:"Oswald",Arial,sans-serif;letter-spacing:.02em;page-break-after:avoid;break-after:avoid-page;}' +
+      /* 17/12/2026 (roteiro do Episódio III impresso com um vão preto e 6 atividades empurradas para a página 2): numa
+         atividade só com título e horário, o "avoid" do horário (último filho do cartão) vazava para o espaço ENTRE um cartão e
+         o próximo, e as atividades vazias seguidas viravam um bloco só, inquebrável, que pulava inteiro de página. O último
+         elemento do cartão não segura mais a quebra — o título continua colado ao horário. */
+      '.rp-atv > :last-child{page-break-after:auto;break-after:auto;}' +
       '.rp-campo{margin-bottom:10px;font-size:.85rem;color:var(--pink2);}' +
       /* Seletor de FILHO direto (não descendente qualquer): o rótulo do
          campo ("OBJETIVO" etc.) é o único <strong> filho direto de
@@ -2033,6 +2038,11 @@
       '.rp-atv-sub{margin-left:28px;background:var(--ppanel);border-color:var(--pline);}' +
       '.rp-tipo{font-weight:400;color:var(--pink3);font-size:.82rem;}' +
       '.rp-atv-meta{font-size:.78rem;color:var(--pcyan);margin:4px 0 10px;font-family:"Oswald",Arial,sans-serif;letter-spacing:.02em;page-break-after:avoid;break-after:avoid-page;}' +
+      /* 17/12/2026 (roteiro do Episódio III impresso com um vão preto e 6 atividades empurradas para a página 2): numa
+         atividade só com título e horário, o "avoid" do horário (último filho do cartão) vazava para o espaço ENTRE um cartão e
+         o próximo, e as atividades vazias seguidas viravam um bloco só, inquebrável, que pulava inteiro de página. O último
+         elemento do cartão não segura mais a quebra — o título continua colado ao horário. */
+      '.rp-atv > :last-child{page-break-after:auto;break-after:auto;}' +
       '.rp-campo{margin-bottom:10px;font-size:.85rem;color:var(--pink2);}' +
       /* Seletor de FILHO direto (não descendente qualquer): o rótulo do
          campo ("OBJETIVO" etc.) é o único <strong> filho direto de
