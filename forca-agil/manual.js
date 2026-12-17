@@ -111,6 +111,7 @@
         'O admin libera e encerra a avaliação de cada turma ("Liberar avaliação" / "Encerrar avaliação").',
         'Uma resposta por pessoa e por turma, com rascunho guardado e identificação opcional (anônima por padrão).',
         'As respostas alimentam o ADMIN › Dashboard.',
+        'ADMIN › Dashboard › "Baixar a memória de cálculo (Excel)" (logo abaixo de "Como cada número desta tela é calculado"): um Excel do filtro da tela com as abas Resumo (cada card com a fórmula sobre as outras abas e o valor que a tela mostra, lado a lado), Por turma, Avaliações e Presença, sem nome nem e-mail de ninguém. As fórmulas recalculam no Excel.',
       ],
       fonte: ['avaliacao.js', 'Nó avaliacoes (database.rules.json: cada pessoa lê e grava só a própria resposta)'],
       prova: ['teste-dashboard-escopo.js', 'Smoke com o Firebase real (smoke-site-real.js)'] },
