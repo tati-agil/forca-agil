@@ -1681,6 +1681,8 @@ html:not(.js) .reveal { opacity: 1 !important; transform: none !important; }
 /* 15/12/2026: exportar as avaliações (planilha) — ação secundária (.btn azul), com o alcance ao lado */
 .dash-exportar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; }
 .dash-exportar-nota { font-family: var(--font-mono); font-size: .72rem; color: var(--ink-3); }
+/* 17/12/2026: memória de cálculo em Excel, logo abaixo de "Como cada número desta tela é calculado" */
+.dash-memoria { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 10px 0 18px; }
 .dash-escopo-limpar {
   background: none; border: none; color: var(--cyan); cursor: pointer;
   font-family: inherit; font-size: .72rem; text-decoration: underline; padding: 4px;

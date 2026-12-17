@@ -27,6 +27,9 @@
  *   3. escolhendo uma turma dentro dele, idem (3 avaliações, 8, média 9,0);
  *   9. "Exportar avaliações" baixa uma planilha com Evento e Turma em cada
  *      linha, todas as do filtro, e sem nome nem e-mail de quem é anônimo;
+ *  10. (17/12/2026) "Baixar a memória de cálculo (Excel)" baixa as abas Resumo, Por turma,
+ *      Avaliações e Presença; cada card do Resumo tem a fórmula sobre as abas e o
+ *      mesmo valor da tela; nenhuma aba traz nome ou e-mail;
  *   4. dá para marcar mais de um evento e mais de uma turma ao mesmo tempo;
  *   5. cada turma aparece com o nome INTEIRO e agrupada sob seu evento;
  *   6. turma sem avaliação aparece com "—", nunca com nota zero;
@@ -280,6 +283,32 @@ const FORMATOS = [
       if (!cab.some((c) => /Organização — /.test(c)) || !cab.some((c) => /Facilitadores — /.test(c))) p.push('faltam as colunas dos itens de organização/facilitadores');
       if (linhas.slice(1).some((l) => { const c = l.split(';'); return c[3] !== 'Não' || c[4] || c[5]; })) p.push('anônimo saiu com nome ou e-mail');
       registrar('exportar avaliações: planilha com evento e turma, todas as do escopo, anônimo sem nome', p);
+    }
+    /* 10. (17/12/2026) Memória de cálculo: um Excel com Resumo, Por turma, Avaliações e Presença; cada card com a fórmula
+           sobre as abas e o valor da tela ao lado; sem nome nem e-mail de ninguém. */
+    {
+      const p = [];
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-acao="memoria"]')]);
+      const X = require(path.join(__dirname, '..', '..', 'forca-agil', 'xlsx.mini.min.js'));
+      const wb = X.read(fs.readFileSync(await dl.path()), { cellFormula: true });
+      if (wb.SheetNames.join() !== 'Resumo,Por turma,Avaliações,Presença') p.push('abas: ' + wb.SheetNames.join());
+      const R = wb.Sheets.Resumo || {}, cel = (ws, a) => (ws[a] || {});
+      const card = (lin, valor) => { const b = cel(R, 'B' + lin), c = cel(R, 'C' + lin); if (!b.f || b.v !== valor || c.v !== valor) p.push('Resumo linha ' + lin + ' (' + cel(R, 'A' + lin).v + '): fórmula ' + b.f + ', valor ' + b.v + '/' + c.v + ', esperado ' + valor); };
+      card(5, 33); card(6, 7); card(9, 57); card(11, 7);
+      if (Math.abs((cel(R, 'B8').v || 0) - 60 / 7) > 1e-9) p.push('média geral deveria ser 60/7, é ' + cel(R, 'B8').v);
+      if (!/COUNTIF\('Presença'!J:J,"Sim"\)/.test(cel(R, 'B5').f || '')) p.push('Participantes não vem da aba Presença: ' + cel(R, 'B5').f);
+      const P = X.utils.sheet_to_json(wb.Sheets['Presença'] || {}, { header: 1 }), A = X.utils.sheet_to_json(wb.Sheets['Avaliações'] || {}, { header: 1 });
+      const T = X.utils.sheet_to_json(wb.Sheets['Por turma'] || {}, { header: 1 });
+      if (P.length !== 36) p.push('Presença deveria ter 35 inscrições + cabeçalho, tem ' + P.length);
+      if (P.slice(1).filter((l) => l[9] === 'Sim').length !== 33) p.push('Presença: "Realizou" Sim deveria somar 33');
+      if (!cel(wb.Sheets['Presença'], 'J2').f || !cel(wb.Sheets['Presença'], 'G2').f) p.push('Presença sem as fórmulas de mínimo de dias e de "realizou"');
+      if (A.length !== 8) p.push('Avaliações deveria ter 7 + cabeçalho, tem ' + A.length);
+      if (T.length !== 5) p.push('Por turma deveria ter as 4 turmas + cabeçalho, tem ' + T.length);
+      const t1 = T.find((l) => l[2] === T1) || [];
+      if (t1[3] !== 10 || t1[4] !== 8 || t1[5] !== 3) p.push('Por turma, turma 1: confirmadas/realizaram/avaliações deveria ser 10/8/3, é ' + t1.slice(3, 6).join('/'));
+      const tudo = JSON.stringify(wb.SheetNames.map((n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1 })));
+      if (/@|P0|ADMIN/.test(tudo) || /"Nome"|"E-mail"/.test(tudo)) p.push('a memória de cálculo saiu com nome ou e-mail');
+      registrar('memória de cálculo: Excel com Resumo (fórmula e valor da tela), Por turma, Avaliações e Presença, sem nomes', p);
     }
     /* 2. Turma sem avaliação: travessão, não zero. */
     {

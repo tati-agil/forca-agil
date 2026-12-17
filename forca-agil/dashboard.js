@@ -62,22 +62,25 @@
      MESMA regra do "Resultado" da planilha de turmas e do certificado: inscrição
      confirmada, não removida, e presença em pelo menos ceil(dias × mínimo do
      evento / 100) encontros (mínimo ausente = 75%). Turma cancelada: ninguém. */
-  function participantesPorTurma(interesseData, configData, turmasData, eventosData, checkinData) {
+  /* 17/12/2026 (pedido da dona: a memória de cálculo das avaliações como funcionalidade): a presença de cada inscrição
+     confirmada, SEM nome nem e-mail — é a aba "Presença" da memória de cálculo e a base da contagem de Participantes
+     (uma regra só: realizou = turma não cancelada, com dias, e presença em pelo menos ceil(dias × mínimo / 100)). */
+  function presencaPorTurma(interesseData, configData, turmasData, eventosData, checkinData) {
     var out = {};
     Object.keys(interesseData).forEach(function (turmaKey) {
-      var n = 0;
-      if (window.faTurmasUtil.turmaCancelada((configData || {})[turmaKey])) { out[turmaKey] = 0; return; }
+      var cancelada = !!window.faTurmasUtil.turmaCancelada((configData || {})[turmaKey]);
       var t = (turmasData || {})[turmaKey] || {}, dias = t.dias || [];
       var ev = (eventosData || {})[t.eventoKey] || {}, pct = Number(ev.percentualMinimo);
       if (!(pct > 0)) pct = 75;
       var minDias = Math.ceil(dias.length * pct / 100), ck = (checkinData || {})[turmaKey] || {};
+      out[turmaKey] = [];
       Object.keys(interesseData[turmaKey] || {}).forEach(function (uKey) {
         var e = interesseData[turmaKey][uKey];
-        if (!(e && !e.removed && e.status === 'inscrito' && e.confirmedByAdmin) || !dias.length) return;
+        if (!(e && !e.removed && e.status === 'inscrito' && e.confirmedByAdmin)) return;
         var presentes = dias.filter(function (dia) { return ck[dia] && ck[dia][uKey]; }).length;
-        if (presentes >= minDias) n++;
+        out[turmaKey].push({ dias: dias.length, pct: pct, minDias: minDias, presentes: presentes, cancelada: cancelada,
+          realizou: !cancelada && dias.length > 0 && presentes >= minDias });
       });
-      out[turmaKey] = n;
     });
     return out;
   }
@@ -90,7 +93,8 @@
      explicação. Então ela entra no catálogo como turma órfã, no grupo "sem
      evento", com o rótulo que ficou gravado na própria avaliação. */
   function montarCatalogo(turmasData, eventosData, interesseData, avals, configData, checkinData) {
-    var porTurma = participantesPorTurma(interesseData, configData, turmasData, eventosData, checkinData);
+    var presenca = presencaPorTurma(interesseData, configData, turmasData, eventosData, checkinData), porTurma = {};
+    Object.keys(presenca).forEach(function (k) { porTurma[k] = presenca[k].filter(function (p) { return p.realizou; }).length; });
     var turmas = Object.keys(turmasData).map(function (tk) {
       var t = turmasData[tk] || {};
       var evKey = t.eventoKey || SEM_EVENTO;
@@ -102,6 +106,7 @@
         eventoNome: ev.nome || (evKey === SEM_EVENTO ? 'Sem evento' : evKey),
         eventoOrder: typeof ev.order === 'number' ? ev.order : 1e9,
         participantes: porTurma[tk] || 0,
+        presenca: presenca[tk] || [],
         orfa: false,
       };
     });
@@ -118,6 +123,7 @@
         eventoNome: 'Sem evento',
         eventoOrder: 1e9,
         participantes: porTurma[a.turmaKey] || 0,
+        presenca: presenca[a.turmaKey] || [],
         orfa: true,
       });
     });
@@ -378,6 +384,9 @@
            '<p class="dash-como-texto">' + esc(it[1]) + '</p></div>';
     });
     h += '</div></details>';
+    /* 17/12/2026: a memória de cálculo em Excel, ao lado da explicação (do escopo da tela) */
+    h += '<div class="dash-memoria"><button type="button" class="btn btn--sm" data-acao="memoria">&#x1F9EE; Baixar a memória de cálculo (Excel)</button>' +
+         '<span class="dash-exportar-nota">cada card com a fórmula e o valor da tela, por turma, avaliação e presença · sem nomes · ' + (d.filtrando ? 'só o filtro escolhido' : 'todas as turmas e eventos') + '</span></div>';
     return h;
   }
 
@@ -846,6 +855,8 @@
        a cada filtro, e ligar o clique em cada desenho acumularia ouvintes. */
     var abrirRespostas = null;
     conteudo.addEventListener('click', function (e) {
+      var mem = e.target.closest('[data-acao="memoria"]');
+      if (mem) { exportarMemoria(ctx.avalsEscopo || [], ctx.turmasEscopo || [], ctx.dados || {}, mem); return; }
       var alvo = e.target.closest('[data-resp]');
       if (alvo && abrirRespostas) abrirRespostas(alvo.dataset.resp);
     });
@@ -877,7 +888,7 @@
       barra.innerHTML = htmlEscopo(ctx, dados) +
         '<div class="dash-exportar"><button type="button" class="btn btn--sm" data-acao="exportar">&#x2193; Exportar avaliações (planilha)</button>' +
         '<span class="dash-exportar-nota">' + (dados.filtrando ? 'só as do filtro escolhido' : 'todas as turmas e eventos') + '</span></div>';
-      ctx.avalsEscopo = avalsEscopo; ctx.turmasEscopo = turmasEscopo;
+      ctx.avalsEscopo = avalsEscopo; ctx.turmasEscopo = turmasEscopo; ctx.dados = dados;
       conteudo.innerHTML = htmlConteudo(dados);
       abrirRespostas = ligarRespostas(conteudo, dados.avals || [], dados.turmasArr);
       ligarBusca(barra);
@@ -934,6 +945,7 @@
       } else if (acao === 'exportar') {
         exportarAvaliacoes(ctx.avalsEscopo || [], ctx.turmasEscopo || []);
         return;
+
       } else if (acao === 'limpar') {
         ctx.escopoEv = []; ctx.escopoTu = []; ctx.aberto = null;
       } else if (acao === 'escolher') {
@@ -1005,6 +1017,129 @@
     el.href = url; el.download = 'avaliacoes-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(el); el.click(); document.body.removeChild(el);
     setTimeout(function () { URL.revokeObjectURL(url); }, 100);
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     MEMÓRIA DE CÁLCULO (17/12/2026, pedido da dona: "a memória de cálculo das
+     avaliações seja uma funcionalidade"). Um Excel do escopo da tela, para
+     conferir cada card do topo com a própria planilha:
+       · Presença   — uma linha por inscrição confirmada (sem nome nem e-mail):
+                      dias, mínimo do evento, presença e se realizou (fórmula);
+       · Avaliações — uma linha por avaliação (sem nome nem e-mail): as duas
+                      notas, a classificação NPS (fórmula) e se comentou;
+       · Por turma  — contagens, média e NPS de cada turma (fórmulas);
+       · Resumo     — cada card com a fórmula sobre as abas, o valor que a tela
+                      mostra ao lado, e a explicação (a mesma do "Como cada
+                      número desta tela é calculado").
+     As fórmulas recalculam no Excel: quem duvidar de um número muda a base e vê.
+     ══════════════════════════════════════════════════════════════════ */
+  function carregarXlsx(cb) {
+    if (window.XLSX) { cb(); return; }
+    var src = 'forca-agil/xlsx.mini.min.js', ex = document.querySelector('script[data-avp-lib="' + src + '"]');
+    if (ex) { ex.addEventListener('load', function () { cb(); }); ex.addEventListener('error', function () { cb(new Error('falha')); }); return; }
+    var sc = document.createElement('script');
+    sc.src = src; sc.setAttribute('data-avp-lib', src);
+    sc.onload = function () { cb(); };
+    sc.onerror = function () { cb(new Error('falha')); };
+    document.head.appendChild(sc);
+  }
+  function montarMemoria(avals, turmas, dados) {
+    var X = window.XLSX, codigo = {}, simNao = function (b) { return b ? 'Sim' : 'Não'; };
+    turmas.forEach(function (t, i) { codigo[t.key] = 'T' + (i < 9 ? '0' : '') + (i + 1); });
+    var nome = function (t) { return [t.eventoNome || '', t.label || '']; };
+    var turmaDe = {}; turmas.forEach(function (t) { turmaDe[t.key] = t; });
+    function aba(cab, linhas, larguras) {
+      var ws = X.utils.aoa_to_sheet([cab].concat(linhas));
+      ws['!cols'] = larguras.map(function (w) { return { wch: w }; });
+      if (linhas.length) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: linhas.length, c: cab.length - 1 } }) };
+      return ws;
+    }
+    function formula(ws, col, lin, f, z) { var a = col + lin, c = ws[a] || (ws[a] = { t: 'n', v: 0 }); c.f = f; if (z) c.z = z; }
+
+    /* Presença */
+    var pres = [];
+    turmas.forEach(function (t) {
+      (t.presenca || []).forEach(function (p, i) {
+        pres.push([codigo[t.key]].concat(nome(t), [i + 1, p.dias, p.pct, p.minDias, p.presentes, simNao(p.cancelada), simNao(p.realizou)]));
+      });
+    });
+    var wsP = aba(['Código turma', 'Evento', 'Turma', 'Pessoa nº', 'Dias da turma', 'Presença mínima do evento (%)', 'Mínimo de dias', 'Dias com presença', 'Turma cancelada?', 'Realizou a turma?'], pres, [8, 34, 30, 8, 10, 14, 10, 12, 12, 12]);
+    pres.forEach(function (l, i) { var n = i + 2; formula(wsP, 'G', n, 'ROUNDUP(E' + n + '*F' + n + '/100,0)'); wsP['J' + n].f = 'IF(AND(I' + n + '="Não",E' + n + '>0,H' + n + '>=G' + n + '),"Sim","Não")'; });
+
+    /* Avaliações */
+    var ords = avals.slice().sort(function (a, b) {
+      var ta = turmaDe[a.turmaKey] || {}, tb = turmaDe[b.turmaKey] || {};
+      return String(codigo[ta.key] || '').localeCompare(String(codigo[tb.key] || '')) || String(a.timestamp || '').localeCompare(String(b.timestamp || ''));
+    });
+    var classe = function (v) { return typeof v !== 'number' ? '' : v >= 9 ? 'Promotor' : v <= 6 ? 'Detrator' : 'Neutro'; };
+    var av = ords.map(function (a, i) {
+      var t = turmaDe[a.turmaKey] || { eventoNome: '', label: a.turmaKey }, q = a.timestamp ? new Date(a.timestamp) : null;
+      return [i + 1, codigo[a.turmaKey] || ''].concat(nome(t), [q && !isNaN(q) ? q.toLocaleDateString('pt-BR') : '',
+        typeof a.notaGeral === 'number' ? a.notaGeral : '', typeof a.npsNota === 'number' ? a.npsNota : '', classe(a.npsNota),
+        simNao(!!(a.continuar || a.melhorar || a.espacoAberto))]);
+    });
+    var wsA = aba(['Avaliação nº', 'Código turma', 'Evento', 'Turma', 'Enviada em', 'Nota da oficina (0-10) — seção 1', 'Nota de recomendação (0-10) — seção 2', 'Classificação NPS', 'Tem comentário?'], av, [10, 8, 34, 30, 12, 16, 18, 14, 12]);
+    av.forEach(function (l, i) { var n = i + 2; if (l[6] !== '') wsA['H' + n].f = 'IF(G' + n + '="","",IF(G' + n + '>=9,"Promotor",IF(G' + n + '<=6,"Detrator","Neutro")))'; });
+
+    /* Por turma */
+    var PA = "'Presença'!", AV = "'Avaliações'!";
+    var pt = (dados.turmasArr || []).map(function (t) {
+      var tt = turmaDe[t.key] || t, arr = avals.filter(function (a) { return a.turmaKey === t.key; }), nps = nums(arr, 'npsNota');
+      var pr = nps.filter(function (v) { return v >= 9; }).length, de = nps.filter(function (v) { return v <= 6; }).length;
+      return [codigo[t.key]].concat(nome(tt), [(tt.presenca || []).length, t.participantes, t.n, t.participantes ? t.n / t.participantes : '',
+        t.media === null ? '' : t.media, pr, nps.length - pr - de, de, nps.length ? Math.round((pr - de) / nps.length * 100) : '']);
+    });
+    var wsT = aba(['Código', 'Evento', 'Turma', 'Inscrições confirmadas', 'Realizaram', 'Avaliações', '% de participação', 'Média da oficina', 'Promotores (9-10)', 'Neutros (7-8)', 'Detratores (0-6)', 'NPS'], pt, [8, 34, 30, 12, 11, 11, 12, 12, 12, 11, 12, 8]);
+    pt.forEach(function (l, i) {
+      var n = i + 2, cod = 'A' + n, pa = function (c) { return PA + c + ':' + c; }, av2 = function (c) { return AV + c + ':' + c; };
+      formula(wsT, 'D', n, 'COUNTIF(' + pa('A') + ',' + cod + ')');
+      formula(wsT, 'E', n, 'COUNTIFS(' + pa('A') + ',' + cod + ',' + pa('J') + ',"Sim")');
+      formula(wsT, 'F', n, 'COUNTIF(' + av2('B') + ',' + cod + ')');
+      formula(wsT, 'G', n, 'IF(E' + n + '=0,"",F' + n + '/E' + n + ')', '0.0%');
+      formula(wsT, 'H', n, 'IFERROR(AVERAGEIFS(' + av2('F') + ',' + av2('B') + ',' + cod + '),"")', '0.0');
+      formula(wsT, 'I', n, 'COUNTIFS(' + av2('B') + ',' + cod + ',' + av2('G') + ',">=9")');
+      formula(wsT, 'J', n, 'COUNTIFS(' + av2('B') + ',' + cod + ',' + av2('G') + ',">=7",' + av2('G') + ',"<=8")');
+      formula(wsT, 'K', n, 'COUNTIFS(' + av2('B') + ',' + cod + ',' + av2('G') + ',"<=6")');
+      formula(wsT, 'L', n, 'IF(I' + n + '+J' + n + '+K' + n + '=0,"",ROUND((I' + n + '-K' + n + ')/(I' + n + '+J' + n + '+K' + n + ')*100,0))');
+    });
+
+    /* Resumo: cada card — fórmula sobre as abas, o valor da tela ao lado e a explicação */
+    var F = function (c) { return AV + c + ':' + c; };
+    var linhasR = [
+      ['Participantes (realizaram)', 'COUNTIF(' + PA + 'J:J,"Sim")', dados.participantes, '', 'Inscrições confirmadas, não removidas, com presença na frequência mínima do evento (aba Presença, coluna "Realizou a turma?"). Turma cancelada não conta.'],
+      ['Avaliações recebidas', 'COUNTA(' + AV + 'A:A)-1', dados.total, '', 'Uma linha por avaliação enviada nas turmas do escopo (aba Avaliações).'],
+      ['% de participação', 'IF(B5=0,0,B6/B5)', dados.participantes ? dados.total / dados.participantes : 0, '0.0%', 'Avaliações ÷ participantes. Quem avalia sem estar confirmado conta nas avaliações e não nos participantes.'],
+      ['Média geral (nota da oficina)', 'IFERROR(AVERAGE(' + F('F') + '),"")', dados.mediaGeral, '0.0', 'Média simples da nota da oficina (seção 1); só entra quem respondeu.'],
+      ['NPS (recomendação)', 'IF(COUNT(' + F('G') + ')=0,0,ROUND((COUNTIF(' + F('G') + ',">=9")-COUNTIF(' + F('G') + ',"<=6"))/COUNT(' + F('G') + ')*100,0))', dados.npsScore, '', 'Não é média: % de quem deu 9 ou 10 menos % de quem deu de 0 a 6 na pergunta de recomendação (seção 2). Quem deu 7 ou 8 não entra em nenhum lado.'],
+      ['Média da recomendação (medidor)', 'IFERROR(AVERAGE(' + F('G') + '),"")', dados.mediaNps, '0.0', 'O medidor "Recomendaria a um colega?" mostra a MÉDIA da recomendação — por isso difere do NPS.'],
+      ['Comentários', 'COUNTIF(' + F('I') + ',"Sim")', dados.comentarios, '', 'Avaliações com pelo menos um dos três campos de texto preenchidos (conta uma vez por avaliação).'],
+    ];
+    (dados.distrib || []).forEach(function (b) {
+      var lim = b.label.split('-'), f = 'COUNTIFS(' + F('F') + ',">=' + lim[0] + '",' + F('F') + ',"<=' + lim[1] + '")';
+      linhasR.push(['Distribuição — nota ' + b.label, f, b.n, '', 'Quantas notas da oficina (seção 1) caíram na faixa ' + b.label + '.']);
+    });
+    var hoje = new Date().toLocaleDateString('pt-BR');
+    var topo = [['MEMÓRIA DE CÁLCULO — DASHBOARD DE AVALIAÇÕES'], ['Gerada em ' + hoje + ' · ' + (dados.resumoEscopo || '') + (dados.filtrando ? ' (filtro da tela)' : ' (todas as turmas e eventos)') + ' · sem nomes nem e-mails'], [],
+      ['Indicador', 'Resultado (fórmula)', 'Valor na tela', 'Explicação']];
+    var wsR = X.utils.aoa_to_sheet(topo.concat(linhasR.map(function (l) { return [l[0], l[2], l[2], l[4]]; })));
+    linhasR.forEach(function (l, i) { var n = i + 5; formula(wsR, 'B', n, l[1], l[3] || undefined); if (l[3]) wsR['C' + n].z = l[3]; });
+    wsR['!cols'] = [{ wch: 34 }, { wch: 18 }, { wch: 14 }, { wch: 100 }];
+
+    var wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, wsR, 'Resumo');
+    X.utils.book_append_sheet(wb, wsT, 'Por turma');
+    X.utils.book_append_sheet(wb, wsA, 'Avaliações');
+    X.utils.book_append_sheet(wb, wsP, 'Presença');
+    return wb;
+  }
+  function exportarMemoria(avals, turmas, dados, botao) {
+    var rot = botao ? botao.textContent : '';
+    if (botao) { botao.disabled = true; botao.textContent = '⏳ Montando…'; }
+    carregarXlsx(function (erro) {
+      if (botao) { botao.disabled = false; botao.textContent = rot; }
+      if (erro || !window.XLSX) { alert('Não foi possível carregar o gerador de Excel agora. Verifique a conexão e tente de novo.'); return; }
+      window.XLSX.writeFile(montarMemoria(avals, turmas, dados), 'memoria-de-calculo-avaliacoes-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    });
   }
 
   /* Opção sem chave é o "Todos": limpa a dimensão inteira. */
