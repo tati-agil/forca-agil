@@ -609,7 +609,7 @@ async function naoVaoFazer(browser, rotulo, ctxOpts) {
     db['programa-nao-participa-detalhe'] = { [chave('p21@previ.com.br')]: { motivo: 'licenca', em: 1, por: ADM } };
     const x = await abrir(browser, ctxOpts, { db, user: user(quem) }, '#painel'); await esperarPainel(x);
     const res = await texto(x.page, '[data-pnl="nao-vao"]');
-    ok('NV1 visão executiva mostra as duas contas', (await texto(x.page, '[data-pnl="publico"]')) === '24' && res === '1 pessoa não vai fazer. Sem ela: 34,8% realizado, faltam 15 pessoas', res);
+    ok('NV1 visão executiva mostra as duas contas', (await texto(x.page, '[data-pnl="publico"]')) === '24' && res === '1 pessoa: não realizado com justificativa. Sem ela: 34,8% realizado, faltam 15 pessoas', res);
     const rp = await x.page.evaluate(() => window.faPainelPrograma._estado().r.porPublico.todos), T = rp.total;
     const gps = await x.page.$$eval('[data-pnl-gap-possivel]', (l) => l.map((e) => [e.closest('[data-pnl-dir]').getAttribute('data-pnl-dir'), Number(e.getAttribute('data-pnl-gap-possivel'))]));
     ok('NV7 bloco Gaps mostra também o gap sem quem não vai, no total e na diretoria', (await texto(x.page, '[data-pnl="gaps-possivel"]')) === 'Sem quem não vai fazer (1): falta ' + T.gapPossivel && JSON.stringify(gps) === JSON.stringify(rp.diretorias.filter((d) => d.naoVao).map((d) => [d.nome, d.gapPossivel])) && await semRolagem(x.page), gps);
