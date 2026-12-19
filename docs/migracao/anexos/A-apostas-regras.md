@@ -1,3 +1,5 @@
+> **19/12/2026: a Construção da Aposta saiu do site** (vive fora do repositório, como HTML independente) e o nó `apostas` ficou fechado nas regras. Este anexo é histórico.
+
 # Anexo A — Regras de autorização de `apostas/**` (Construção da Aposta)
 
 > **Documento normativo.** O backend (`backend/src/rules/regras.apostas.ts`) implementa **exatamente** esta tabela, e cada linha tem teste (porte do `.github/scripts/teste-rules.js`, 115 verificações). Fonte: `database.rules.json` (bloco `apostas`, ~l. 191-316), conferido no commit desta documentação.

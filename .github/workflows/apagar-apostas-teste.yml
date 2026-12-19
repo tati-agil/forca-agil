@@ -1,0 +1,34 @@
+name: Limpeza — dados de teste da Construção da Aposta
+
+# SÓ disparo manual, nunca em push/PR. Por padrão só LÊ e mostra um
+# resumo sem nomes nem e-mails (o que existe em apostas/ e quais turmas
+# têm a marcação apostaHabilitada). Só APAGA quando a confirmação é
+# digitada exatamente: APAGAR APOSTAS DE TESTE
+# Ver .github/scripts/apagar-apostas-teste.js.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmacao:
+        description: 'Para apagar de verdade, digite: APAGAR APOSTAS DE TESTE (vazio = só mostra o resumo)'
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  limpeza:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Resumo (e limpeza, só com a confirmação exata)
+        env:
+          APAGAR_CONFIRMACAO: ${{ inputs.confirmacao }}
+        run: |
+          echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_KYBER_AGIL }}' > /tmp/sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json
+          node .github/scripts/apagar-apostas-teste.js
+          rm -f /tmp/sa.json

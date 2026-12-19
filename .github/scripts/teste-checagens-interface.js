@@ -53,7 +53,7 @@ function banco() {
     'treinamentos-conteudo': {},
     avaliacoes: {}, 'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {},
     'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
-    apostas: {}, holocron: {}, 'fa-seeds-hidden': {}, 'fa-seeds-deleted': {}, 'fa-holocron-hidden': {}, pedidos: {},
+    holocron: {}, 'fa-seeds-hidden': {}, 'fa-seeds-deleted': {}, 'fa-holocron-hidden': {}, pedidos: {},
     'avaliacoes-produto': {}, 'avaliacoes-squad': {},
   };
 }

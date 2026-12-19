@@ -3,21 +3,22 @@
  * POR QUE ESTE TESTE EXISTE
  * "precisa rever a forma como aparecem os treinamentos... do jeito que
  * está, um está contido numa caixa... mas o segundo está tão expandido.
- * Está muito estranho." — relatado no uso real. O convite da Construção
- * da Aposta é um card pequeno e fechado; o Treinamento Jedi era um banner
- * grande, sempre aberto, empilhado logo abaixo — pareciam de telas
- * diferentes na mesma página.
+ * Está muito estranho." — relatado no uso real. O Treinamento Jedi era um
+ * banner grande, sempre aberto; virou um cartão fechado (.convite-card),
+ * com um resumo de status que não exige abrir para ler.
  *
- * Agora os dois compartilham o mesmo frame visual (.convite-card, a
- * mesma regra CSS de .aposta-convite) e o Treinamento também nasce
- * fechado, com um resumo de status que não exige abrir para ler.
+ * O frame do cartão nasceu igual ao do convite da Construção da Aposta.
+ * A Aposta saiu do site em 19/12/2026 (e as regras do cartão saíram do
+ * bloco dela em pages.css): o teste agora confere o frame pelos valores
+ * computados, e que nada da Aposta sobrou na tela.
  *
  * Roda com o Firebase falso, em desktop e iPhone.
  *
  * O QUE ELE EXIGE:
- *   1. o convite da Aposta e o cartão do Treinamento têm o MESMO frame
- *      visual (raio de borda e cor da borda iguais, por CSS computado —
- *      não só o nome da classe);
+ *   1. o cartão do Treinamento mantém o frame visual (raio 14px, borda
+ *      roxa translúcida, por CSS computado) e, no celular, a linha de cima
+ *      empilha com o botão na largura toda; nada da Construção da Aposta
+ *      aparece (ela saiu do site);
  *   2. o cartão do Treinamento nasce FECHADO, com o corpo (banner, quiz…)
  *      oculto, e o resumo diz "Ainda não iniciado";
  *   3. abrir com "Abrir treinamento →" mostra o quiz; responder atualiza
@@ -50,16 +51,14 @@ function banco() {
   return {
     'fa-users': users, 'fa-admins': admins, 'fa-diretores': {}, 'fa-facilitadores': {},
     'fa-users-log': {}, 'fa-progress': {}, 'fa-progress-historico': {}, 'fa-reset-signal': {}, 'fa-espera': {},
-    /* apostaHabilitada:true também acende o convite da Aposta — é o par
-       que este teste compara com o cartão do Treinamento. */
     eventos: { ev1: { nome: 'FORÇA ÁGIL - TESTE', order: 1, publicado: true, cargaHoraria: '8' } },
-    turmas: { t1: { label: 'TURMA 1', eventoKey: 'ev1', dias: ['2026-10-01'], apostaHabilitada: true } },
+    turmas: { t1: { label: 'TURMA 1', eventoKey: 'ev1', dias: ['2026-10-01'] } },
     'turmas-interesse': interesse,
     treinamentos: { tjedi: { nome: 'Treinamento Jedi', conteudoKey: 'jedi', eventos: { ev1: true }, order: 1 } },
     'treinamentos-conteudo': {},
     avaliacoes: {}, 'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {},
     'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
-    apostas: {}, holocron: {}, pedidos: {},
+    holocron: {}, pedidos: {},
   };
 }
 
@@ -78,7 +77,7 @@ async function abrirTreinamento(browser, formato) {
   await page.route('**fonts.gstatic.com**', (r) => r.abort());
   await page.goto(BASE + '/index.html#treinamento', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#treinoCardToggle', { timeout: 15000 });
-  await page.waitForTimeout(500); /* convite da Aposta e resumo do cartão chegam por leitura assíncrona */
+  await page.waitForTimeout(500); /* o resumo do cartão chega por leitura assíncrona */
   return { ctx, page, erros };
 }
 
@@ -100,27 +99,30 @@ const FORMATOS = [
     const { ctx, page, erros } = await abrirTreinamento(browser, formato);
 
     try {
-      /* ── 1: mesmo frame visual do convite da Aposta ── */
+      /* ── 1: o frame visual do cartão continua o mesmo; nada da Aposta sobrou ── */
       const frame = await page.evaluate(() => {
-        const g = (sel, prop) => {
-          const el = document.querySelector(sel);
-          return el ? getComputedStyle(el)[prop] : null;
-        };
+        const card = document.getElementById('treinoCard');
+        const cab = document.getElementById('treinoCardCab');
+        const btn = document.getElementById('treinoCardToggle');
+        const cs = card ? getComputedStyle(card) : {};
         return {
-          apostaVisivel: !document.getElementById('apostaEntrada').hidden,
-          apostaRaio: g('.aposta-convite', 'borderRadius'),
-          apostaBorda: g('.aposta-convite', 'borderColor'),
-          treinoRaio: g('#treinoCard', 'borderRadius'),
-          treinoBorda: g('#treinoCard', 'borderColor'),
+          raio: cs.borderTopLeftRadius || null,
+          borda: cs.borderTopColor || null,
+          cabDirecao: cab ? getComputedStyle(cab).flexDirection : null,
+          botaoLargo: !!(btn && cab && btn.getBoundingClientRect().width >= cab.getBoundingClientRect().width - 2),
+          sobraAposta: !!document.getElementById('apostaEntrada') || !!window.faAposta ||
+            /Construção da Aposta/i.test(document.body.innerText),
         };
       });
-      anota('o convite da Aposta está na tela (para comparar com o do Treinamento)', frame.apostaVisivel);
-      anota('o cartão do Treinamento tem o MESMO raio de borda do convite da Aposta',
-        !!frame.apostaRaio && frame.apostaRaio === frame.treinoRaio,
-        frame.apostaRaio + ' vs ' + frame.treinoRaio);
-      anota('e a MESMA cor de borda — mesmo frame visual, não só por acaso',
-        !!frame.apostaBorda && frame.apostaBorda === frame.treinoBorda,
-        frame.apostaBorda + ' vs ' + frame.treinoBorda);
+      anota('o cartão do Treinamento mantém o raio de borda de 14px', frame.raio === '14px', frame.raio);
+      anota('e a borda roxa translúcida do frame', frame.borda === 'rgba(138, 127, 255, 0.42)', frame.borda);
+      if (formato.nome === 'celular') {
+        anota('no celular, a linha de cima do cartão empilha e o botão ocupa a largura toda',
+          frame.cabDirecao === 'column' && frame.botaoLargo, frame.cabDirecao + ' / botão largo: ' + frame.botaoLargo);
+      } else {
+        anota('no computador, a linha de cima do cartão fica lado a lado', frame.cabDirecao === 'row', frame.cabDirecao);
+      }
+      anota('nada da Construção da Aposta aparece no Treinamento (ela saiu do site)', !frame.sobraAposta);
 
       /* ── 2: nasce fechado, com resumo sem precisar abrir ── */
       const fechado = await page.evaluate(() => ({

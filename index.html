@@ -1041,19 +1041,13 @@ body.aguardando-auth>#bootStatus{z-index:900}
   <!-- Conteúdo do jogo — exibido apenas para usuários logados -->
   <div class="wrap game" id="treinamento">
 
-    <!-- Construção da Aposta — convite para a dinâmica, preenchido por
-         forca-agil/aposta.js. Só aparece para quem está CONFIRMADA numa turma
-         que o admin liberou (turmas/<turma>/apostaHabilitada); para todo mundo
-         mais fica escondido e não ocupa espaço nenhum. A dinâmica em si abre
-         em tela cheia, porque é feita para ser projetada numa sala. -->
-    <div id="apostaEntrada" hidden></div>
+    <!-- 19/12/2026: a Construção da Aposta saiu daqui (vive fora do site, como HTML independente). -->
 
     <!-- Seletor de treinamento — só aparece quando a pessoa tem acesso a mais de um
          (preenchido por game.js a partir do nó "treinamentos" e dos eventos dela) -->
     <div class="treino-seletor" id="treinamentoSeletor" hidden></div>
 
-    <!-- Cartão do treinamento — MESMO peso visual do convite da Construção
-         da Aposta acima (mesma classe .convite-card): fechado por padrão,
+    <!-- Cartão do treinamento (classe .convite-card): fechado por padrão,
          com o essencial (nome, status, patente atual) já visível sem abrir.
          Antes este bloco era um banner grande, sempre expandido — ao lado
          de um convite pequeno e fechado, os dois pareciam de telas
@@ -1819,9 +1813,6 @@ body.aguardando-auth>#bootStatus{z-index:900}
 <script src="forca-agil/aluno.js"></script>
 <script src="forca-agil/facilitador.js"></script>
 <script src="forca-agil/painel-programa.js"></script>
-<!-- Construção da Aposta: depende de auth (quem está confirmada) e do router
-     (para montar a entrada quando o Treinamento abre), então entra depois deles. -->
-<script src="forca-agil/aposta.js"></script>
 
 <!-- Admin guard: show/hide content based on auth -->
 <script src="forca-agil/init.js"></script>

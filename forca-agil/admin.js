@@ -497,7 +497,7 @@
         var t = val[key] || {};
         var dias = (t.dias || []).slice().sort();
         var fmt = window.faTurmasUtil.formatDias(dias);
-        return { key: key, label: t.label || key.toUpperCase(), dates: fmt.dates, dias: dias, order: t.order || 0, cmflexLink: t.cmflexLink || '', eventoKey: t.eventoKey || '', avaliacaoHabilitada: !!t.avaliacaoHabilitada, apostaHabilitada: !!t.apostaHabilitada, resultadoEsperado: t.resultadoEsperado || '', publicoRestrito: !!t.publicoRestrito, horarioInicio: t.horarioInicio || '09:00', horarioFim: t.horarioFim || '13:00', sala: t.sala || '',
+        return { key: key, label: t.label || key.toUpperCase(), dates: fmt.dates, dias: dias, order: t.order || 0, cmflexLink: t.cmflexLink || '', eventoKey: t.eventoKey || '', avaliacaoHabilitada: !!t.avaliacaoHabilitada, resultadoEsperado: t.resultadoEsperado || '', publicoRestrito: !!t.publicoRestrito, horarioInicio: t.horarioInicio || '09:00', horarioFim: t.horarioFim || '13:00', sala: t.sala || '',
           vagas: window.faTurmasUtil.vagasDaTurma(t), publicoCargo: window.faTurmasUtil.cargoDaTurma(t) };
       }).sort(function (a, b) { return a.order - b.order; });
       cb();
@@ -1439,27 +1439,8 @@
             })(t.key, t.label, t.avaliacaoHabilitada));
             moreMenu.appendChild(avalBtn);
 
-            /* Construção da Aposta — mesmo par de exigências da avaliação:
-               a turma precisa estar liberada aqui E a pessoa precisa estar
-               confirmada nela. Uma dinâmica de oficina aparecendo para turma
-               que não vai fazê-la só confunde quem abre o Treinamento. */
-            var apostaBtn = document.createElement('button');
-            apostaBtn.className = 'btn btn--sm';
-            apostaBtn.style.cssText = 'padding:6px 10px;font-size:.72rem;' + (t.apostaHabilitada ? 'border-color:rgba(26,178,174,.5);color:var(--cyan)' : 'border-color:rgba(245,197,66,.4);color:var(--accent)');
-            apostaBtn.textContent = t.apostaHabilitada ? '🔒 Encerrar Construção da Aposta' : '🎯 Liberar Construção da Aposta';
-            apostaBtn.addEventListener('click', (function (tk, tl, habilitada) {
-              return function () {
-                var msg = habilitada
-                  ? 'Encerrar a Construção da Aposta na turma "' + tl + '"?\n\nA dinâmica some do Treinamento dos inscritos. O que os grupos escreveram continua guardado.'
-                  : 'Liberar a Construção da Aposta na turma "' + tl + '"?\n\nOs inscritos confirmados passam a ver a dinâmica dentro do Treinamento.';
-                adminConfirm(msg, function () {
-                  firebase.database().ref('turmas/' + tk + '/apostaHabilitada').set(!habilitada, function (err) {
-                    if (!err) loadInterests();
-                  });
-                });
-              };
-            })(t.key, t.label, t.apostaHabilitada));
-            moreMenu.appendChild(apostaBtn);
+            /* 19/12/2026: o botão "Liberar/Encerrar Construção da Aposta" saiu — a
+               dinâmica não vive mais no site. */
 
             if (finalizada && !encerrada && !cancelada) {
               var encerrarBtn = document.createElement('button');
@@ -1512,7 +1493,7 @@
             moreMenu.appendChild(sorteioBtn);
 
             /* turma cancelada: sem nada que ponha gente nela nem que a faça acontecer. Ficam a consulta, os arquivos e a edição do cadastro. */
-            if (cancelada) [addBtn, avalBtn, apostaBtn, sorteioBtn].forEach(function (b) { if (b && b.parentNode) b.parentNode.removeChild(b); });
+            if (cancelada) [addBtn, avalBtn, sorteioBtn].forEach(function (b) { if (b && b.parentNode) b.parentNode.removeChild(b); });
 
             var equipeBtn = document.createElement('button');
             equipeBtn.className = 'btn btn--sm';
@@ -5021,7 +5002,6 @@
         updates['turmas-config/' + t.key + '/cancelamento'] = c;
         updates['turmas-config/' + t.key + '/diaAtivo'] = null;
         if (t.avaliacaoHabilitada) updates['turmas/' + t.key + '/avaliacaoHabilitada'] = false;
-        if (t.apostaHabilitada) updates['turmas/' + t.key + '/apostaHabilitada'] = false;
         db.ref().update(updates, function (err) {
           if (err) { falhou('Não foi possível cancelar agora. Nada foi gravado. Tente novamente.'); return; }
           fechar();
@@ -5503,7 +5483,6 @@
               'Público da turma': PUBLICO_TURMA[window.faTurmasUtil.cargoEfetivo(t, e, _publicosAtivo)] || 'Todos',
               'Público restrito (lista da turma)': sim(!!t.publicoRestrito),
               'Avaliação liberada': sim(!!t.avaliacaoHabilitada),
-              'Construção da Aposta': sim(!!t.apostaHabilitada),
               'Link do CMFlex': t.cmflexLink || '',
               'Resultado esperado': t.resultadoEsperado || ''
             }, paramsEvento(e)));

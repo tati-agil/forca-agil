@@ -99,10 +99,9 @@
         'O jogo "A Última Transmissão" é um treinamento do tipo jogo: o admin o cria em ADMIN › Treinamentos, escolhendo esse conteúdo e os eventos. Ele abre em tela cheia e não grava respostas nem dá patente.',
         'A apresentação "Guardiões da Força: Missão Porto Lume" (Episódio IV) é do mesmo jeito, mas SÓ os admins a veem, mesmo com o evento marcado: é para quem conduz a turma projetar. Dentro dela, F = tela cheia, seta/espaço/passador = avançar, S ou Esc = parar a fala; para sair, "← Voltar".',
         'Refazer o autodiagnóstico não apaga o resultado anterior: cada patente revelada fica no histórico.',
-        'Quando a turma tem a Construção da Aposta liberada, o convite para a dinâmica aparece dentro do Treinamento.',
       ],
       fonte: ['game.js e ADMIN › Treinamentos', 'router.js (acesso a Conteúdos e Treinamento)'],
-      prova: ['teste-treinamento-conteudo.js', 'teste-treinamento-cartao.js', 'teste-autodiagnostico-refazer.js', 'teste-aposta.js'] },
+      prova: ['teste-treinamento-conteudo.js', 'teste-treinamento-cartao.js', 'teste-autodiagnostico-refazer.js'] },
 
     { id: 'avaliar-oficina', titulo: 'Avaliar oficina',
       oque: 'O formulário de avaliação da oficina, respondido por turma (menu "Avaliar oficina", endereço #avaliacao). Não confundir com a Avaliação de Produto/Serviço.',
