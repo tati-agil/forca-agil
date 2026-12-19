@@ -73,7 +73,7 @@ function banco() {
     },
     avaliacoes: {}, 'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {},
     'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
-    apostas: {}, holocron: {}, pedidos: {},
+    holocron: {}, pedidos: {},
   };
 }
 
@@ -92,8 +92,7 @@ async function abrirTreinamento(browser, formato) {
   await page.route('**fonts.gstatic.com**', (r) => r.abort());
   await page.goto(BASE + '/index.html#treinamento', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#treinoCardToggle', { timeout: 15000 });
-  /* O cartão do treinamento nasce fechado, do mesmo jeito que o convite
-     da Aposta — abre uma vez, e o resto do teste interage com o quiz
+  /* O cartão do treinamento nasce fechado — abre uma vez, e o resto do teste interage com o quiz
      já visível (só troca de treinamento fecharia de novo, e este teste
      usa um só). */
   await page.click('#treinoCardToggle');

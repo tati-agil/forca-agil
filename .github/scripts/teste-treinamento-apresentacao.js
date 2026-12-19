@@ -34,7 +34,7 @@ function banco() {
       tporto: { nome: 'Missão Porto Lume', conteudoKey: 'porto-lume', eventos: { ev4: true }, order: 2 },
     },
     'treinamentos-conteudo': {},
-    avaliacoes: {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, apostas: {}, holocron: {}, pedidos: {},
+    avaliacoes: {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, holocron: {}, pedidos: {},
   };
 }
 

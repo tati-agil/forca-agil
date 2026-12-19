@@ -1,3 +1,5 @@
+> **19/12/2026: a Construção da Aposta saiu do site** (vive fora do repositório, como HTML independente) e o nó `apostas` ficou fechado nas regras. Este anexo é histórico.
+
 > **Anexo B3 — inventário bruto (material de apoio).** Levantamento feito lendo o código na íntegra, no commit `c38cfe0` (merge da PR #244). Os números de linha valem para esse commit; se o arquivo mudar, localize pelo nome da função/trecho citado. Escopo: `aposta.js` (Construção da Aposta) e `roteiro.js`. **Escrito em inglês** (levantamento técnico original); a versão normativa das regras de `apostas`, em português, é o [anexo A](A-apostas-regras.md).
 > Os documentos 01-12 já consolidam o que importa daqui; use este anexo para conferir detalhes, achar a linha exata de uma chamada ao Firebase ou checar se nada ficou de fora ao adaptar/testar uma tela.
 

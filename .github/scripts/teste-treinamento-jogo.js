@@ -37,7 +37,7 @@ function banco(semJogo) {
       t2: { [chave(DOIS)]: i(DOIS, 'inscrito'), [chave(INT)]: i(INT, 'interessado') },
     },
     treinamentos, 'treinamentos-conteudo': {},
-    avaliacoes: {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, apostas: {}, holocron: {}, pedidos: {},
+    avaliacoes: {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, holocron: {}, pedidos: {},
   };
 }
 

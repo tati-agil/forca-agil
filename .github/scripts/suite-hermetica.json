@@ -52,18 +52,6 @@
       "sobre": "Hermético. Numa turma de público restrito, \"＋ Participante\" recusa quem não está na lista DELA — certo — mas o único caminho até essa lista era um botão escondido no menu ⋯, e o selo \"público restrito desta turma\", que é onde a mão vai, era texto inerte. Quem não achava lia \"Nenhum cadastro encontrado\" e concluía que faltava cadastro da pessoa, que já existia. Cobre também a rede lenta: a busca não pode dizer \"não achei\" enquanto fa-users não chegou."
     },
     {
-      "arquivo": ".github/scripts/teste-aposta.js",
-      "nome": "Construção da Aposta — o final não vaza e as etapas abrem uma por vez (desktop e celular)",
-      "duracao": 176,
-      "sobre": "Hermético. A Construção da Aposta tem duas exigências que só quebram em sala e não dá para ver lendo dez telas de texto: o final da dinâmica (OKR / Objective / Key Result) não pode vazar em NENHUMA etapa antes de a facilitadora revelar, e as etapas seguintes não podem abrir sozinhas — com o formulário inteiro à mostra, o grupo pula direto para a solução, que é o hábito que a oficina existe para interromper."
-    },
-    {
-      "arquivo": ".github/scripts/teste-aposta-selecao-turma.js",
-      "nome": "Construção da Aposta — a turma escolhida não se perde num redesenho tardio (desktop e celular)",
-      "duracao": 5,
-      "sobre": "Prova determinística (portão nas leituras de turmas, sem depender de tempo) de que montarEntrada() preserva a turma escolhida quando uma leitura tardia redesenha o convite, cai na 1ª turma se a escolhida saiu da lista e descarta resposta antiga que chega depois de uma nova. A turma conferida é a que a dinâmica realmente carrega ao abrir."
-    },
-    {
       "arquivo": ".github/scripts/teste-publico-restrito-evento.js",
       "nome": "Público restrito do evento (desktop e celular)",
       "duracao": 3,
