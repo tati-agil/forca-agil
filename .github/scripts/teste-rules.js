@@ -111,7 +111,8 @@ async function main() {
         for (const t of tentativas) { try { await assertFails(t()); recusadas++; } catch (e) { /* conta abaixo */ } }
         anota(quem + ' não grava, não cria e não apaga nada em apostas (' + tentativas.length + ' tentativas)', recusadas === tentativas.length, recusadas + '/' + tentativas.length);
       }
-      const intacto = await testEnv.withSecurityRulesDisabled(async (c) => (await c.database().ref('apostas/' + TURMA_A + '/atual').once('value')).val());
+      let intacto = null;
+      await testEnv.withSecurityRulesDisabled(async (c) => { intacto = (await c.database().ref('apostas/' + TURMA_A + '/atual').once('value')).val(); });
       anota('o que estava em apostas continua lá (só a conta de serviço limpa)', intacto === EXEC_A, String(intacto));
     }
 
