@@ -95,7 +95,7 @@
       oque: 'Conteúdos de agilidade e o Treinamento (autodiagnóstico com patente).',
       quem: 'Inscrita confirmada numa turma, e admin.',
       importante: [
-        'O Treinamento pertence a eventos: a pessoa vê os treinamentos dos eventos em que está confirmada.',
+        'O Treinamento pertence a eventos: a pessoa vê os treinamentos dos eventos em que está confirmada. Com mais de um, eles aparecem como botões no topo ("Seus treinamentos"), todos à vista; o escolhido fica com contorno dourado.',
         'O jogo "A Última Transmissão" é um treinamento do tipo jogo: o admin o cria em ADMIN › Treinamentos, escolhendo esse conteúdo e os eventos. Ele abre em tela cheia e não grava respostas nem dá patente.',
         'A apresentação "Guardiões da Força: Missão Porto Lume" (Episódio IV) é do mesmo jeito, mas SÓ os admins a veem, mesmo com o evento marcado: é para quem conduz a turma projetar. Dentro dela, F = tela cheia, seta/espaço/passador = avançar, S ou Esc = parar a fala; para sair, "← Voltar".',
         'Refazer o autodiagnóstico não apaga o resultado anterior: cada patente revelada fica no histórico.',

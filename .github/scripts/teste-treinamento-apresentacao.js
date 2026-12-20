@@ -57,7 +57,7 @@ async function abrir(browser, opts, email) {
   await page.waitForTimeout(800);
   return { ctx, page, erros };
 }
-const opcoes = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.treino-seletor-select option')).map((o) => o.value));
+const opcoes = (page) => page.evaluate(() => Array.from(document.querySelectorAll('.treino-seletor [data-treino]')).map((o) => o.getAttribute('data-treino')));
 
 (async () => {
   const browser = await chromium.launch();
@@ -86,7 +86,16 @@ const opcoes = (page) => page.evaluate(() => Array.from(document.querySelectorAl
 
     const { ctx, page, erros } = await abrir(browser, opts, ADM);
     anota('o admin vê a apresentação', (await opcoes(page)).includes('tporto'));
-    await page.selectOption('.treino-seletor-select', 'tporto');
+    /* 20/12/2026: a escolha era uma lista suspensa que parecia título — ninguém clicava e a apresentação "sumia". Agora
+       cada treinamento é um botão à vista, sem abrir nada; o escolhido é o único marcado. */
+    const vis = await page.evaluate(() => Array.from(document.querySelectorAll('.treino-seletor [data-treino]')).map((b) => {
+      const r = b.getBoundingClientRect(); return { k: b.getAttribute('data-treino'), visivel: r.width > 0 && r.height > 0 && r.right <= innerWidth + 1, sel: b.getAttribute('aria-selected') };
+    }));
+    anota('todos os treinamentos ficam à vista, sem abrir lista nenhuma', vis.length >= 2 && vis.every((x) => x.visivel), JSON.stringify(vis));
+    anota('só o treinamento escolhido aparece marcado', vis.filter((x) => x.sel === 'true').length === 1, JSON.stringify(vis));
+    anota('sem rolagem lateral com os botões dos treinamentos', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.click('.treino-seletor [data-treino="tporto"]');
+    anota('clicar marca o treinamento escolhido', await page.evaluate(() => document.querySelector('.treino-seletor [data-treino="tporto"]').getAttribute('aria-selected') === 'true'));
     const c = await page.evaluate(() => ['treinoCardTipo', 'treinoCardTitulo', 'treinoCardToggle', 'treinoCardStatus'].map((i) => document.getElementById(i).textContent));
     anota('o cartão é de apresentação', c[0] === 'Apresentação' && c[1] === 'Missão Porto Lume' && /Abrir apresentação/.test(c[2]) && c[3] === '', c.join(' | '));
     await page.click('#treinoCardToggle');

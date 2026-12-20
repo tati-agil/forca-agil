@@ -606,24 +606,28 @@
   }
 
   /* Seletor só aparece com mais de um treinamento — com um só ele é ruído,
-     mesma regra dos filtros do painel. */
+     mesma regra dos filtros do painel. 20/12/2026 (pedido da dona): era uma lista
+     suspensa que parecia título — "a pessoa nem clica em cima" e não descobria os
+     outros treinamentos. Agora é um botão por treinamento, todos à vista; o escolhido
+     fica com contorno dourado (sem fundo amarelo: a ação principal do cartão abaixo,
+     "Abrir treinamento", continua sendo a única amarela — padrão visual §3-A). */
   function renderSeletor() {
     const box = $('treinamentoSeletor');
     if (!box) return;
     if (DISPONIVEIS.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
+    const esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     box.innerHTML =
-      '<span class="treino-seletor-label">Treinamento:</span>' +
-      '<select class="treino-seletor-select">' +
+      '<span class="treino-seletor-label" id="treinoSeletorRotulo">Seus treinamentos (' + DISPONIVEIS.length + '):</span>' +
+      '<div class="treino-seletor-opcoes" role="tablist" aria-labelledby="treinoSeletorRotulo">' +
         DISPONIVEIS.map(function (t) {
-          return '<option value="' + t.key + '"' + (t.key === TREINO_ATIVO ? ' selected' : '') + '>' +
-            String(t.nome).replace(/[&<>"]/g, function (c) {
-              return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
-            }) + '</option>';
+          const ativo = t.key === TREINO_ATIVO;
+          return '<button type="button" class="btn btn--sm treino-seletor-opcao' + (ativo ? ' is-ativo' : '') + '" role="tab" aria-selected="' + ativo + '" data-treino="' + esc(t.key) + '">' + esc(t.nome) + '</button>';
         }).join('') +
-      '</select>';
-    const sel = box.querySelector('.treino-seletor-select');
-    sel.addEventListener('change', function () { selecionar(sel.value); });
+      '</div>';
+    box.querySelectorAll('[data-treino]').forEach(function (b) {
+      b.addEventListener('click', function () { if (b.getAttribute('data-treino') !== TREINO_ATIVO) selecionar(b.getAttribute('data-treino')); });
+    });
   }
 
   function selecionar(key) {
