@@ -128,7 +128,7 @@ Teste novo `teste-aposta-tempo-real.js`: 3 contextos Playwright (facilitadora de
 ## 5. Suíte "Automáticos" (`run-testes-automaticos.js`) e aba Testes
 
 Hoje roda **contra produção** (`kyber-agil`). Depois:
-- Apontar para **homologação** (`FA_BASE_URL=https://forcaagil-homolog.<dominio>`), com o usuário `teste_admin@previ.com.br` recriado lá.
+- Apontar para **homologação** (`FA_BASE_URL=https://forca-agil-hml.previ.com.br`), com o usuário `teste_admin@previ.com.br` recriado lá.
 - `FA_TEST_MEMBER_EMAIL/PASSWORD` passam a ser configurados (hoje não são — a checagem "participante não entra no #admin" é pulada).
 - Nunca rodar contra produção depois do corte (a suíte grava rascunhos locais e navega com a conta de admin).
 

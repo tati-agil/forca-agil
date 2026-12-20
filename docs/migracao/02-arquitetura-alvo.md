@@ -69,7 +69,7 @@ Alternativas consideradas e descartadas estão no [12-riscos-decisoes-e-pendenci
                          backup diário (mongodump) → diretório/NAS da empresa
 ```
 
-**O navegador só conhece um endereço** (ex.: `https://forcaagil.previ.com.br`). Nginx, API e MongoDB ficam no mesmo servidor, na mesma rede Docker; **só o Nginx expõe porta**. MongoDB e API nunca ficam acessíveis de fora do servidor.
+**O navegador só conhece um endereço** (`https://forca-agil.previ.com.br`, o endereço oficial que já existe). Nginx, API e MongoDB ficam no mesmo servidor, na mesma rede Docker; **só o Nginx expõe porta**. MongoDB e API nunca ficam acessíveis de fora do servidor.
 
 ---
 
