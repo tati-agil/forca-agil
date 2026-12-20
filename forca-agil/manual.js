@@ -97,6 +97,7 @@
       importante: [
         'O Treinamento pertence a eventos: a pessoa vê os treinamentos dos eventos em que está confirmada. Com mais de um, eles aparecem como botões no topo ("Seus treinamentos"), todos à vista; o escolhido fica com contorno dourado.',
         'O jogo "A Última Transmissão" é um treinamento do tipo jogo: o admin o cria em ADMIN › Treinamentos, escolhendo esse conteúdo e os eventos. Ele abre em tela cheia e não grava respostas nem dá patente.',
+        'A apresentação "A Rebelião se Espalha: O Império e a Missão da Galáxia" (Episódio III) funciona igual à da Porto Lume abaixo (só admins, para projetar; tem o teaser da jornada dentro). O "Teaser da Jornada" é um treinamento do tipo vídeo, que todas as inscritas dos eventos marcados assistem: ligue-o em ADMIN › Treinamentos aos eventos do programa.',
         'A apresentação "Guardiões da Força: Missão Porto Lume" (Episódio IV) é do mesmo jeito, mas SÓ os admins a veem, mesmo com o evento marcado: é para quem conduz a turma projetar. Dentro dela, F = tela cheia, seta/espaço/passador = avançar, S ou Esc = parar a fala; para sair, "← Voltar".',
         'Refazer o autodiagnóstico não apaga o resultado anterior: cada patente revelada fica no histórico.',
       ],

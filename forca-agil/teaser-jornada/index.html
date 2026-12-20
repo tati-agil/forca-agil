@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teaser da Jornada Força Ágil</title>
+<!-- Treinamento do tipo vídeo (20/12/2026): o teaser da jornada, aberto pelo Treinamento dentro da moldura do site.
+     O mesmo arquivo de vídeo é usado pela apresentação do Episódio III (apresentacao-rebeliao-iii). -->
+<style>
+@font-face { font-family: Anton; src: url('../apresentacao-rebeliao-iii/fontes/anton-latin-400-normal.woff2'); font-display: swap; }
+@font-face { font-family: 'Space Mono'; font-weight: 400; src: url('../apresentacao-rebeliao-iii/fontes/space-mono-latin-400-normal.woff2'); font-display: swap; }
+html, body { height: 100%; margin: 0; background: #03060f; color: #eaf1ff; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; box-sizing: border-box; }
+h1 { margin: 0; font: 400 clamp(1.4rem, 4vw, 2.4rem) Anton, Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; text-align: center; }
+p { margin: 0; font: 400 .8rem 'Space Mono', monospace; color: #8ea3c7; text-align: center; }
+video { width: min(100%, calc((100vh - 140px) * 16 / 9)); max-height: calc(100vh - 140px); aspect-ratio: 16 / 9; background: #000; border-radius: 10px; border: 1px solid rgba(87,211,255,.25); }
+video:focus-visible { outline: 2px solid #57d3ff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<h1>Teaser da Jornada Força Ágil</h1>
+<video id="teaser" src="teaser-jornada.mp4" controls playsinline preload="metadata" aria-label="Teaser da Jornada Força Ágil"></video>
+<p>Para tela cheia, use o botão do próprio vídeo.</p>
+<script src="js/teaser.js"></script>
+</body>
+</html>

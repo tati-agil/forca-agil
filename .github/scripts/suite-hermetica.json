@@ -148,6 +148,12 @@
       "sobre": "Hermético. Só admin vê (inscrita no evento não), abre na moldura com a CSP publicada, todos os áudios e fontes existem, Esc não fecha, Voltar fecha, aberta direto volta ao site."
     },
     {
+      "arquivo": ".github/scripts/teste-treinamento-rebeliao-teaser.js",
+      "nome": "Treinamentos: apresentação do Episódio III (só admin) e Teaser da Jornada (vídeo), desktop e celular",
+      "duracao": 30,
+      "sobre": "Hermético. A apresentação \"A Rebelião se Espalha\" (Episódio III) e o Teaser da Jornada viraram treinamentos em 20/12/2026, com um arquivo de vídeo só no site. Confere: inscrita vê o teaser e não a apresentação; admin vê os dois; a apresentação abre em tela cheia com a CSP publicada, avança, o Esc não fecha, o Voltar fecha e o vídeo dela é o arquivo único; o teaser abre na moldura com o mesmo vídeo; falas, efeitos e fontes existem; o vídeo tem menos de 50 MB; abertos direto voltam ao site; sem erro de JS, de CSP nem arquivo faltando."
+    },
+    {
       "arquivo": ".github/scripts/teste-treinamento-cartao.js",
       "nome": "Treinamento — o cartão fecha, mostra resumo, e abre sem perder progresso (desktop e iPhone)",
       "duracao": 9,

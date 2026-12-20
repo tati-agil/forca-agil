@@ -344,6 +344,30 @@
       },
       BLOCOS: [], LEVELS: [], RANKS: []
     },
+    /* Apresentação do Episódio III ("A Rebelião se Espalha: O Império e a Missão da Galáxia"), publicada em 20/12/2026.
+       Igual à Porto Lume: SÓ PARA ADMIN, Esc para a fala (não fecha). O vídeo do teaser dentro dela é o mesmo arquivo do
+       treinamento "teaser-jornada" (um arquivo só no site). */
+    'rebeliao-iii': {
+      NOME: 'A Rebelião se Espalha: O Império e a Missão da Galáxia (apresentação, só admins)',
+      JOGO: {
+        url: 'forca-agil/apresentacao-rebeliao-iii/index.html',
+        sub: 'Apresentação da oficina do Episódio III, com o teaser da jornada. Tecla F: tela cheia. Avançar: seta para a direita, espaço, passador ou clique. S ou Esc: para a fala.',
+        tipo: 'Apresentação', botao: 'Abrir apresentação →', carregando: 'Carregando a apresentação…',
+        soAdmin: true, escNaoFecha: true
+      },
+      BLOCOS: [], LEVELS: [], RANKS: []
+    },
+    /* Teaser da jornada (vídeo de 15/12/2026, com a tripulação de 7 pessoas), publicado em 20/12/2026 como treinamento
+       que qualquer inscrita nos eventos marcados pode assistir — feito para ser ligado a todos os eventos do programa. */
+    'teaser-jornada': {
+      NOME: 'Teaser da Jornada Força Ágil (vídeo)',
+      JOGO: {
+        url: 'forca-agil/teaser-jornada/index.html',
+        sub: 'O vídeo da jornada Força Ágil: os episódios, as turmas e a tripulação. Cerca de 4 minutos e meio.',
+        tipo: 'Vídeo', botao: 'Assistir →', carregando: 'Carregando o vídeo…'
+      },
+      BLOCOS: [], LEVELS: [], RANKS: []
+    },
     /* Apresentação do Episódio IV usada nas turmas dos Gerentes (versão de oficina de 08/11). Abre como o jogo, mas
        SÓ PARA ADMIN (quem conduz a turma): quem está inscrita não a vê, mesmo com o evento marcado. O Esc dentro dela
        para a fala do K-99 — não fecha a tela; quem fecha é o "← Voltar". */
