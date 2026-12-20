@@ -125,8 +125,8 @@ async function abrirTreinamento(browser, formato, email) {
 
 function lerTela(page) {
   return page.evaluate(() => ({
-    ofertados: Array.from(document.querySelectorAll('.treino-seletor-select option'))
-      .map((o) => ({ key: o.value, nome: o.textContent.trim() })),
+    ofertados: Array.from(document.querySelectorAll('.treino-seletor [data-treino]'))
+      .map((o) => ({ key: o.getAttribute('data-treino'), nome: o.textContent.trim() })),
     ativo: window.faGameTreinamentoAtivo ? window.faGameTreinamentoAtivo() : null,
     afirmacoes: Array.from(document.querySelectorAll('#qList .q-label')).map((l) => l.textContent.trim()),
     escada: Array.from(document.querySelectorAll('#charLadder .char-card .cc-name')).map((n) => n.textContent.trim()),
@@ -145,7 +145,7 @@ function lerTela(page) {
 }
 
 async function escolher(page, key) {
-  await page.selectOption('.treino-seletor-select', key);
+  await page.click('.treino-seletor [data-treino="' + key + '"]');
   await page.waitForTimeout(300);
 }
 

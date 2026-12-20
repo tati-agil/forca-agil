@@ -59,7 +59,7 @@ async function abrir(browser, opts, email, hash, semJogo) {
 }
 const opcoes = async (page) => {
   await page.waitForTimeout(1200);
-  return page.evaluate(() => Array.from(document.querySelectorAll('.treino-seletor-select option')).map((o) => o.textContent));
+  return page.evaluate(() => Array.from(document.querySelectorAll('.treino-seletor [data-treino]')).map((o) => o.textContent));
 };
 
 (async () => {
@@ -81,7 +81,7 @@ const opcoes = async (page) => {
 
     const { ctx, page, erros } = await abrir(browser, opts, DOIS, '#treinamento');
     await opcoes(page);
-    await page.selectOption('.treino-seletor-select', 'tjogo');
+    await page.click('.treino-seletor [data-treino="tjogo"]');
     const c = await page.evaluate(() => ['treinoCardTipo', 'treinoCardTitulo', 'treinoCardSub', 'treinoCardToggle', 'treinoCardStatus'].map((i) => document.getElementById(i).textContent));
     anota('o cartão é do jogo', c[0] === 'Jogo' && c[1] === 'A Última Transmissão' && !/afirma/.test(c[2]) && /Abrir jogo/.test(c[3]) && c[4] === '', c.join(' | '));
 
@@ -122,7 +122,7 @@ const opcoes = async (page) => {
     await page.evaluate(() => { location.hash = '#home'; }); await page.waitForTimeout(300);
     anota('trocar de rota fecha', await page.locator('.jogo-tela').count() === 0);
     await page.evaluate(() => { location.hash = '#treinamento'; }); await page.waitForTimeout(600);
-    await page.selectOption('.treino-seletor-select', 'tjedi');
+    await page.click('.treino-seletor [data-treino="tjedi"]');
     await page.click('#treinoCardToggle');
     anota('o autodiagnóstico continua abrindo', await page.locator('#qList .q-item').first().isVisible() && await page.textContent('#treinoCardTipo') === 'Autodiagnóstico');
 
