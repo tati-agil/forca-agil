@@ -1,5 +1,7 @@
 # 11 — Plano de execução: roteiros de implementação
 
+> **19/12/2026:** este plano **será refeito** a partir da seção 8 de [00-direcao-2026-12.md](00-direcao-2026-12.md) quando a TI responder aos pedidos. Até lá, vale como referência de formato (tarefas pequenas com critério de aceite).
+
 > **Este é o documento de trabalho.** Os documentos 01-10 explicam *o quê* e *por quê*; este diz *em que ordem* e *como saber que terminou*.
 > Cada tarefa tem: **objetivo**, **pré-requisitos**, **passos**, **critério de aceite** (sem ele a tarefa não está pronta) e, quando útil, **não fazer**. As estimativas são para **uma pessoa desenvolvedora** com experiência média em Node/NestJS, trabalhando sem IA.
 

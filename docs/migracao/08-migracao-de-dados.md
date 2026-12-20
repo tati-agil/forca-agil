@@ -1,5 +1,7 @@
 # 08 — Migração de dados (Firebase → MongoDB) e plano de volta
 
+> **19/12/2026:** o método (exportar, transformar, importar, conferir por contagem e hash) continua valendo; o destino passa a ser as listas do SharePoint e **não há migração de senhas** — ver [00-direcao-2026-12.md](00-direcao-2026-12.md).
+
 > Pré-requisitos: [03](03-modelo-de-dados-mongodb.md) (mapeamento), [04 §3.4](04-autenticacao-e-autorizacao.md#34-migração-das-senhas-do-firebase-ninguém-precisa-redefinir-senha) (senhas).
 > Ferramentas ficam em `tools/migracao-dados/` (criadas na Fase 7 do [plano](11-plano-de-execucao.md)).
 

@@ -1,5 +1,7 @@
 # 03 — Modelo de dados no MongoDB
 
+> **19/12/2026 — SUBSTITUÍDO** pela seção 4 de [00-direcao-2026-12.md](00-direcao-2026-12.md) (listas do SharePoint). Mantido como referência para o futuro PostgreSQL (ADR-015).
+
 > Pré-requisitos: [01](01-diagnostico-sistema-atual.md) (os nós e suas chaves) e [02](02-arquitetura-alvo.md) (por que a Fase A mantém os caminhos do Firebase).
 
 ---

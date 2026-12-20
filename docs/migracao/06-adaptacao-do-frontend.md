@@ -1,5 +1,7 @@
 # 06 — Adaptação do frontend
 
+> **19/12/2026:** continua valendo, com `auth.js` passando a usar MSAL (conta corporativa, sem cadastro nem senha) — ver [00-direcao-2026-12.md](00-direcao-2026-12.md).
+
 > Pré-requisitos: [02](02-arquitetura-alvo.md) (estratégia), [04](04-autenticacao-e-autorizacao.md) (auth), [05](05-backend-nestjs.md) (contrato da API).
 > **Objetivo:** o site continuar exatamente igual para quem usa, trocando só a camada que fala com o servidor.
 

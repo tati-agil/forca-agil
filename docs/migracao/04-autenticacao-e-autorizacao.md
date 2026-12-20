@@ -1,5 +1,7 @@
 # 04 — Autenticação e autorização
 
+> **19/12/2026 — Autenticação SUBSTITUÍDA** pela conta corporativa (Entra ID), seção 3 de [00-direcao-2026-12.md](00-direcao-2026-12.md): as partes sobre cadastro, senhas, sessão própria e e-mails não valem mais. **A tradução das regras de autorização continua valendo.**
+
 > Pré-requisitos: [01](01-diagnostico-sistema-atual.md), [02](02-arquitetura-alvo.md), [03](03-modelo-de-dados-mongodb.md).
 > Este documento tem duas metades: **quem é a pessoa** (autenticação — substitui o Firebase Authentication) e **o que ela pode fazer** (autorização — substitui o `database.rules.json`).
 

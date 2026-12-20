@@ -5,7 +5,7 @@
 
 **Legenda:** `[ ]` não iniciada · `[~]` em andamento/parcial · `[x]` concluída (aceite demonstrado) · `[!]` bloqueada · `[-]` dispensada
 
-**Situação geral:** Fase atual: 0 · Última atualização: — · Responsável: —
+**Situação geral:** Fase atual: 0 (preparação) · Última atualização: 19/12/2026 — migração retomada com nova direção ([00-direcao-2026-12.md](00-direcao-2026-12.md)); aguardando respostas da TI · Responsável: dona do repositório
 
 ## Mudanças no sistema depois do plano
 
