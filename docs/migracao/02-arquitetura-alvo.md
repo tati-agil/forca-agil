@@ -1,5 +1,7 @@
 # 02 — Arquitetura-alvo e justificativa das decisões
 
+> **19/12/2026:** backend NestJS e cliente de compatibilidade continuam valendo; **MongoDB e contas próprias foram substituídos** por listas do SharePoint (com cópia em memória) e login corporativo — ver [00-direcao-2026-12.md](00-direcao-2026-12.md).
+
 > Pré-requisito: ter lido o [README](README.md) e o [01-diagnostico-sistema-atual.md](01-diagnostico-sistema-atual.md).
 
 ## 1. Resposta direta: "é viável usar um backend NestJS?"

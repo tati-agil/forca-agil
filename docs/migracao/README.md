@@ -1,4 +1,6 @@
-# Migração da Força Ágil: Firebase → infraestrutura interna (Linux + Docker + NestJS + MongoDB)
+# Migração da Força Ágil: Firebase → infraestrutura interna (Linux + Docker + NestJS)
+
+> **Direção atual: [00-direcao-2026-12.md](00-direcao-2026-12.md) (decisões de 19/12/2026) — leia primeiro; ela prevalece sobre o restante desta pasta.** Login com a conta corporativa (Entra ID), dados em listas do SharePoint acessadas só pelo backend (com cópia em memória), preparado para PostgreSQL; MongoDB e contas próprias do site deixaram de ser o plano. O site atual continua no ar até a responsável autorizar o desligamento.
 
 > **Status deste documento:** planejamento. **Nenhuma linha de código do site foi alterada** para produzir esta documentação.
 > O site continua funcionando exatamente como hoje (Firebase Hosting + Realtime Database + Authentication, projeto `kyber-agil`), e continua sendo publicado pelo GitHub Actions até o dia do corte descrito em [11-plano-de-execucao.md](11-plano-de-execucao.md).
@@ -8,10 +10,10 @@ Esta pasta contém **tudo o que é preciso para migrar** a Força Ágil para um 
 | Camada | Hoje (Firebase) | Depois (interno) |
 |---|---|---|
 | Arquivos do site (HTML/JS/CSS) | Firebase Hosting (CDN do Google) | **Nginx** em container Docker, no servidor Linux da empresa |
-| Banco de dados | Firebase **Realtime Database** (árvore JSON, acessada direto do navegador) | **MongoDB 7** (replica set de 1 nó, em container) |
+| Banco de dados | Firebase **Realtime Database** (árvore JSON, acessada direto do navegador) | **Listas do SharePoint Online** (fonte oficial, só o backend acessa) + cópia em memória no backend; PostgreSQL como troca futura (doc. 00 §4–5, §9). *Plano anterior: MongoDB 7.* |
 | Regras de acesso ao banco | `database.rules.json` (avaliadas pelo Firebase) | **Backend NestJS** (guards + motor de regras em TypeScript) |
-| Login / cadastro / e-mails | Firebase **Authentication** (e-mail + senha, e-mails enviados pelo Google) | **Backend NestJS** (módulo de autenticação próprio, senha com argon2id, sessão por cookie, e-mail pelo **SMTP interno**) |
-| Tempo real (telas que se atualizam sozinhas) | WebSocket do Firebase (`.on('value')`) | **Socket.IO** no backend NestJS |
+| Login / cadastro / e-mails | Firebase **Authentication** (e-mail + senha, e-mails enviados pelo Google) | **Conta corporativa (Entra ID)** via MSAL; backend valida o token; sem cadastro nem senha do site (doc. 00 §3). *Plano anterior: contas próprias com argon2id e SMTP.* |
+| Tempo real (telas que se atualizam sozinhas) | WebSocket do Firebase (`.on('value')`) | **Server-Sent Events** do backend NestJS (doc. 00 §5) |
 | Deploy | GitHub Actions → `firebase deploy` | Pipeline interno (ou manual) → `docker compose` no servidor |
 
 ---
@@ -29,6 +31,7 @@ Por isso **tudo foi escrito para ser seguido passo a passo, sem depender de cont
 
 | # | Documento | Para que serve | Quem precisa ler |
 |---|---|---|---|
+| 00 | **[00-direcao-2026-12.md](00-direcao-2026-12.md)** | **Decisões de 19/12/2026 e o que vale de cada documento abaixo** | **Todos, primeiro** |
 | 0 | **Este README** | Visão geral, princípios, glossário | Todos |
 | 1 | [01-diagnostico-sistema-atual.md](01-diagnostico-sistema-atual.md) | Como o sistema funciona **hoje**: cada uso do Firebase, cada nó do banco, cada regra, cada dependência externa | Todos — é a "fotografia" do que precisa continuar funcionando |
 | 2 | [02-arquitetura-alvo.md](02-arquitetura-alvo.md) | Como o sistema vai funcionar **depois**, e **por que** cada decisão foi tomada (NestJS é viável? sim — e o porquê) | Todos |

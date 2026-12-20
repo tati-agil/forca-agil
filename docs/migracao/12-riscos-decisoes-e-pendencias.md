@@ -1,5 +1,7 @@
 # 12 — Decisões (ADRs), riscos e pendências
 
+> **19/12/2026:** ADR-011 a ADR-017 (abaixo) registram a nova direção ([00-direcao-2026-12.md](00-direcao-2026-12.md)). ADR-003, 004, 005 e 008 estão **superados**; ADR-001 e 007 foram ajustados. Pendências P-04, P-05, P-08, P-11, P-12 e P-13 deixaram de existir ou mudaram (ver §3).
+
 ---
 
 ## 1. Registro de decisões arquiteturais (ADRs)
@@ -22,25 +24,25 @@ Formato: contexto → decisão → alternativas descartadas → consequências. 
 - **Alternativas descartadas:** *reescrever todas as telas para REST antes do corte* (custo e risco altos, atrasaria a saída do Firebase em meses); *reescrever o site num framework* (fora de escopo).
 - **Consequências:** a Fase A herda as brechas das regras atuais (doc. 04 §9) — consciente e documentado; a API de caminhos é mais "genérica" do que uma API de domínio.
 
-### ADR-003 — Sessão por cookie `HttpOnly` guardada no MongoDB (não JWT)
+### ADR-003 — *(SUPERADO por ADR-011)* Sessão por cookie `HttpOnly` guardada no MongoDB (não JWT)
 - **Decisão e motivos:** doc. 04 §2.
 - **Consequência:** a API precisa consultar a sessão a cada requisição (cache de 30 s resolve).
 
-### ADR-004 — MongoDB em replica set de 1 nó
+### ADR-004 — *(SUPERADO por ADR-012)* MongoDB em replica set de 1 nó
 - **Motivo:** transações multi-documento (atomicidade do `update()` multi-caminho) e change streams exigem replica set.
 - **Consequência:** sem alta disponibilidade (1 nó). Aceitável para o porte; se a empresa exigir HA, evoluir para 3 nós (primary + secondary + arbiter/secondary) sem mudar a aplicação.
 
-### ADR-005 — Um documento por turma em `apostas`
+### ADR-005 — *(SUPERADO: a Construção da Aposta saiu do site em 19/12/2026 e seus dados foram apagados)* Um documento por turma em `apostas`
 - **Motivo e riscos:** doc. 03 §8.
 
 ### ADR-006 — Chaves do Firebase preservadas (`emailKey`, push keys) na Fase A
 - **Motivo:** o site monta caminhos com elas em centenas de pontos; links e referências cruzadas dependem delas.
 - **Consequência:** "corrigir e-mail" continua movendo dados entre chaves; ID estável fica para a Fase B (doc. 03 §11).
 
-### ADR-007 — Tempo real por "aviso + releitura" (Socket.IO)
+### ADR-007 — Tempo real por "aviso + releitura" *(ajustado: Server-Sent Events em vez de Socket.IO — ADR-014)*
 - **Motivo:** impossível vazar dado pelo canal em tempo real; reaproveita a checagem de leitura. Doc. 05 §7.4.
 
-### ADR-008 — Senhas preservadas via hash scrypt do Firebase
+### ADR-008 — *(SUPERADO por ADR-011: não há mais senhas do site)* Senhas preservadas via hash scrypt do Firebase
 - **Motivo:** evitar que centenas de pessoas precisem redefinir senha no dia do corte. Doc. 04 §3.4.
 
 ### ADR-009 — Fontes e bibliotecas servidas localmente
@@ -48,6 +50,31 @@ Formato: contexto → decisão → alternativas descartadas → consequências. 
 
 ### ADR-010 — Contêineres Docker + Compose (não Kubernetes)
 - **Motivo:** 3-4 serviços num único servidor; Compose é suficiente, simples de operar e de entender. Se a empresa padronizar Kubernetes/OpenShift, as mesmas imagens servem (traduzir o compose para manifests).
+
+### ADR-011 — Login pela conta corporativa (Entra ID) — 19/12/2026
+- **Decisão:** MSAL.js (authorization code + PKCE) no site; backend valida o access token (JWKS, emissor do tenant, audiência da API, validade). Chave da pessoa = `oid` do Entra ID (e-mail guardado para exibição e para casar dados migrados). Papéis continuam do site.
+- **Consequências:** somem cadastro, senhas, e-mails de autenticação, SMTP de autenticação e contas criadas pela admin; contas de teste viram contas corporativas de teste. Substitui ADR-003 e ADR-008.
+
+### ADR-012 — Fonte oficial inicial: listas do SharePoint Online, só pelo backend — 19/12/2026
+- **Decisão:** um site do SharePoint dedicado; backend com permissão de aplicativo `Sites.Selected` restrita a ele, autenticação por certificado; índices criados com as listas; regras de modelagem do doc. 00 §4.3.
+- **Alternativa mantida para o futuro:** PostgreSQL (ADR-015). **Descartados:** MongoDB (ADR-004), SharePoint/Forms/Power Apps como interface (perderia o visual aprovado).
+- **Consequências:** latência do Graph e limites do SharePoint (5.000 itens sem índice; limite de pedidos) — tratados por ADR-013.
+
+### ADR-013 — Cópia completa dos dados em memória no backend — 19/12/2026
+- **Decisão:** leituras da memória; gravação confirmada no SharePoint antes de atualizar a cópia; fila por turma; sincronização delta; cópia em disco criptografada; conferência noturna; resumos prontos por turma e para o Painel.
+- **Motivo:** volume total de poucos MB; tira a latência e o limite de 5.000 das telas.
+
+### ADR-014 — Tempo real por Server-Sent Events — 19/12/2026
+- **Decisão:** como toda gravação passa pelo backend, ele publica avisos por SSE; o navegador relê o que precisa (mantém o princípio de ADR-007).
+
+### ADR-015 — Adaptador de dados único; troca futura para PostgreSQL — 19/12/2026
+- **Decisão:** toda persistência atrás de uma interface; a mesma bateria de testes vale para os dois adaptadores. Gatilhos de troca no doc. 00 §5 item 12.
+
+### ADR-016 — Segredos: arquivo protegido agora, cofre corporativo depois — 19/12/2026
+- **Decisão:** provedor de segredos único; início com segredo do Docker em disco criptografado, troca anual, alerta de uso fora do servidor, procedimento de revogação; cofre corporativo só por configuração.
+
+### ADR-017 — Site atual no ar até autorização expressa — 19/12/2026
+- **Decisão:** o Firebase continua funcionando durante toda a migração; o desligamento só acontece com autorização expressa da responsável, depois da validação com turmas reais e com plano de volta.
 
 ---
 
@@ -80,15 +107,15 @@ Preencher a coluna **Resposta** na Tarefa 0.1 do plano.
 | P-01 | Qual servidor (VM) será usado? SO, CPU, RAM, disco? Há um segundo servidor para homologação? | TI | Fase 1 | |
 | P-02 | Qual nome DNS interno (ex.: `forcaagil.previ.com.br`)? Quem emite o certificado TLS e com que validade/renovação? | TI | Fase 1 | |
 | P-03 | Quem tem papel **Owner** no projeto Firebase `kyber-agil` para exportar dados e usuários (com hash de senha)? | dona do repo | Fase 7 | |
-| P-04 | Existe SSO/AD/LDAP corporativo que possa ser usado no futuro (Fase B)? Protocolo (LDAP, OIDC, SAML)? | TI | Fase B | |
-| P-05 | Qual SMTP interno usar (host, porta, TLS, autenticação)? Remetente permitido? SPF/DKIM configurados para ele? | TI | Fase 3 | |
+| P-04 | Existe SSO/AD/LDAP corporativo que possa ser usado no futuro (Fase B)? Protocolo (LDAP, OIDC, SAML)? | TI | Fase B | **Decidido em 19/12/2026: Entra ID desde o início (ADR-011).** Pedidos à TI no doc. 00 §7. |
+| P-05 | *(Dispensada: sem e-mails de autenticação — ADR-011)* Qual SMTP interno usar (host, porta, TLS, autenticação)? Remetente permitido? SPF/DKIM configurados para ele? | TI | Fase 3 | |
 | P-06 | Existe registro de imagens Docker interno (Harbor, Nexus, GitLab, Artifactory)? Espelho do Docker Hub? | TI | Fase 9 (e build sem internet) | |
 | P-07 | Onde rodará o CI/CD: runner auto-hospedado do GitHub, GitLab CI, Jenkins, Azure DevOps, ou deploy manual? O servidor tem saída para `github.com`? | TI | Fase 9 | |
-| P-08 | Política de backup corporativo: para onde copiar os `mongodump`? Retenção exigida? | TI | Fase 1 | |
+| P-08 | Política de backup corporativo: para onde copiar os `mongodump`? Retenção exigida? | TI | Fase 1 | **Mudou:** retenção do site do SharePoint e exportação periódica das listas (doc. 00 §7 item 8). |
 | P-09 | Existe coletor central de logs/monitoramento (ELK, Graylog, Zabbix, Grafana)? | TI | Fase 9 | |
 | P-10 | O proxy/firewall interno permite WebSocket e conexões longas (≥ 1 h) entre as estações/celulares e o servidor? A rede Wi-Fi das salas de oficina alcança o servidor? | TI | Fase 5/8 | |
-| P-11 | A política de senha atual (só números, mínimo 8) deve ser mantida? (Paridade = sim.) | dona do repo | — | |
-| P-12 | Manter a senha padrão `12345678` para contas criadas pela admin (paridade) ou passar a "definir senha no primeiro acesso"? | dona do repo | Fase 3 | |
+| P-11 | *(Dispensada — ADR-011)* A política de senha atual (só números, mínimo 8) deve ser mantida? (Paridade = sim.) | dona do repo | — | |
+| P-12 | *(Dispensada — ADR-011)* Manter a senha padrão `12345678` para contas criadas pela admin (paridade) ou passar a "definir senha no primeiro acesso"? | dona do repo | Fase 3 | |
 | P-13 | Os endpoints administrativos devem continuar pedindo a senha da admin? (doc. 11, Tarefa 3.5) | dona do repo | Fase 3 | |
 | P-14 | O site ficará acessível **só pela rede interna** ou também de fora (VPN / internet)? Participantes remotas (formato remoto/híbrido) precisam acessar? | TI + dona do repo | Fase 1 | |
 

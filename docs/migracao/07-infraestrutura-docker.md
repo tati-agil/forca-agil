@@ -1,5 +1,7 @@
 # 07 — Infraestrutura: servidor Linux, Docker, Nginx, MongoDB, backups
 
+> **19/12/2026:** sem container do MongoDB e sem SMTP de autenticação — ver [00-direcao-2026-12.md](00-direcao-2026-12.md). O restante (Nginx, backend, Compose, servidor Linux) continua valendo.
+
 > Pré-requisito: [02-arquitetura-alvo.md](02-arquitetura-alvo.md).
 > Todos os arquivos deste documento ficam em `infra/` (a ser criado na Fase 1 do [plano](11-plano-de-execucao.md)).
 > Os conteúdos abaixo são **modelos completos** — copie, ajuste os valores marcados com `<<…>>` e versione.

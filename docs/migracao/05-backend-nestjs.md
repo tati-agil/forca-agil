@@ -1,5 +1,7 @@
 # 05 — Backend NestJS: estrutura, contrato da API, regras, transações e tempo real
 
+> **19/12/2026:** continua valendo, trocando o módulo de persistência por um adaptador (SharePoint agora, PostgreSQL no futuro) e Socket.IO por Server-Sent Events — ver [00-direcao-2026-12.md](00-direcao-2026-12.md).
+
 > Pré-requisitos: [02](02-arquitetura-alvo.md), [03](03-modelo-de-dados-mongodb.md), [04](04-autenticacao-e-autorizacao.md).
 > Tudo aqui vai para a pasta `backend/` (criada na Fase 2 do [plano](11-plano-de-execucao.md)).
 
