@@ -183,7 +183,7 @@ Conclusão: o tempo real é necessário, mas **com volume baixíssimo** (dezenas
 
 ## 7. Armazenamento no navegador (impacto da troca de domínio)
 
-`localStorage` é **por origem**. Ao trocar `kyber-agil.web.app` por `forcaagil.previ.com.br` (por exemplo), cada pessoa começa com o armazenamento local **vazio**:
+`localStorage` é **por origem**. Ao trocar `kyber-agil.web.app` por `forca-agil.previ.com.br` (endereço oficial, que hoje aponta para o Firebase Hosting) (por exemplo), cada pessoa começa com o armazenamento local **vazio**:
 
 | Chave | Impacto |
 |---|---|

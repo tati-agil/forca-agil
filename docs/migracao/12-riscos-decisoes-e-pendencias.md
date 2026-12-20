@@ -105,7 +105,7 @@ Preencher a coluna **Resposta** na Tarefa 0.1 do plano.
 | # | Pergunta | Para quem | Bloqueia | Resposta |
 |---|---|---|---|---|
 | P-01 | Qual servidor (VM) será usado? SO, CPU, RAM, disco? Há um segundo servidor para homologação? | TI | Fase 1 | |
-| P-02 | Qual nome DNS interno (ex.: `forcaagil.previ.com.br`)? Quem emite o certificado TLS e com que validade/renovação? | TI | Fase 1 | |
+| P-02 | *(19/12/2026: o oficial já existe, `forca-agil.previ.com.br`; falta o de homologação e o reapontamento na troca — doc. 00 §8)* Qual nome DNS interno? Quem emite o certificado TLS e com que validade/renovação? | TI | Fase 1 | |
 | P-03 | Quem tem papel **Owner** no projeto Firebase `kyber-agil` para exportar dados e usuários (com hash de senha)? | dona do repo | Fase 7 | |
 | P-04 | Existe SSO/AD/LDAP corporativo que possa ser usado no futuro (Fase B)? Protocolo (LDAP, OIDC, SAML)? | TI | Fase B | **Decidido em 19/12/2026: Entra ID desde o início (ADR-011).** Pedidos à TI no doc. 00 §7. |
 | P-05 | *(Dispensada: sem e-mails de autenticação — ADR-011)* Qual SMTP interno usar (host, porta, TLS, autenticação)? Remetente permitido? SPF/DKIM configurados para ele? | TI | Fase 3 | |

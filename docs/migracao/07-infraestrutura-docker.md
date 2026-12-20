@@ -105,7 +105,7 @@ sudo firewall-cmd --reload
 
 ### 2.5 DNS e certificado
 
-- Pedir à TI um nome interno, ex.: `forcaagil.previ.com.br` (pendência P-02).
+- O endereço oficial **já existe**: `forca-agil.previ.com.br` (hoje aponta para o Firebase Hosting). Pedir à TI um nome de homologação interno (ex.: `forca-agil-hml.previ.com.br`) e, só na troca, o reapontamento do oficial — ver doc. 00 §8.
 - Pedir certificado TLS emitido pela CA interna (ou pública, se o nome for público). Colocar em `/opt/forcaagil/certs/fullchain.pem` e `privkey.pem` (permissão 600, dono `forcaagil`).
 - Em dev, gerar autoassinado: `openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout privkey.pem -out fullchain.pem -subj "/CN=localhost"`.
 
@@ -148,7 +148,7 @@ COMPOSE_PROJECT_NAME=forcaagil
 TAG_IMAGEM=local                   # tag das imagens web/api (ex.: git SHA em homolog/prod)
 
 # ===== Site =====
-DOMINIO=localhost                  # ex.: forcaagil.previ.com.br
+DOMINIO=localhost                  # ex.: forca-agil-hml.previ.com.br (homologação) / forca-agil.previ.com.br (produção)
 URL_PUBLICA=https://localhost      # usada nos links dos e-mails
 CAMINHO_CERTS=./certs-dev          # em prod: /opt/forcaagil/certs
 
