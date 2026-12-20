@@ -172,6 +172,12 @@
       "sobre": "Hermético. O roteiro-base do Episódio III (1 atividade com texto + 6 só com título) saía com um vão grande na página 1 e as 6 empurradas juntas para a página 2: o break-after:avoid do horário (último filho do cartão) vazava para o espaço entre cartões. Confere no estilo calculado de impressão que nenhum cartão segura a quebra para o próximo e que o título continua preso ao horário, no Roteiro completo e no Passo a passo; e que esse roteiro sai numa folha A4."
     },
     {
+      "arquivo": ".github/scripts/teste-roteiro-todos-os-dias.js",
+      "nome": "Roteiro: imprimir todos os dias num documento só (desktop e celular)",
+      "duracao": 20,
+      "sobre": "Hermético. A impressão do roteiro era só de um dia por vez. A linha \"Todos os dias\" ao lado das abas (roteiro-base e da turma) escolhe o formato (Agenda resumida, Agenda + Objetivos, Roteiro completo, Passo a passo) e abre uma janela só, montada pelas mesmas funções da impressão de um dia. Confere: com 2 dias a linha aparece com os 4 formatos; em cada formato os 2 dias estão no documento, o 2º começa em página nova e o PDF A4 tem uma folha por dia; com 1 dia a linha some; sem rolagem lateral; sem erro de JS."
+    },
+    {
       "arquivo": ".github/scripts/teste-roteiro-colar-tabela.js",
       "nome": "Tabela colada no roteiro vira tabela de verdade (desktop e iPhone)",
       "duracao": 15,

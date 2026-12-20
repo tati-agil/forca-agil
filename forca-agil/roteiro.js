@@ -1467,6 +1467,9 @@
          site (carregadas do Google Fonts, mesma família do index.html)
          dão identidade visual de verdade ao PDF exportado. */
   function abrirJanelaImpressao(tituloDoc, estiloExtra, corpoHtml) {
+    /* "Imprimir todos os dias" (imprimirTodosOsDias): cada impressão de um dia monta o corpo de sempre e, em vez de abrir
+       janela, entrega aqui — depois os dias viram um documento só. */
+    if (_coletorImpressao) { _coletorImpressao.push({ titulo: tituloDoc, estilo: estiloExtra, corpo: corpoHtml }); return null; }
     /* Paleta e tipografia copiadas de :root em styles.css — reproduzidas
        aqui como valores fixos (não var(--...) do site) porque este
        documento não carrega styles.css nenhum. O documento assume o
@@ -1592,6 +1595,57 @@
       win.document.body.classList.toggle('rp-eco', ecoToggle.checked);
     });
     return win;
+  }
+
+  /* "IMPRIMIR TODOS OS DIAS" (pedido da dona, 20/12/2026): o roteiro inteiro num documento só, cada dia começando em
+     página nova. Não há um quinto formato: cada dia é montado pela MESMA função da impressão de um dia (Agenda resumida,
+     Agenda + Objetivos, Roteiro completo ou Passo a passo) — abrirJanelaImpressao só recolhe os corpos e, no fim, abre uma
+     janela com todos. O "Resultado esperado da turma" (Agenda resumida da turma) sai uma vez, no primeiro dia. */
+  var _coletorImpressao = null;
+  var FORMATOS_IMPRESSAO = [
+    { id: 'agenda', rotulo: 'Agenda resumida' },
+    { id: 'objetivos', rotulo: 'Agenda + Objetivos' },
+    { id: 'completo', rotulo: 'Roteiro completo' },
+    { id: 'passo', rotulo: 'Passo a passo' }
+  ];
+  function imprimirTodosOsDias(formato, tituloContexto, itens) {
+    var fn = { agenda: imprimirRoteiroDia, objetivos: imprimirRoteiroAgendaObjetivos, completo: imprimirRoteiroCompleto, passo: imprimirRoteiroPassoAPasso }[formato];
+    if (!fn || !itens || !itens.length) return null;
+    var partes = [];
+    _coletorImpressao = partes;
+    try {
+      itens.forEach(function (it, i) { fn(tituloContexto, it.dia, it.atividadesTopo, it.todasAtividades, i === 0 ? it.resultadoEsperadoTurma : undefined); });
+    } finally { _coletorImpressao = null; }
+    if (!partes.length) return null;
+    var corpo = partes.map(function (p, i) { return '<section class="rp-dia' + (i ? ' rp-dia-quebra' : '') + '">' + p.corpo + '</section>'; }).join('');
+    return abrirJanelaImpressao(tituloContexto + ' — todos os dias', partes[0].estilo +
+      '.rp-dia-quebra{break-before:page;page-break-before:always;}', corpo);
+  }
+  /* Linha "Todos os dias" ao lado das abas dos dias (roteiro-base e roteiro da turma): escolhe o formato e imprime. Só
+     aparece com mais de um dia — com um, os botões do próprio dia já fazem o mesmo. */
+  function linhaTodosOsDias(tituloContexto, montarItens, qtdDias) {
+    var wrap = document.createElement('div');
+    wrap.className = 'rt-todos-dias';
+    wrap.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px';
+    if (qtdDias < 2) { wrap.hidden = true; return wrap; }
+    var rot = document.createElement('span');
+    rot.style.cssText = 'font-size:.75rem;color:var(--ink-2)';
+    rot.textContent = 'Todos os dias (' + qtdDias + '):';
+    var sel = document.createElement('select');
+    sel.className = 'avp-select';
+    sel.setAttribute('aria-label', 'Formato da impressão de todos os dias');
+    sel.style.cssText = 'padding:5px 8px;font-size:.75rem';
+    FORMATOS_IMPRESSAO.forEach(function (f) { var o = document.createElement('option'); o.value = f.id; o.textContent = f.rotulo; sel.appendChild(o); });
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn--sm';
+    btn.setAttribute('data-rt-todos-dias', '');
+    btn.style.cssText = 'padding:6px 10px;font-size:.72rem';
+    btn.innerHTML = '&#x1F5A8; Imprimir todos os dias';
+    btn.title = 'Abre uma janela de impressão com todos os dias do roteiro no formato escolhido, cada dia começando em página nova — pode salvar como PDF.';
+    btn.addEventListener('click', function () { imprimirTodosOsDias(sel.value, tituloContexto, montarItens()); });
+    wrap.appendChild(rot); wrap.appendChild(sel); wrap.appendChild(btn);
+    return wrap;
   }
 
   function imprimirRoteiroDia(tituloContexto, dia, atividadesTopo, todasAtividades, resultadoEsperadoTurma) {
@@ -3286,6 +3340,12 @@
       });
       tabs.appendChild(addDiaBtn);
       tabsWrap.appendChild(tabs);
+      tabsWrap.appendChild(linhaTodosOsDias('Roteiro-base', function () {
+        return roteiro.dias.map(function (d, i) {
+          var todas = atividadesDoDia(roteiro.atividades, d.key);
+          return { dia: { titulo: 'Dia ' + (i + 1) + (d.titulo ? ' — ' + d.titulo : '') }, atividadesTopo: todas.filter(function (a) { return !a.paiKey; }), todasAtividades: todas };
+        });
+      }, roteiro.dias.length));
       container.appendChild(tabsWrap);
 
       if (!roteiro.dias.length) {
@@ -3621,6 +3681,11 @@
         tabs.appendChild(b);
       });
       tabsWrap.appendChild(tabs);
+      tabsWrap.appendChild(linhaTodosOsDias('Roteiro — ' + (turma.label || ''), function () {
+        return dias.map(function (d) {
+          return { dia: { titulo: 'Dia ' + d.numero + (d.data ? ' (' + d.data.split('-').reverse().join('/') + ')' : '') }, atividadesTopo: d.atividades, todasAtividades: d.todasEfetivas, resultadoEsperadoTurma: turma.resultadoEsperado };
+        });
+      }, dias.length));
       container.appendChild(tabsWrap);
 
       var dia = dias[diaAtivoIdx];
