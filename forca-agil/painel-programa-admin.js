@@ -289,11 +289,17 @@
     var m = $('pnlaCfgMsg'), erros = [];
     var prazo = $('pnlaPrazo').value, ant = $('pnlaAntecedencia').value, limT = $('pnlaLimT').value, limG = $('pnlaLimG').value;
     var int = function (v, a, b) { var n = Number(v); return v !== '' && n % 1 === 0 && n >= a && n <= b ? n : null; };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(prazo)) erros.push('a data-limite');
+    /* PROGRAMA EM CONSTRUÇÃO (21/12/2026, pedido da dona): nenhum campo é obrigatório para salvar — o que está preenchido
+       é conferido; o que está vazio não é gravado (apagar um campo grava a ausência, com auditoria). O Painel já mostra
+       o que falta (pendências do núcleo: prazo, eventos, base) e, sem limite de turmas, só não simula a capacidade. */
+    var faltam = [];
+    if (prazo === '') faltam.push('a data-limite'); else if (!/^\d{4}-\d{2}-\d{2}$/.test(prazo)) erros.push('a data-limite');
     var antN = ant === '' ? 0 : int(ant, 0, 60); if (antN === null) erros.push('a antecedência (0 a 60 dias úteis)');
-    var lt = int(limT, 1, 10), lg = int(limG, 1, 10); if (lt === null || lg === null) erros.push('os limites de turmas simultâneas (1 a 10)');
+    var lt = limT === '' ? null : int(limT, 1, 10), lg = limG === '' ? null : int(limG, 1, 10);
+    if ((limT !== '' && lt === null) || (limG !== '' && lg === null)) erros.push('os limites de turmas simultâneas (1 a 10)');
+    else if (lt === null || lg === null) faltam.push('os limites de turmas simultâneas');
     var evSel = {}; document.querySelectorAll('#pnlaConfig [data-pnla-evento]').forEach(function (c) { if (c.checked && eventos[c.getAttribute('data-pnla-evento')]) evSel[c.getAttribute('data-pnla-evento')] = true; });
-    if (!Object.keys(evSel).length) erros.push('pelo menos um evento do programa');
+    if (!Object.keys(evSel).length) faltam.push('os eventos do programa');
     var facil = {}, invalidos = [];
     String($('pnlaFacil').value || '').split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean).forEach(function (e) { if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) facil[NUC.emailKey(e)] = e; else invalidos.push(e); });
     if (invalidos.length) erros.push('os e-mails de facilitadores (' + invalidos.join(', ') + ')');
@@ -304,7 +310,10 @@
     }
     if (margemV !== '') { margemN = int(margemV, 0, 100000); if (margemN === null) erros.push('a margem (número inteiro, 0 ou mais)'); }
     if (erros.length) { msg(m, 'Confira: ' + erros.join('; ') + '. Nada foi gravado.', true); return; }
-    var novo = { prazo: prazo, eventos: evSel, antecedenciaDiasUteis: antN, limiteParalelo: { tecnicos: lt, gestores: lg }, atualizadoEm: TS(), atualizadoPor: eu() };
+    var novo = { antecedenciaDiasUteis: antN, atualizadoEm: TS(), atualizadoPor: eu() };
+    if (prazo) novo.prazo = prazo;
+    if (Object.keys(evSel).length) novo.eventos = evSel;
+    if (lt !== null || lg !== null) { novo.limiteParalelo = {}; if (lt !== null) novo.limiteParalelo.tecnicos = lt; if (lg !== null) novo.limiteParalelo.gestores = lg; }
     if (Object.keys(facil).length) novo.facilitadores = facil;
     if (atual.formatos) novo.formatos = atual.formatos;   /* sem campo na tela desde 10/12 (o painel usa o formato da turma mais recente); um valor já gravado é preservado */
     if (composicao) novo.composicao = composicao;
@@ -322,7 +331,8 @@
     db().ref().update(upd, function (err) {
       $('pnlaSalvarCfg').disabled = false;
       if (err) { msg(m, 'Não foi possível salvar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
-      configuracao(); setTimeout(function () { msg($('pnlaCfgMsg'), 'Configuração salva (' + mudou + ' alteração' + (mudou > 1 ? 'ões' : '') + ' na auditoria). O painel usa os valores novos no próximo "Atualizar dados".'); }, 50);
+      var resto = faltam.length ? ' Ainda falta preencher, para o Painel calcular tudo: ' + faltam.join(', ') + '.' : '';
+      configuracao(); setTimeout(function () { msg($('pnlaCfgMsg'), 'Configuração salva (' + mudou + ' alteração' + (mudou > 1 ? 'ões' : '') + ' na auditoria). O painel usa os valores novos no próximo "Atualizar dados".' + resto); }, 50);
     });
   }
   function carregarAuditoria() {

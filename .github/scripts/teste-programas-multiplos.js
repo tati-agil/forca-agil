@@ -169,6 +169,15 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('A9 criar programa grava o cadastro (nome, ordem, autoria) e abre a página dele', !!cad && cad.nome === 'Programa Novo 2027' && cad.por === ADM && cad.ordem === 2 &&
     /Programa Novo 2027/.test(await x.page.$eval('#pnlaProgTitulo', (h) => h.textContent)), cad);
   ok('A10 programa novo começa sem eventos marcados', !(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l2) => l2.some((c) => c.checked))));
+  /* programa em construção: salva só o que tem (sem data-limite, limites nem eventos) e diz o que ainda falta */
+  await x.page.fill('#pnlaMargem', '5'); await x.page.click('#pnlaSalvarCfg');
+  await esperarCondicao(x.page, () => /Configuração salva|Confira/.test((document.getElementById('pnlaCfgMsg') || {}).textContent || ''), null, { limite: 10000, descricao: 'configuração parcial salva' }).catch(() => {});
+  const cParcial = await lerNo(x.page, 'programas-dados/programa-novo-2027/config'), msgParcial = await x.page.$eval('#pnlaCfgMsg', (p) => p.textContent);
+  ok('A10b programa em construção: salva sem data-limite, limites e eventos, e avisa o que ainda falta', !!cParcial && cParcial.margem === 5 && !cParcial.prazo && !cParcial.eventos && !cParcial.limiteParalelo &&
+    /Ainda falta preencher.*data-limite.*limites de turmas.*eventos/.test(msgParcial), { cParcial, msgParcial });
+  await x.page.fill('#pnlaLimT', '11'); await x.page.click('#pnlaSalvarCfg');
+  ok('A10c valor preenchido e inválido continua bloqueando (limite 11)', /Confira: os limites de turmas simultâneas/.test(await x.page.$eval('#pnlaCfgMsg', (p) => p.textContent)));
+  await x.page.$eval('#pnlaCfgMsg', (p) => { p.textContent = ''; });
   await x.page.fill('#pnlaPrazo', util(90)); await x.page.fill('#pnlaLimT', '2'); await x.page.fill('#pnlaLimG', '1'); await x.page.fill('#pnlaAntecedencia', '3');
   await x.page.check('#pnlaConfig [data-pnla-evento="evA"]'); await x.page.check('#pnlaConfig [data-pnla-evento="evB"]');
   await x.page.click('#pnlaSalvarCfg');
