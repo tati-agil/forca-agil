@@ -9832,8 +9832,13 @@
 
   /* ── Certificados ────────────────────────────────────────────────────── */
 
+  /* 21/12/2026: initAdmin roda de novo a cada volta ao ADMIN vindo de outra página. Antes, cada volta ligava OUTRA vez
+     os botões e seletores desta aba — "Baixar todos (PDF)" passava a gerar dois zips (três na terceira volta…), e cada
+     cópia com o próprio estado. Agora a aba se liga uma vez só; nas voltas seguintes só recomeça a seleção. */
+  var _certRecomecar = null;
   function initCertificados() {
     if (!window.faCertif) return;
+    if (_certRecomecar) { _certRecomecar(); return; }
 
     var certif     = window.faCertif;
     var selEv      = document.getElementById('certEventoSelect');
@@ -9970,6 +9975,15 @@
       populateEventoSelect();
       populateTurmaSelect('');
     }
+
+    /* nas voltas ao ADMIN: o mesmo recomeço de antes (seletores do zero), sem ligar nada de novo */
+    _certRecomecar = function () {
+      novaSelecao();
+      if (infoEl) infoEl.style.display = 'none';
+      updatePreviaBanner('');
+      if (EVENTOS_LIST.length && TURMAS_LIST.length) initSelects();
+      else loadTurmasList(function () { loadEventosList(initSelects); });
+    };
 
     if (EVENTOS_LIST.length && TURMAS_LIST.length) {
       initSelects();
