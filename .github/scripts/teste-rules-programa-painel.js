@@ -221,6 +221,14 @@ async function main() {
     ['programas-dados/lideranca/nao-participa/' + ik]: null, ['programas-dados/lideranca/nao-participa-detalhe/' + ik]: null,
     ['programas-dados/lideranca/auditoria/aud-m26']: { campo: 'nao-vai-fazer', antes: 'P · Licença', depois: '', motivo: 'Inscrita em "T1" (retirada automática)', em: SERVER, por: ADMIN } }));
   await nega('M27 auditoria do programa só de acréscimo', db(ADMIN).ref('programas-dados/lideranca/auditoria/aud-m26').remove());
+  /* quadro "Programas e eventos" (21/12/2026): grava SÓ <config>/eventos/<evento> + atualizadoEm/Por + auditoria */
+  await pode('M29 admin liga um evento a um programa pelo quadro (só a chave do evento, com auditoria)', db(ADMIN).ref().update({
+    ['programas-dados/lideranca/config/eventos/evT']: true, ['programas-dados/lideranca/config/atualizadoEm']: SERVER, ['programas-dados/lideranca/config/atualizadoPor']: ADMIN,
+    ['programas-dados/lideranca/auditoria/aud-m29']: { campo: 'eventos', antes: '{}', depois: '{"evT":true}', motivo: 'Quadro "Programas e eventos"', em: SERVER, por: ADMIN } }));
+  await pode('M30 admin desliga um evento do principal pelo quadro (apaga a chave)', db(ADMIN).ref().update({ ['programa-config/eventos/evT']: null, ['programa-config/atualizadoEm']: SERVER, ['programa-config/atualizadoPor']: ADMIN }));
+  await nega('M31 ligar evento que não existe recusado', db(ADMIN).ref('programas-dados/lideranca/config/eventos/evNada').set(true));
+  await nega('M32 convidado não liga evento', db(CONV_B).ref('programas-dados/lideranca/config/eventos/evT').set(true));
+  await pode('M33 admin religa o evento no principal', db(ADMIN).ref('programa-config/eventos/evT').set(true));
   await nega('M28 convidado do programa não lê o motivo de ninguém', db(CONV_B).ref('programas-dados/lideranca/nao-participa-detalhe').once('value'));
 
   await env.cleanup();
