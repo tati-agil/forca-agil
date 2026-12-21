@@ -688,10 +688,10 @@ async function admin(browser, ctxOpts) {
   await x.page.waitForTimeout(400);
   ok('D1 incluir convidado grava o registro com a autoria de quem incluiu', await x.page.evaluate(() => { const v = window.__CFG.db['fa-painel-convidados']['nova_previ_com_br']; return !!v && v.addedBy === 'adm@previ.com.br' && v.name === 'NOVA PESSOA'; }), { msg: await texto(x.page, '#pnlaConvMsg'), email: await x.page.inputValue('#pnlaConvEmail').catch(() => '?'), conv: await x.page.evaluate(() => Object.keys(window.__CFG.db['fa-painel-convidados'] || {})) });
   await x.page.waitForSelector('#pnlaSalvarCfg');
-  await x.page.fill('#pnlaPrazo', '');
+  const limTAntes = await x.page.inputValue('#pnlaLimT'); await x.page.fill('#pnlaLimT', '11');
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(200);
-  ok('D2 configuração inválida não grava e diz por quê', /data-limite/.test(await texto(x.page, '#pnlaCfgMsg')) && await x.page.evaluate(() => !(window.__ESCRITAS || []).some((w) => /^programa-config$/.test(w.path))));
-  await x.page.fill('#pnlaPrazo', util(30)); await x.page.fill('#pnlaFacil', 'p0@previ.com.br');
+  ok('D2 configuração inválida não grava e diz por quê', /limites de turmas/.test(await texto(x.page, '#pnlaCfgMsg')) && await x.page.evaluate(() => !(window.__ESCRITAS || []).some((w) => /^programa-config$/.test(w.path))));
+  await x.page.fill('#pnlaLimT', limTAntes); await x.page.fill('#pnlaPrazo', util(30)); await x.page.fill('#pnlaFacil', 'p0@previ.com.br');
   await x.page.click('#pnlaSalvarCfg'); await x.page.waitForTimeout(500);
   ok('D3 configuração válida grava e acrescenta auditoria', await x.page.evaluate(() => { const c = window.__CFG.db['programa-config']; const a = window.__CFG.db['programa-config-auditoria'] || {}; return !!c && !!c.facilitadores && Object.keys(a).length >= 2; }));
   await x.page.waitForSelector('#pnlaCompTotal');

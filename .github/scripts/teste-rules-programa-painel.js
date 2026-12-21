@@ -229,6 +229,9 @@ async function main() {
   await nega('M31 ligar evento que não existe recusado', db(ADMIN).ref('programas-dados/lideranca/config/eventos/evNada').set(true));
   await nega('M32 convidado não liga evento', db(CONV_B).ref('programas-dados/lideranca/config/eventos/evT').set(true));
   await pode('M33 admin religa o evento no principal', db(ADMIN).ref('programa-config/eventos/evT').set(true));
+  await pode('M34a admin cadastra um programa em construção', db(ADMIN).ref('programas/construcao').set(prog('Em construção', ADMIN)));
+  await pode('M34 programa em construção: config só com margem e antecedência (sem prazo, eventos nem limites) é aceita', db(ADMIN).ref('programas-dados/construcao/config').set({ margem: 5, antecedenciaDiasUteis: 0, atualizadoEm: SERVER, atualizadoPor: ADMIN }));
+  await pode('M35 limite de turmas só de técnicos (sem o de gestores) é aceito', db(ADMIN).ref('programas-dados/construcao/config/limiteParalelo').set({ tecnicos: 2 }));
   await nega('M28 convidado do programa não lê o motivo de ninguém', db(CONV_B).ref('programas-dados/lideranca/nao-participa-detalhe').once('value'));
 
   await env.cleanup();
