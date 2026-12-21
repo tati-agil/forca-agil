@@ -45,7 +45,9 @@
       desenharAba(c, lista);
     }, function () { pid = PR.PRINCIPAL; desenharAba(c, [{ id: PR.PRINCIPAL, nome: PR.NOME_PADRAO }]); });
   }
+  var _listaAtual = [];
   function desenharAba(c, lista) {
+    _listaAtual = lista;
     var atual = lista.filter(function (p) { return p.id === pid; })[0] || lista[0];
     c.innerHTML =
       '<section class="pnla-secao pnla-programas" id="pnlaProgramas"><h4>Programa</h4>' +
@@ -56,13 +58,14 @@
           '<button type="button" class="btn" id="pnlaProgRenomear">Renomear</button></div>' +
           '<div class="admin-colab-row"><input id="pnlaProgNovo" type="text" maxlength="120" placeholder="Nome do novo programa" aria-label="Nome do novo programa" />' +
           '<button type="button" class="btn btn--primary" id="pnlaProgCriar">Criar programa</button></div><p id="pnlaProgMsg" class="pnla-msg"></p></div></section>' +
+      '<section class="pnla-secao" id="pnlaQuadro"><h4>Programas e eventos</h4><p class="loading-msg">Carregando…</p></section>' +
       '<p class="admin-empty pnla-intro">O Painel do Programa (menu <b>Painel</b>) mostra cobertura, capacidade e viabilidade da meta. Só o admin geral e os convidados abaixo o veem. Os números são calculados na hora a partir das turmas, inscrições e presenças do site — aqui ficam só os parâmetros e a base oficial.</p>' +
       '<section class="pnla-secao" id="pnlaConvidados"><h4>Convidados</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaConfig"><h4>Configuração do programa</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaCalendario"><h4>Dias sem expediente</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaNaoVao"><h4>Não vão fazer</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaBase"><h4>Base oficial do público-alvo</h4><p class="loading-msg">Carregando…</p></section>';
-    convidados(); configuracao(); calendario(); naoVao(); base();
+    convidados(); configuracao(); calendario(); naoVao(); base(); quadro(lista);
     $('pnlaProgSel').addEventListener('change', function () { pid = this.value; PR.escolher(pid); desenharAba(c, lista); });
     $('pnlaProgRenomear').addEventListener('click', function () {
       var nome = String($('pnlaProgNome').value || '').trim(), m = $('pnlaProgMsg');
@@ -86,6 +89,54 @@
         setTimeout(function () { msg($('pnlaProgMsg'), 'Programa "' + nome + '" criado. Configure os eventos, a data-limite e a base abaixo.'); }, 300);
       });
     });
+  }
+
+  /* QUADRO "PROGRAMAS E EVENTOS" (21/12/2026, pedido da dona: "o que sei o que está ligado com o quê?"): só consulta —
+     todos os eventos nas linhas, todos os programas nas colunas, ✔ onde o evento faz parte do programa; a última coluna
+     diz em quantos programas o evento está (e destaca "nenhum"). Embaixo, de cada programa: convidados, pessoas na base
+     vigente e "não vão fazer". Para mudar uma ligação: escolher o programa no seletor acima e marcar os eventos na
+     Configuração — o botão "Editar" de cada coluna faz essa escolha. Leitura que falha diz que falhou. */
+  function quadro(lista) {
+    var el = $('pnlaQuadro'); if (!el) return;
+    var conta = function (s) { return Object.keys(s.val() || {}).length; };
+    var porPrograma = lista.map(function (p) {
+      var c = function (peca) { return PR.caminho(p.id, peca); };
+      return Promise.all([
+        db().ref(c('config') + '/eventos').once('value').then(function (s) { return s.val() || {}; }),
+        db().ref(c('convidados')).once('value').then(conta),
+        db().ref(c('nao-participa')).once('value').then(conta),
+        db().ref(c('publico-alvo') + '/vigente').once('value').then(function (s) {
+          var v = s.val(); if (!v) return null;
+          return db().ref(c('publico-alvo') + '/versoes/' + v + '/total').once('value').then(function (t) { return t.val(); });
+        })
+      ]).then(function (r) { return { id: p.id, nome: p.nome, eventos: r[0], conv: r[1], nao: r[2], base: r[3] }; });
+    });
+    Promise.all([db().ref('eventos').once('value').then(function (s) { return s.val() || {}; }), Promise.all(porPrograma)]).then(function (r) {
+      var eventos = r[0], progs = r[1];
+      var evs = Object.keys(eventos).sort(function (a, b) { return ((eventos[a].order || 0) - (eventos[b].order || 0)) || String(eventos[a].nome || a).localeCompare(String(eventos[b].nome || b), 'pt'); });
+      var nenhum = 0;
+      var linhas = evs.map(function (k) {
+        var em = progs.filter(function (p) { return !!p.eventos[k]; }).length; if (!em) nenhum++;
+        return '<tr data-quadro-ev="' + esc(k) + '"><td>' + esc(eventos[k].nome || k) + '</td>' + progs.map(function (p) {
+          return '<td class="pnla-quadro-cel">' + (p.eventos[k] ? '<span class="pnla-quadro-sim" aria-label="faz parte">✔</span>' : '<span class="pnla-quadro-nao" aria-label="não faz parte">—</span>') + '</td>'; }).join('') +
+          '<td class="pnla-quadro-em' + (em ? '' : ' pnla-quadro-em--nenhum') + '">' + (em ? (em === 1 ? '1 programa' : em + ' programas') : 'nenhum programa') + '</td></tr>';
+      }).join('');
+      var rodape = function (rot, f) { return '<tr class="pnla-quadro-total"><td>' + rot + '</td>' + progs.map(function (p) { return '<td class="pnla-quadro-cel">' + f(p) + '</td>'; }).join('') + '<td></td></tr>'; };
+      el.innerHTML = '<h4>Programas e eventos</h4><p class="pnla-ajuda">O que está ligado a quê, de uma vez: ✔ = o evento faz parte do programa. ' +
+        (nenhum ? '<b>' + (nenhum === 1 ? '1 evento não está' : nenhum + ' eventos não estão') + ' em nenhum programa</b> (não contam em nenhum Painel e não barram ninguém por "não vai fazer"). ' : '') +
+        'Para mudar, toque em "Editar" no programa e marque os eventos em Configuração do programa.</p>' +
+        '<div class="table-scroll-wrap"><table class="admin-table pnla-quadro" data-pnla="quadro"><thead><tr><th>Evento</th>' +
+        progs.map(function (p) { return '<th class="pnla-quadro-cel"><span class="pnla-quadro-prog">' + esc(p.nome) + '</span>' + (p.id === pid ? '<span class="pnla-quadro-atual">em edição</span>' : '<button type="button" class="pnla-quadro-editar" data-quadro-editar="' + esc(p.id) + '">Editar</button>') + '</th>'; }).join('') +
+        '<th>Em quantos</th></tr></thead><tbody>' + (linhas || '<tr><td colspan="' + (progs.length + 2) + '" class="admin-empty">Nenhum evento cadastrado.</td></tr>') +
+        rodape('Eventos no programa', function (p) { return Object.keys(p.eventos).filter(function (k) { return eventos[k]; }).length; }) +
+        rodape('Convidados', function (p) { return p.conv; }) +
+        rodape('Pessoas na base oficial', function (p) { return p.base == null ? '<span class="pnla-quadro-nao">sem base</span>' : p.base; }) +
+        rodape('Não vão fazer', function (p) { return p.nao; }) +
+        '</tbody></table></div>';
+      el.querySelectorAll('[data-quadro-editar]').forEach(function (b) {
+        b.addEventListener('click', function () { var sel = $('pnlaProgSel'); sel.value = b.getAttribute('data-quadro-editar'); sel.dispatchEvent(new Event('change')); $('pnlaProgramas').scrollIntoView({ block: 'start' }); });
+      });
+    }, function (e) { el.innerHTML = '<h4>Programas e eventos</h4><p class="pnla-msg pnla-msg--erro" role="alert">Não foi possível montar o quadro (' + esc(e && (e.code || e.message)) + ').</p>'; });
   }
 
   /* Sugestões ao digitar no nome ou no e-mail: pessoas com conta no site (fa-users, já lido junto com os convidados),
@@ -252,7 +303,7 @@
     db().ref().update(upd, function (err) {
       $('pnlaSalvarCfg').disabled = false;
       if (err) { msg(m, 'Não foi possível salvar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
-      configuracao(); setTimeout(function () { msg($('pnlaCfgMsg'), 'Configuração salva (' + mudou + ' alteração' + (mudou > 1 ? 'ões' : '') + ' na auditoria). O painel usa os valores novos no próximo "Atualizar dados".'); }, 50);
+      configuracao(); quadro(_listaAtual); setTimeout(function () { msg($('pnlaCfgMsg'), 'Configuração salva (' + mudou + ' alteração' + (mudou > 1 ? 'ões' : '') + ' na auditoria). O painel usa os valores novos no próximo "Atualizar dados".'); }, 50);
     });
   }
   function carregarAuditoria() {

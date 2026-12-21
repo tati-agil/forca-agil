@@ -2708,6 +2708,20 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
 .pnl-topo-titulo { min-width: 0; }
 .pnl-topo h1 { font-family: var(--font-display); font-weight: 400; color: var(--gold); font-size: clamp(1.9rem, 4.2vw, 2.8rem); line-height: 1.05; margin: 4px 0 6px; }
 .pnl-sub { color: var(--ink-2); font-size: var(--arq-fs-texto); margin: 0; }
+/* ADMIN › Painel do Programa: quadro "Programas e eventos" (só consulta) */
+.pnla-quadro .pnla-quadro-cel { text-align: center; white-space: nowrap; }
+.pnla-quadro th.pnla-quadro-cel { vertical-align: bottom; }
+.pnla-quadro-prog { display: block; font-family: var(--font-head); text-transform: none; letter-spacing: .02em; color: var(--ink); font-size: var(--arq-fs-aux); white-space: normal; min-width: 90px; }
+.pnla-quadro-atual { display: block; margin-top: 4px; font-size: .62rem; color: var(--gold); letter-spacing: .08em; }
+.pnla-quadro-editar { margin-top: 4px; background: none; border: 0; padding: 2px 0; font-family: var(--font-mono); font-size: var(--arq-fs-aux); letter-spacing: .06em; text-transform: uppercase; color: var(--cyan); text-decoration: underline; cursor: pointer; }
+.pnla-quadro-sim { color: #7ee2a8; font-weight: 700; }
+.pnla-quadro-nao { color: var(--ink-2); opacity: .7; }
+.pnla-quadro-em { white-space: nowrap; color: var(--ink-2); }
+.pnla-quadro-em--nenhum { color: #f6be7b; font-weight: 600; }
+.pnla-quadro-total td { font-weight: 600; color: var(--ink); border-top: 1px solid var(--line-strong); }
+/* ADMIN › Eventos: etiqueta com os programas de cada evento */
+.ev-programas-selo { flex-shrink: 0; font-family: var(--font-mono); font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: 99px; padding: 3px 9px; max-width: 100%; overflow-wrap: anywhere; }
+.ev-programas-selo--nenhum { color: #f6be7b; border-color: rgba(246, 190, 123, .5); }
 /* seletor de programa (só aparece com mais de um programa visível para a pessoa) */
 .pnl-programa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 4px; font-family: var(--font-head); font-size: var(--arq-fs-aux); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
 .pnl-programa .avp-select { width: auto; max-width: 100%; min-width: 0; text-transform: none; letter-spacing: 0; }
