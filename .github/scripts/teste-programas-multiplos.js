@@ -139,6 +139,17 @@ async function rodada(browser, rotulo, ctxOpts) {
     JSON.stringify(q.lin.evC) === '["—","—","nenhum programa"]' && /1 evento não está em nenhum programa/.test(q.aviso), q);
   ok('Q2 quadro: convidados, base oficial e "não vão fazer" de cada programa',
     !!q && JSON.stringify(q.tot) === JSON.stringify([['Eventos no programa', '1', '1', ''], ['Convidados', '1', '1', ''], ['Pessoas na base oficial', '10', '3', ''], ['Não vão fazer', '1', '1', '']]), q && q.tot);
+  /* os totais levam à lista com os nomes, no programa da coluna */
+  await x.page.click('[data-quadro-ir="lideranca"][data-quadro-secao="pnlaNaoVao"]');
+  await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'), n = document.getElementById('pnlaNaoVao'); return !!s && s.value === 'lideranca' && !!n && !n.querySelector('.loading-msg'); }, null, { limite: 10000, descricao: 'lista de não vão fazer da Liderança' }).catch(() => {});
+  await esperarCondicao(x.page, () => { const n = document.getElementById('pnlaNaoVao'); const t = n && n.getBoundingClientRect().top; return !!n && document.activeElement === n.querySelector('h4') && t >= -5 && t < 200; }, null, { limite: 10000, descricao: 'rolagem (suave) até a lista' }).catch(() => {});
+  const nv = await x.page.evaluate(() => { const n = document.getElementById('pnlaNaoVao'), r = n.getBoundingClientRect(); return { txt: n.textContent, topo: r.top, foco: document.activeElement === n.querySelector('h4') }; });
+  ok('Q5 tocar no total de "não vão fazer" da Liderança escolhe a Liderança e leva à lista com quem é', /marc_lid/.test(nv.txt) && !/marc_pri/.test(nv.txt) && nv.topo >= -5 && nv.topo < 200 && nv.foco, nv);
+  await x.page.click('[data-quadro-ir="principal"][data-quadro-secao="pnlaConvidados"]');
+  await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'), n = document.getElementById('pnlaConvidados'); return !!s && s.value === 'principal' && !!n && !n.querySelector('.loading-msg'); }, null, { limite: 10000, descricao: 'convidados do principal' }).catch(() => {});
+  const cv = await x.page.evaluate(() => document.getElementById('pnlaConvidados').textContent);
+  ok('Q6 tocar no total de convidados do principal mostra os convidados dele (e não os da Liderança)', /conv\.princ@previ\.com\.br/.test(cv) && !/conv\.lid@/.test(cv), cv.slice(0, 200));
+  ok('Q7 total zero ou "sem base" não vira link', await x.page.evaluate(() => [...document.querySelectorAll('[data-quadro-ir]')].every((b) => +b.textContent > 0)));
   await x.page.click('[data-quadro-editar="lideranca"]');
   await esperarCondicao(x.page, () => document.getElementById('pnlaProgSel') && document.getElementById('pnlaProgSel').value === 'lideranca', null, { limite: 10000, descricao: 'Editar leva à Liderança' }).catch(() => {});
   await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
