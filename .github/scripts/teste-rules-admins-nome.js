@@ -31,8 +31,8 @@ async function main() {
     await a.ref('fa-users/' + chave(CADU)).set({ email: CADU, name: 'CADU', area: 'PNSEG' });
   });
   console.log('\n== N. nome ==');
-  await pode('N1 admin de fa-admins atualiza o nome de outro admin', db(ADMIN).ref('fa-admins/' + chave(CADU) + '/name').set('CARLOS EDUARDO'));
-  await pode('N2 super-admin também', db(SUPER).ref('fa-admins/' + chave(CADU) + '/name').set('CARLOS EDUARDO H'));
+  await pode('N1 admin de fa-admins atualiza o nome de outro admin', db(ADMIN).ref('fa-admins/' + chave(CADU) + '/name').set('CARLOS EXEMPLO'));
+  await pode('N2 super-admin também', db(SUPER).ref('fa-admins/' + chave(CADU) + '/name').set('CARLOS EXEMPLO H'));
   console.log('\n== S. lista continua dos super-admins ==');
   await nega('S1 admin comum não inclui administrador', db(ADMIN).ref('fa-admins/' + chave(COMUM)).set({ email: COMUM, name: 'X' }));
   await nega('S2 admin comum não remove administrador', db(ADMIN).ref('fa-admins/' + chave(CADU)).remove());
@@ -48,7 +48,7 @@ async function main() {
   console.log('\n== P. pessoa comum e a edição completa ==');
   await nega('P1 pessoa comum não muda o nome de um admin', db(COMUM).ref('fa-admins/' + chave(CADU) + '/name').set('X'));
   await pode('P2 a edição de cadastro de quem é admin (cadastro + cópia em fa-admins) passa para um admin comum',
-    db(ADMIN).ref().update({ ['fa-users/' + chave(CADU) + '/name']: 'CARLOS EDUARDO', ['fa-users/' + chave(CADU) + '/area']: 'INFOR', ['fa-admins/' + chave(CADU) + '/name']: 'CARLOS EDUARDO' }));
+    db(ADMIN).ref().update({ ['fa-users/' + chave(CADU) + '/name']: 'CARLOS EXEMPLO', ['fa-users/' + chave(CADU) + '/area']: 'INFOR', ['fa-admins/' + chave(CADU) + '/name']: 'CARLOS EXEMPLO' }));
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');
   process.exit(falhas ? 1 : 0);

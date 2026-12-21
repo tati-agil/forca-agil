@@ -383,3 +383,5 @@ ADMIN faz para a chave nova — ali a exceção vai com o autor original, e o ba
 de origem (a chave antiga não é derivável nas regras). Nesse único caminho, um admin que esteja corrigindo um e-mail
 conseguiria gravar outro autor. Mitigação: só admin chega ali, a gravação exige o cadastro novo com `emailCorrigidoDe`
 na mesma operação, e a correção fica registrada no próprio cadastro. Fechar de vez pediria uma fronteira confiável.
+
+- (20/12/2026, achado pelo teste) Sugestão de cadastrados no e-mail (`digitadoNoEmail`, admin.js): com o cursor no meio do "@previ.com.br" já escrito (no celular, onde o dedo toca), se o texto digitado termina com a mesma letra que vem depois do cursor no domínio (ex.: "leonardo.e" com o cursor em "@pre|vi"), o trecho é separado no lugar errado e a busca não acha a pessoa. Raro; o teste usa "leonardo.ex". Correção: preferir o ponto de inserção do cursor (selectionStart) em vez de adivinhar.

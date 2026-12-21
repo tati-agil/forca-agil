@@ -22,11 +22,11 @@ function banco() {
   return {
     'fa-users': {
       [chave(SUPER)]: u('TATIANE', SUPER, 'INFOR'),
-      [chave('leonardo.vaz@previ.com.br')]: u('LEONARDO VAZ DE ARAÚJO', 'leonardo.vaz@previ.com.br', 'GEINF'),
-      [chave('leonilda@previ.com.br')]: u('LEONILDA SOUZA', 'leonilda@previ.com.br', 'GECON'),
-      [chave('caduh@previ.com.br')]: u('CARLOS EDUARDO', 'caduh@previ.com.br', 'DISEG')
+      [chave('leonardo.exemplo@previ.com.br')]: u('LEONARDO EXEMPLO DE ARAÚJO', 'leonardo.exemplo@previ.com.br', 'GEINF'),
+      [chave('leonilda@previ.com.br')]: u('LEONILDA EXEMPLO', 'leonilda@previ.com.br', 'GECON'),
+      [chave('carlos.exemplo@previ.com.br')]: u('CARLOS EXEMPLO', 'carlos.exemplo@previ.com.br', 'DISEG')
     },
-    'fa-admins': { [chave('caduh@previ.com.br')]: { email: 'caduh@previ.com.br', name: 'CARLOS EDUARDO', addedAt: '2026-06-15T15:42:00.000Z' } },
+    'fa-admins': { [chave('carlos.exemplo@previ.com.br')]: { email: 'carlos.exemplo@previ.com.br', name: 'CARLOS EXEMPLO', addedAt: '2026-06-15T15:42:00.000Z' } },
     'fa-diretores': {}, 'fa-facilitadores': {}, 'fa-gerentes': {}, 'fa-users-log': {}, 'fa-progress': {}, 'fa-reset-signal': {}, 'fa-espera': {},
     eventos: {}, turmas: {}, 'turmas-interesse': {}, 'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {},
     'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {}, avaliacoes: {}, pedidos: {}, holocron: {}
@@ -64,7 +64,7 @@ function banco() {
       await esperarCondicao(page, () => /LEONARDO/.test((document.getElementById('adminSugestoes') || {}).textContent || ''), null, { limite: 5000, descricao: 'as sugestões' });
       let s = await itens(page);
       anota(nome + ': "leon" sugere as duas pessoas que combinam, com e-mail e área',
-        s.visivel && s.li.length === 2 && s.li.every((x) => x.escolhe) && /leonardo\.vaz@previ\.com\.br · GEINF/.test(s.li[0].t), JSON.stringify(s));
+        s.visivel && s.li.length === 2 && s.li.every((x) => x.escolhe) && /leonardo\.exemplo@previ\.com\.br · GEINF/.test(s.li[0].t), JSON.stringify(s));
 
       await page.fill('#adminName', 'araujo');
       s = await itens(page);
@@ -76,13 +76,13 @@ function banco() {
 
       await page.fill('#adminName', '');
       await page.click('#adminEmail'); /* o foco escreve "@previ.com.br" com o cursor no começo, como no uso real */
-      await page.keyboard.type('leonardo.v');
+      await page.keyboard.type('leonardo.ex');
       s = await itens(page);
       anota(nome + ': digitar no e-mail também sugere', s.li.length === 1 && /LEONARDO/.test(s.li[0].t), JSON.stringify(s));
 
       await page.locator('#adminSugestoes li[tabindex]').first().click();
       const v = await page.evaluate(() => ({ n: document.getElementById('adminName').value, e: document.getElementById('adminEmail').value, aberta: document.getElementById('adminSugestoes').style.display !== 'none' }));
-      anota(nome + ': escolher preenche nome e e-mail e fecha a lista', v.n === 'LEONARDO VAZ DE ARAÚJO' && v.e === 'leonardo.vaz@previ.com.br' && !v.aberta, JSON.stringify(v));
+      anota(nome + ': escolher preenche nome e e-mail e fecha a lista', v.n === 'LEONARDO EXEMPLO DE ARAÚJO' && v.e === 'leonardo.exemplo@previ.com.br' && !v.aberta, JSON.stringify(v));
 
       await page.fill('#adminName', 'fulana sem cadastro');
       s = await itens(page);
