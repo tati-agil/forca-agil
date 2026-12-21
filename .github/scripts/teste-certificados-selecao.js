@@ -239,6 +239,33 @@ const nomesDe = (l) => l.map(NOME);
       anota('8 @' + F + ': sem gravação, sem erro de JS, sem rolagem lateral', !t8.escritas && !erros.length && !t8.largura, JSON.stringify({ erros, l: t8.largura }));
       await ctx.close();
     }
+    /* 9. (21/12/2026) sair do ADMIN e voltar (duas vezes) não duplica o lote: "Baixar todos (PDF)" continua gerando UM zip.
+          Antes, cada volta ligava o botão de novo e saíam dois (três, …) zips iguais por turma. */
+    {
+      const { ctx, page, erros } = await abrir(browser, vp, mob);
+      for (let i = 0; i < 2; i++) {
+        await page.evaluate(() => { location.hash = '#home'; }); await page.waitForTimeout(300);
+        await page.evaluate(() => { location.hash = '#admin'; });
+        await esperarCondicao(page, () => !!document.querySelector('#adminContent:not([hidden]) .admin-tab-btn[data-panel="adminPanelCert"]'), null, { limite: 15000, descricao: 'painel do ADMIN de novo' });
+      }
+      await page.click('.admin-tab-btn[data-panel="adminPanelCert"]');
+      await esperarCondicao(page, () => document.querySelectorAll('#certEventoSelect option').length > 2, null, { descricao: 'eventos no seletor (de novo)' });
+      {
+        const volta = await tela(page);
+        anota('9 @' + F + ': voltar ao ADMIN recomeça a seleção (sem turma, sem lista, sem lote)', volta.turma === '' && !volta.listaVisivel && !volta.lote, JSON.stringify(volta));
+      }
+      await page.selectOption('#certEventoSelect', 'ev1'); await page.selectOption('#certTurmaSelect', 'tA');
+      await esperarCondicao(page, () => document.querySelectorAll('#certParticipantesList .cert-p-name').length === 2, null, { descricao: 'lista da A' });
+      await page.evaluate(() => { window.__desenhos = []; });
+      let n = 0; page.on('download', () => { n++; });
+      await page.locator('#certBaixarTodosPDF').evaluate((el) => el.click());
+      await esperarCondicao(page, () => /Baixar todos \(PDF/.test(document.getElementById('certBaixarTodosPDF').textContent) && !document.getElementById('certBaixarTodosPDF').disabled, null, { limite: 30000, descricao: 'fim do lote' });
+      await page.waitForTimeout(2500);
+      const desenhos = await page.evaluate(() => window.__desenhos.length);
+      anota('9 @' + F + ': depois de sair e voltar ao ADMIN duas vezes, um clique gera UM zip (2 certificados desenhados, não 6)', n === 1 && desenhos === 2, JSON.stringify({ zips: n, desenhos }));
+      anota('9 @' + F + ': sem erro de JS', !erros.length, JSON.stringify(erros));
+      await ctx.close();
+    }
     /* 7. troca de conta com a prévia aberta e a autorização da gerente lenta */
     {
       const { ctx, page, erros } = await abrir(browser, vp, mob, { delays: { ['fa-admins/' + chave(GER)]: 4000 } });
