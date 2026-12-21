@@ -15,6 +15,12 @@
 (function () {
   'use strict';
   var NUC = window.faProgramaCobertura;
+  /* VÁRIOS PROGRAMAS (20/12/2026): tudo aqui vale para o programa escolhido no topo da aba (lembrado neste navegador,
+     o mesmo do Painel). O programa principal continua nos nós de sempre; os outros, em programas-dados/<id> — quem sabe
+     disso é programas.js. Os dias sem expediente valem para todos os programas. */
+  var PR = window.faProgramas;
+  var pid = PR.escolhido();
+  function cam(p) { return PR.caminho(pid, p); }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sessao() { return window.faAuth && window.faAuth.getSession(); }
@@ -29,11 +35,27 @@
     if (motivo) r.motivo = String(motivo).slice(0, 500);
     return r;
   }
-  function chaveAud() { return db().ref('programa-config-auditoria').push().key; }
+  function chaveAud() { return db().ref(cam('auditoria')).push().key; }
 
   function init() {
     var c = $('adminPainelPrograma'); if (!c) return;
+    c.innerHTML = '<p class="loading-msg">Carregando os programas…</p>';
+    PR.listar().then(function (lista) {
+      if (!lista.some(function (p) { return p.id === pid; })) pid = PR.PRINCIPAL;
+      desenharAba(c, lista);
+    }, function () { pid = PR.PRINCIPAL; desenharAba(c, [{ id: PR.PRINCIPAL, nome: PR.NOME_PADRAO }]); });
+  }
+  function desenharAba(c, lista) {
+    var atual = lista.filter(function (p) { return p.id === pid; })[0] || lista[0];
     c.innerHTML =
+      '<section class="pnla-secao pnla-programas" id="pnlaProgramas"><h4>Programa</h4>' +
+        '<div class="admin-colab-row"><label class="pnla-campo"><span>Programa em edição</span><select id="pnlaProgSel" class="avp-select">' +
+          lista.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === pid ? ' selected' : '') + '>' + esc(p.nome) + '</option>'; }).join('') + '</select></label></div>' +
+        '<p class="pnla-ajuda">Tudo abaixo — convidados, configuração (eventos, prazo, capacidade), base oficial, "não vão fazer" e auditoria — vale só para o programa escolhido. Os dias sem expediente valem para todos. Um mesmo evento pode estar em mais de um programa.</p>' +
+        '<div class="admin-colab-form"><div class="admin-colab-row"><input id="pnlaProgNome" type="text" maxlength="120" placeholder="Nome" aria-label="Nome do programa" value="' + esc(atual.nome) + '" />' +
+          '<button type="button" class="btn" id="pnlaProgRenomear">Renomear</button></div>' +
+          '<div class="admin-colab-row"><input id="pnlaProgNovo" type="text" maxlength="120" placeholder="Nome do novo programa" aria-label="Nome do novo programa" />' +
+          '<button type="button" class="btn btn--primary" id="pnlaProgCriar">Criar programa</button></div><p id="pnlaProgMsg" class="pnla-msg"></p></div></section>' +
       '<p class="admin-empty pnla-intro">O Painel do Programa (menu <b>Painel</b>) mostra cobertura, capacidade e viabilidade da meta. Só o admin geral e os convidados abaixo o veem. Os números são calculados na hora a partir das turmas, inscrições e presenças do site — aqui ficam só os parâmetros e a base oficial.</p>' +
       '<section class="pnla-secao" id="pnlaConvidados"><h4>Convidados</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaConfig"><h4>Configuração do programa</h4><p class="loading-msg">Carregando…</p></section>' +
@@ -41,6 +63,29 @@
       '<section class="pnla-secao" id="pnlaNaoVao"><h4>Não vão fazer</h4><p class="loading-msg">Carregando…</p></section>' +
       '<section class="pnla-secao" id="pnlaBase"><h4>Base oficial do público-alvo</h4><p class="loading-msg">Carregando…</p></section>';
     convidados(); configuracao(); calendario(); naoVao(); base();
+    $('pnlaProgSel').addEventListener('change', function () { pid = this.value; PR.escolher(pid); desenharAba(c, lista); });
+    $('pnlaProgRenomear').addEventListener('click', function () {
+      var nome = String($('pnlaProgNome').value || '').trim(), m = $('pnlaProgMsg');
+      if (!nome) { msg(m, 'Escreva o nome.', true); return; }
+      if (nome === atual.nome) { msg(m, 'O nome não mudou.'); return; }
+      var upd = {}; upd['programas/' + pid] = { nome: nome.slice(0, 120), ordem: atual.ordem || 0, em: TS(), por: eu() };
+      upd[cam('auditoria') + '/' + chaveAud()] = auditoria('programa-nome', atual.nome, nome);
+      db().ref().update(upd, function (err) { if (err) { msg(m, 'Não foi possível renomear (' + (err.code || err.message) + '). Nada foi gravado.', true); return; } init(); });
+    });
+    $('pnlaProgCriar').addEventListener('click', function () {
+      var nome = String($('pnlaProgNovo').value || '').trim(), m = $('pnlaProgMsg'), btn = this;
+      if (!nome) { msg(m, 'Escreva o nome do novo programa.', true); return; }
+      if (lista.some(function (p) { return p.nome.toLowerCase() === nome.toLowerCase(); })) { msg(m, 'Já existe um programa com esse nome.', true); return; }
+      var ja = {}; lista.forEach(function (p) { ja[p.id] = true; });
+      var id = PR.idParaNome(nome, ja);
+      btn.disabled = true;
+      db().ref('programas/' + id).set({ nome: nome.slice(0, 120), ordem: lista.length, em: TS(), por: eu() }, function (err) {
+        btn.disabled = false;
+        if (err) { msg(m, 'Não foi possível criar (' + (err.code || err.message) + '). Nada foi gravado.', true); return; }
+        pid = id; PR.escolher(id); init();
+        setTimeout(function () { msg($('pnlaProgMsg'), 'Programa "' + nome + '" criado. Configure os eventos, a data-limite e a base abaixo.'); }, 300);
+      });
+    });
   }
 
   /* Sugestões ao digitar no nome ou no e-mail: pessoas com conta no site (fa-users, já lido junto com os convidados),
@@ -81,7 +126,7 @@
   /* ---------- 1. convidados ---------- */
   function convidados() {
     var el = $('pnlaConvidados');
-    Promise.all([db().ref('fa-painel-convidados').once('value'), db().ref('fa-users').once('value')]).then(function (s) {
+    Promise.all([db().ref(cam('convidados')).once('value'), db().ref('fa-users').once('value')]).then(function (s) {
       var lista = s[0].val() || {}, users = s[1].val() || {};
       var ks = Object.keys(lista).sort(function (a, b) { return String(lista[a].name || '').localeCompare(String(lista[b].name || ''), 'pt'); });
       var h = '<h4>Convidados <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Convidado só consulta o painel: não vê o ADMIN e não grava nada. Precisa de conta no site com e-mail @previ.com.br. Como o cálculo acontece no navegador, ele recebe os dados de inscrição e presença necessários — inclua só pessoas de confiança.</p>';
@@ -102,7 +147,7 @@
         if (!/^[^\s@]+@previ\.com\.br$/.test(email)) { msg(m, 'Use um e-mail @previ.com.br.', true); return; }
         var k = NUC.emailKey(email);
         if (lista[k]) { msg(m, 'Essa pessoa já é convidada.', true); return; }
-        db().ref('fa-painel-convidados/' + k).set({ email: email, name: nome, addedAt: new Date().toISOString(), addedBy: eu() }, function (err) {
+        db().ref(cam('convidados') + '/' + k).set({ email: email, name: nome, addedAt: new Date().toISOString(), addedBy: eu() }, function (err) {
           if (err) { msg(m, 'Não foi possível incluir (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
           convidados(); setTimeout(function () { msg($('pnlaConvMsg'), nome + ' incluído(a). Ele(a) passa a ver o menu Painel no próximo acesso.'); }, 50);
         });
@@ -113,7 +158,7 @@
           td.innerHTML = '<span class="pnla-confirma">Remover o acesso ao painel?</span> <button type="button" class="admin-del-btn" data-sim>Confirmar remoção</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button>';
           td.querySelector('[data-nao]').addEventListener('click', convidados);
           td.querySelector('[data-sim]').addEventListener('click', function () {
-            db().ref('fa-painel-convidados/' + k).remove(function (err) {
+            db().ref(cam('convidados') + '/' + k).remove(function (err) {
               if (err) { td.innerHTML = '<span class="pnla-msg pnla-msg--erro" role="alert">Não foi possível remover (' + esc(err.code || err.message) + ').</span>'; return; }
               convidados();
             });
@@ -126,9 +171,9 @@
   /* ---------- 2. configuração ---------- */
   function configuracao() {
     var el = $('pnlaConfig');
-    Promise.all([db().ref('programa-config').once('value'), db().ref('eventos').once('value'), db().ref('programa-publico-alvo/vigente').once('value')]).then(function (s) {
+    Promise.all([db().ref(cam('config')).once('value'), db().ref('eventos').once('value'), db().ref(cam('publico-alvo') + '/vigente').once('value')]).then(function (s) {
       var cfg = s[0].val() || {}, eventos = s[1].val() || {}, vigente = s[2].val();
-      return (vigente ? db().ref('programa-publico-alvo/versoes/' + vigente + '/total').once('value').then(function (t) { return t.val(); }, function () { return null; }) : Promise.resolve(null)).then(function (totalBase) { desenharConfig(el, cfg, eventos, totalBase); });
+      return (vigente ? db().ref(cam('publico-alvo') + '/versoes/' + vigente + '/total').once('value').then(function (t) { return t.val(); }, function () { return null; }) : Promise.resolve(null)).then(function (totalBase) { desenharConfig(el, cfg, eventos, totalBase); });
     }, function (e) { el.innerHTML = '<h4>Configuração do programa</h4><p class="pnla-msg pnla-msg--erro" role="alert">Não foi possível carregar a configuração (' + esc(e && (e.code || e.message)) + ').</p>'; });
   }
   function desenharConfig(el, cfg, eventos, totalBase) {
@@ -196,12 +241,13 @@
     if (margemN !== null) novo.margem = margemN;
     if (atual.ocupacaoEsperada != null) novo.ocupacaoEsperada = atual.ocupacaoEsperada;   /* idem: sem campo, preservado */
     if (atual.facilitacao) novo.facilitacao = atual.facilitacao;   /* sem campo na tela desde 10/12; um valor já gravado é preservado */
-    var motivo = $('pnlaMotivo').value, upd = { 'programa-config': novo }, mudou = 0;
+    var motivo = $('pnlaMotivo').value, upd = {}, mudou = 0;
     ['prazo', 'eventos', 'facilitadores', 'antecedenciaDiasUteis', 'limiteParalelo', 'formatos', 'composicao', 'margem', 'ocupacaoEsperada', 'facilitacao'].forEach(function (k) {
       var a = JSON.stringify(atual[k] == null ? null : atual[k]), b = JSON.stringify(novo[k] == null ? null : novo[k]);
-      if (a !== b) { mudou++; upd['programa-config-auditoria/' + chaveAud()] = auditoria(k, a === 'null' ? '' : a, b === 'null' ? '' : b, motivo); }
+      if (a !== b) { mudou++; upd[cam('auditoria') + '/' + chaveAud()] = auditoria(k, a === 'null' ? '' : a, b === 'null' ? '' : b, motivo); }
     });
     if (!mudou) { msg(m, 'Nenhuma alteração para salvar.'); return; }
+    upd[cam('config')] = novo;
     $('pnlaSalvarCfg').disabled = true;
     db().ref().update(upd, function (err) {
       $('pnlaSalvarCfg').disabled = false;
@@ -211,7 +257,7 @@
   }
   function carregarAuditoria() {
     var el = $('pnlaAud');
-    db().ref('programa-config-auditoria').once('value').then(function (s) {
+    db().ref(cam('auditoria')).once('value').then(function (s) {
       var v = s.val() || {}, ks = Object.keys(v).sort(function (a, b) { return (v[b].em || 0) - (v[a].em || 0); });
       el.innerHTML = ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Antes</th><th>Depois</th><th>Motivo</th></tr></thead><tbody>' + ks.map(function (k) { var x = v[k];
         return '<tr><td>' + quando(x.em) + '</td><td>' + esc(x.por) + '</td><td>' + esc(x.campo) + '</td><td class="pnla-valor">' + esc(x.antes) + '</td><td class="pnla-valor">' + esc(x.depois) + '</td><td>' + esc(x.motivo || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Nenhuma alteração registrada.</p>';
@@ -223,7 +269,7 @@
     var el = $('pnlaCalendario');
     db().ref('programa-calendario').once('value').then(function (s) {
       var v = s.val() || {}, ks = Object.keys(v).sort();
-      var h = '<h4>Dias sem expediente <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Sábados e domingos já não contam. Cadastre aqui feriados nacionais, estaduais e municipais e os dias sem expediente da PREVI. Ponto facultativo só entra se não houver expediente. Nenhuma turma extra é simulada nesses dias.</p>';
+      var h = '<h4>Dias sem expediente <span class="admin-badge">' + ks.length + '</span></h4><p class="pnla-ajuda">Sábados e domingos já não contam. Cadastre aqui feriados nacionais, estaduais e municipais e os dias sem expediente da PREVI. Ponto facultativo só entra se não houver expediente. Nenhuma turma extra é simulada nesses dias. O calendário vale para todos os programas.</p>';
       h += ks.length ? '<div class="table-scroll-wrap"><table class="admin-table"><thead><tr><th>Data</th><th>Motivo</th><th>Cadastrado por</th><th></th></tr></thead><tbody>' + ks.map(function (k) {
         return '<tr><td>' + brAno(k) + '</td><td>' + esc(v[k].motivo) + '</td><td>' + esc(v[k].por || '') + '</td><td class="pnla-acoes"><button type="button" class="admin-del-btn" data-dia-rem="' + esc(k) + '">Remover</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="admin-empty">Nenhum dia cadastrado.</p>';
       h += '<div class="admin-colab-form"><div class="admin-colab-row"><input id="pnlaDia" type="date" aria-label="Data sem expediente" /><input id="pnlaDiaMotivo" type="text" maxlength="200" placeholder="Motivo (ex.: Dia da Consciência Negra)" aria-label="Motivo" /><button type="button" class="btn btn--primary" id="pnlaDiaAdd">Cadastrar dia</button></div><p id="pnlaDiaMsg" class="pnla-msg"></p></div>';
@@ -234,7 +280,7 @@
         var w = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)).getDay();
         if (w === 0 || w === 6) { msg(m, 'Essa data cai no fim de semana, que já não conta. Nada foi gravado.', true); return; }
         if (v[d]) { msg(m, 'Esse dia já está cadastrado.', true); return; }
-        var upd = {}; upd['programa-calendario/' + d] = { motivo: mo.slice(0, 200), em: TS(), por: eu() }; upd['programa-config-auditoria/' + chaveAud()] = auditoria('calendario', '', d + ' ' + mo);
+        var upd = {}; upd['programa-calendario/' + d] = { motivo: mo.slice(0, 200), em: TS(), por: eu() }; upd[cam('auditoria') + '/' + chaveAud()] = auditoria('calendario', '', d + ' ' + mo);
         db().ref().update(upd, function (err) {
           if (err) { msg(m, 'Não foi possível cadastrar (' + (err.code || err.message) + '). Nada foi gravado.', true); return; }
           calendario(); setTimeout(function () { msg($('pnlaDiaMsg'), brAno(d) + ' cadastrado.'); }, 50);
@@ -246,7 +292,7 @@
           td.innerHTML = '<span class="pnla-confirma">Retirar este dia?</span> <button type="button" class="admin-del-btn" data-sim>Confirmar</button> <button type="button" class="btn btn--sm" data-nao>Cancelar</button>';
           td.querySelector('[data-nao]').addEventListener('click', calendario);
           td.querySelector('[data-sim]').addEventListener('click', function () {
-            var upd = {}; upd['programa-calendario/' + d] = null; upd['programa-config-auditoria/' + chaveAud()] = auditoria('calendario', d + ' ' + (v[d].motivo || ''), '');
+            var upd = {}; upd['programa-calendario/' + d] = null; upd[cam('auditoria') + '/' + chaveAud()] = auditoria('calendario', d + ' ' + (v[d].motivo || ''), '');
             db().ref().update(upd, function (err) { if (err) { td.innerHTML = '<span class="pnla-msg pnla-msg--erro" role="alert">Não foi possível retirar (' + esc(err.code || err.message) + ').</span>'; return; } calendario(); });
           });
         });
@@ -260,12 +306,12 @@
   function naoVao() {
     var el = $('pnlaNaoVao'); if (!el) return;
     var um = function (p) { return db().ref(p).once('value').then(function (s) { return s.val(); }); };
-    Promise.all([um('programa-nao-participa'), um('programa-nao-participa-detalhe'), um('programa-config/prazo'),
-      um('programa-publico-alvo/vigente').then(function (v) { return v ? um('programa-publico-alvo/versoes/' + v + '/pessoas') : null; }),
+    Promise.all([um(cam('nao-participa')), um(cam('nao-participa-detalhe')), um(cam('config') + '/prazo'),
+      um(cam('publico-alvo') + '/vigente').then(function (v) { return v ? um(cam('publico-alvo') + '/versoes/' + v + '/pessoas') : null; }),
       /* 02/12 (decisão da dona): quem está indicado e JÁ tem inscrição confirmada numa turma ganha um alerta — a leitura das
          turmas é só para o alerta; se falhar, a lista aparece igual, sem ele */
       um('turmas-interesse').catch(function () { return null; }), um('turmas').catch(function () { return null; }),
-      um('programa-config-auditoria').catch(function () { return null; })]).then(function (x) {
+      um(cam('auditoria')).catch(function () { return null; })]).then(function (x) {
       var marc = x[0] || {}, det = x[1] || {}, prazo = x[2] || '', pessoas = x[3] || {}, ti = x[4] || {}, turmasDb = x[5] || {}, aud = x[6];
       var hojeISO = new Date().toISOString().slice(0, 10);
       var inscricoesDe = function (k) {
@@ -321,8 +367,8 @@
           if (!k) { msg(m, 'Escolha a pessoa na lista que aparece ao digitar.', true); return; }
           if (!MOTIVOS[mot]) { msg(m, 'Escolha o motivo.', true); return; }
           var d = { motivo: mot, em: TS(), por: eu() }; if (volta) d.volta = volta;
-          var upd = {}; upd['programa-nao-participa/' + k] = true; upd['programa-nao-participa-detalhe/' + k] = d;
-          upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', '', nome(k) + ' · ' + MOTIVOS[mot] + (volta ? ' · volta em ' + brAno(volta) : ''));
+          var upd = {}; upd[cam('nao-participa') + '/' + k] = true; upd[cam('nao-participa-detalhe') + '/' + k] = d;
+          upd[cam('auditoria') + '/' + chaveAud()] = auditoria('nao-vai-fazer', '', nome(k) + ' · ' + MOTIVOS[mot] + (volta ? ' · volta em ' + brAno(volta) : ''));
           btn.disabled = true;
           db().ref().update(upd, function (err) {
             btn.disabled = false;
@@ -346,8 +392,8 @@
             if (!MOTIVOS[mot]) { msg(m, 'Escolha o motivo.', true); return; }
             if (mot === d.motivo && (volta || '') === (d.volta || '')) { msg(m, 'Nada mudou.', true); return; }
             var nd = { motivo: mot, em: TS(), por: eu() }; if (volta) nd.volta = volta;
-            var upd = {}; upd['programa-nao-participa-detalhe/' + k] = nd;
-            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', rotulo(k, d), rotulo(k, nd), 'Motivo alterado');
+            var upd = {}; upd[cam('nao-participa-detalhe') + '/' + k] = nd;
+            upd[cam('auditoria') + '/' + chaveAud()] = auditoria('nao-vai-fazer', rotulo(k, d), rotulo(k, nd), 'Motivo alterado');
             db().ref().update(upd, function (err) {
               if (err) { msg(m, 'Não foi possível salvar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
               naoVao(); setTimeout(function () { msg($('pnlaNvMsg'), nome(k) + ': motivo alterado. O painel considera no próximo "Atualizar dados".'); }, 50);
@@ -368,8 +414,8 @@
           td.querySelector('[data-sim]').addEventListener('click', function () {
             var mot = sel.value === 'Outro' ? (txt.value || '').trim() : sel.value;
             if (!mot) { msg(td.querySelector('[data-nv-saida-msg]'), sel.value === 'Outro' ? 'Escreva o motivo.' : 'Escolha o motivo da saída.', true); return; }
-            var upd = {}; upd['programa-nao-participa/' + k] = null; upd['programa-nao-participa-detalhe/' + k] = null;
-            upd['programa-config-auditoria/' + chaveAud()] = auditoria('nao-vai-fazer', nome(k) + ' · ' + (MOTIVOS[d.motivo] || ''), '', mot);
+            var upd = {}; upd[cam('nao-participa') + '/' + k] = null; upd[cam('nao-participa-detalhe') + '/' + k] = null;
+            upd[cam('auditoria') + '/' + chaveAud()] = auditoria('nao-vai-fazer', nome(k) + ' · ' + (MOTIVOS[d.motivo] || ''), '', mot);
             db().ref().update(upd, function (err) { if (err) { td.innerHTML = '<span class="pnla-msg pnla-msg--erro" role="alert">Não foi possível retirar (' + esc(err.code || err.message) + ').</span>'; return; } naoVao(); });
           });
         });
@@ -401,7 +447,7 @@
   }
   function base() {
     var el = $('pnlaBase');
-    db().ref('programa-publico-alvo').once('value').then(function (s) {
+    db().ref(cam('publico-alvo')).once('value').then(function (s) {
       var v = s.val() || {}, vig = v.vigente, ver = vig && (v.versoes || {})[vig];
       /* O arquivo de origem em destaque e a base vigente para baixar: a dúvida "qual planilha o site está lendo?" se
          resolve baixando exatamente o que ele usa; para corrigir, edita-se esse arquivo e importa-se de novo. */
@@ -494,7 +540,7 @@
         if (!linhas.length) { msg(m, 'A planilha não tem linhas de dados.', true); return; }
         msg(m, 'Conferindo com os cadastros do site…');
         var op = db().ref('fa-outros-publicos').once('value').then(function (s) { return s.val() || {}; }, function () { return null; });
-        Promise.all([db().ref('fa-users').once('value'), db().ref('fa-gerentes').once('value'), db().ref('programa-config/facilitadores').once('value'), op]).then(function (s) {
+        Promise.all([db().ref('fa-users').once('value'), db().ref('fa-gerentes').once('value'), db().ref(cam('config') + '/facilitadores').once('value'), op]).then(function (s) {
           var vig = atual.vigente && (atual.versoes || {})[atual.vigente];
           var pr = NUC.previaBase(linhas, { users: s[0].val() || {}, gerentes: s[1].val() || {}, facilitadores: s[2].val() || {}, outrosPublicos: s[3], vigente: vig || null });
           msg(m, ''); m.textContent = '';
@@ -536,9 +582,9 @@
       var nums = Object.keys(atual.versoes || {}).map(Number).filter(function (x) { return x > 0; }), n = (nums.length ? Math.max.apply(null, nums) : 0) + 1;
       var pessoas = {}; Object.keys(pr.pessoas).forEach(function (k) { var p = pr.pessoas[k]; pessoas[k] = { email: p.email.slice(0, 200), nome: p.nome.slice(0, 200), gerencia: p.gerencia.slice(0, 60), diretoria: p.diretoria.slice(0, 60) }; if (p.nivel) pessoas[k].nivel = p.nivel; });
       var upd = {};
-      upd['programa-publico-alvo/versoes/' + n] = { importadaEm: TS(), importadaPor: eu(), total: pr.validas, origem: (nomeArq + ' (' + pr.total + ' linhas)').slice(0, 200), pessoas: pessoas };
-      upd['programa-publico-alvo/vigente'] = n;
-      upd['programa-config-auditoria/' + chaveAud()] = auditoria('base', atual.vigente ? 'versão ' + atual.vigente : '', 'versão ' + n + ' (' + pr.validas + ' pessoas, ' + nomeArq + ')');
+      upd[cam('publico-alvo') + '/versoes/' + n] = { importadaEm: TS(), importadaPor: eu(), total: pr.validas, origem: (nomeArq + ' (' + pr.total + ' linhas)').slice(0, 200), pessoas: pessoas };
+      upd[cam('publico-alvo') + '/vigente'] = n;
+      upd[cam('auditoria') + '/' + chaveAud()] = auditoria('base', atual.vigente ? 'versão ' + atual.vigente : '', 'versão ' + n + ' (' + pr.validas + ' pessoas, ' + nomeArq + ')');
       $('pnlaImportar').disabled = true; msg(m, 'Gravando…');
       db().ref().update(upd, function (err) {
         if (err) { $('pnlaImportar').disabled = false; msg(m, 'Não foi possível gravar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }

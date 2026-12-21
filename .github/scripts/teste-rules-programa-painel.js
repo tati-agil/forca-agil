@@ -130,10 +130,19 @@ async function main() {
   for (const no of ['programa-config', 'programa-calendario', 'programa-publico-alvo', 'programa-nao-participa']) {
     await pode('L ' + no + ': admin lê', db(ADMIN).ref(no).once('value'));
     await pode('L ' + no + ': convidado lê', db(CONV).ref(no).once('value'));
-    await nega('L ' + no + ': pessoa comum não lê', db(COMUM).ref(no).once('value'));
-    await nega('L ' + no + ': perfil de Avaliação não lê', db(AVAL).ref(no).once('value'));
+    /* 20/12/2026 (vários programas): o calendário (só datas e feriados, vale para todos os programas) é lido por qualquer
+       conta @previ logada — o convidado de outro programa também precisa dele */
+    if (no === 'programa-calendario') { await pode('L ' + no + ': pessoa comum lê (só datas)', db(COMUM).ref(no).once('value')); }
+    else {
+      await nega('L ' + no + ': pessoa comum não lê', db(COMUM).ref(no).once('value'));
+      await nega('L ' + no + ': perfil de Avaliação não lê', db(AVAL).ref(no).once('value'));
+    }
     await nega('L ' + no + ': sem login não lê', db(null).ref(no).once('value'));
   }
+  /* os eventos de cada programa: a página Turmas precisa saber se a turma é de um programa (para "não vai fazer") */
+  await pode('L programa-config/eventos: pessoa comum lê só os eventos', db(COMUM).ref('programa-config/eventos/evT').once('value'));
+  await nega('L programa-config/eventos: sem login não lê', db(null).ref('programa-config/eventos').once('value'));
+  await nega('L programa-config/prazo: pessoa comum continua sem ler o resto', db(COMUM).ref('programa-config/prazo').once('value'));
 
   console.log('\n== P. preservação ==');
   let iguais = true; for (const n of Object.keys(antes)) if (JSON.stringify(await ler(n)) !== antes[n]) iguais = false;
@@ -174,6 +183,45 @@ async function main() {
   await nega('FP2 convidado não lê', db(CONV).ref('programa-fora-publico').once('value'));
   await nega('FP3 pessoa comum não lê', db(COMUM).ref('programa-fora-publico').once('value'));
   await nega('FP4 ninguém grava pelo site, nem o admin', db(ADMIN).ref('programa-fora-publico/x').set({ nome: 'X', cargo: 'Y', grupo: 'cargo' }));
+
+  /* VÁRIOS PROGRAMAS (20/12/2026): cadastro em programas/<id>; dados de cada programa além do principal em
+     programas-dados/<id>/<peça>, com as MESMAS regras dos nós do principal (montar-regras-programas.js) — mas o
+     convidado é o do próprio programa, e só se grava em programa cadastrado que não seja o principal. */
+  console.log('\n== M. vários programas ==');
+  const CONV_B = 'conv.b@previ.com.br', kb = emailKey(CONV_B), prog = (nome, por) => ({ nome, ordem: 1, em: SERVER, por });
+  await pode('M1 admin cadastra um programa', db(ADMIN).ref('programas/lideranca').set(prog('Liderança', ADMIN)));
+  await nega('M2 pessoa comum não cadastra programa', db(COMUM).ref('programas/outro').set(prog('Outro', COMUM)));
+  await nega('M3 convidado não cadastra programa', db(CONV).ref('programas/outro').set(prog('Outro', CONV)));
+  await nega('M4 id fora do padrão recusado', db(ADMIN).ref('programas/Com Espaço').set(prog('X', ADMIN)));
+  await nega('M5 autoria de outra pessoa recusada', db(ADMIN).ref('programas/outro').set(prog('Outro', SUPER)));
+  await nega('M6 campo inventado recusado', db(ADMIN).ref('programas/outro').set(Object.assign(prog('Outro', ADMIN), { dono: 'x' })));
+  await nega('M6b nome vazio ou longo demais recusado', db(ADMIN).ref('programas/outro').set(prog('x'.repeat(121), ADMIN)));
+  await pode('M7 admin renomeia o principal (só o nome no cadastro)', db(ADMIN).ref('programas/principal').set(prog('Força Ágil', ADMIN)));
+  await pode('M8 pessoa @previ logada lê a lista de programas', db(COMUM).ref('programas').once('value'));
+  await nega('M9 sem login não lê a lista de programas', db(null).ref('programas').once('value'));
+  await pode('M10 admin grava a configuração do programa', db(ADMIN).ref('programas-dados/lideranca/config').set(cfg));
+  await nega('M11 a configuração do programa passa pela mesma validação (evento que não existe)', db(ADMIN).ref('programas-dados/lideranca/config').set(Object.assign({}, cfg, { eventos: { evNada: true } })));
+  await nega('M12 nada se grava em programa não cadastrado', db(ADMIN).ref('programas-dados/fantasma/config').set(cfg));
+  await nega('M13 o principal não ganha uma segunda cópia em programas-dados', db(ADMIN).ref('programas-dados/principal/config').set(cfg));
+  await pode('M14 admin inclui convidado do programa', db(ADMIN).ref('programas-dados/lideranca/convidados/' + kb).set(conv(CONV_B, ADMIN)));
+  await pode('M15 convidado do programa lê o próprio registro', db(CONV_B).ref('programas-dados/lideranca/convidados/' + kb).once('value'));
+  await pode('M16 convidado do programa lê a configuração DELE', db(CONV_B).ref('programas-dados/lideranca/config').once('value'));
+  await nega('M17 convidado do programa não lê a configuração do principal', db(CONV_B).ref('programa-config').once('value'));
+  await nega('M18 convidado do principal não lê a configuração do outro programa', db(CONV).ref('programas-dados/lideranca/config').once('value'));
+  await nega('M19 convidado do programa não grava nada nele', db(CONV_B).ref('programas-dados/lideranca/config/prazo').set('2027-01-01'));
+  await nega('M20 pessoa comum não lê a configuração do programa (fora os eventos)', db(COMUM).ref('programas-dados/lideranca/config/prazo').once('value'));
+  await pode('M21 pessoa comum lê os eventos do programa', db(COMUM).ref('programas-dados/lideranca/config/eventos').once('value'));
+  await pode('M22 admin indica "não vai fazer" no programa, com auditoria dele', db(ADMIN).ref().update({ ['programas-dados/lideranca/nao-participa/' + ik]: true,
+    ['programas-dados/lideranca/nao-participa-detalhe/' + ik]: { motivo: 'licenca', em: SERVER, por: ADMIN },
+    ['programas-dados/lideranca/auditoria/aud-m22']: { campo: 'nao-vai-fazer', antes: '', depois: 'P · Licença', em: SERVER, por: ADMIN } }));
+  await pode('M23 a pessoa lê a própria marca no programa', db(COMUM).ref('programas-dados/lideranca/nao-participa/' + ik).once('value'));
+  await nega('M24 a pessoa não lê o próprio motivo no programa', db(COMUM).ref('programas-dados/lideranca/nao-participa-detalhe/' + ik).once('value'));
+  await nega('M25 marca sem o detalhe recusada (as duas andam juntas)', db(ADMIN).ref('programas-dados/lideranca/nao-participa/' + emailKey('q@previ.com.br')).set(true));
+  await pode('M26 inscrever retira a marca do programa num update só, com auditoria', db(ADMIN).ref().update({
+    ['programas-dados/lideranca/nao-participa/' + ik]: null, ['programas-dados/lideranca/nao-participa-detalhe/' + ik]: null,
+    ['programas-dados/lideranca/auditoria/aud-m26']: { campo: 'nao-vai-fazer', antes: 'P · Licença', depois: '', motivo: 'Inscrita em "T1" (retirada automática)', em: SERVER, por: ADMIN } }));
+  await nega('M27 auditoria do programa só de acréscimo', db(ADMIN).ref('programas-dados/lideranca/auditoria/aud-m26').remove());
+  await nega('M28 convidado do programa não lê o motivo de ninguém', db(CONV_B).ref('programas-dados/lideranca/nao-participa-detalhe').once('value'));
 
   await env.cleanup();
   console.log('\n' + (total - falhas) + ' de ' + total + ' ok');

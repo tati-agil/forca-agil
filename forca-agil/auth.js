@@ -329,24 +329,33 @@
      consulta: não ganha ADMIN nem grava nada (as regras do banco garantem). Lê SÓ o próprio registro — as regras deixam a
      pessoa ler a própria chave, nunca a lista. Três estados, como nos outros perfis: "ainda não sei" (a leitura não voltou)
      nunca expulsa; "não consegui saber" (a leitura falhou) mostra o aviso na página, não vira "sem acesso". */
-  var _painelConvidado = false, _painelResolvido = false, _painelFalhou = false;
+  /* 20/12/2026 — VÁRIOS PROGRAMAS: convidado do programa principal (fa-painel-convidados) ou de qualquer programa do
+     cadastro (programas-dados/<id>/convidados/<eu>, ver programas.js). _programasConvidado guarda DE QUAIS — o Painel só
+     mostra esses. Uma leitura que falha só vira "não consegui saber" se nenhuma outra disse que é convidado. */
+  var _painelConvidado = false, _painelResolvido = false, _painelFalhou = false, _programasConvidado = [];
   firebase.auth().onAuthStateChanged(function (user) {
     if (_criandoConta) return;
-    if (!user) { _painelConvidado = false; _painelFalhou = false; _painelResolvido = true; return; }
+    if (!user) { _painelConvidado = false; _painelFalhou = false; _painelResolvido = true; _programasConvidado = []; return; }
     _painelResolvido = false; _painelFalhou = false;
-    firebase.database().ref('fa-painel-convidados/' + emailKey(user.email)).once('value', function (snap) {
-      _painelConvidado = !!snap.val();
+    var k = emailKey(user.email), db = firebase.database(), falhou = false;
+    var le = function (p) { return db.ref(p).once('value').then(function (s) { return !!s.val(); }, function () { falhou = true; return false; }); };
+    var principal = le('fa-painel-convidados/' + k).then(function (sim) { return sim ? ['principal'] : []; });
+    var outros = db.ref('programas').once('value').then(function (s) {
+      var ids = Object.keys(s.val() || {}).filter(function (id) { return id !== 'principal' && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(id); });
+      return Promise.all(ids.map(function (id) { return le('programas-dados/' + id + '/convidados/' + k).then(function (sim) { return sim ? [id] : []; }); }));
+    }, function () { falhou = true; return []; });
+    Promise.all([principal, outros]).then(function (r) {
+      _programasConvidado = r[0].concat.apply(r[0], r[1] || []);
+      _painelConvidado = _programasConvidado.length > 0;
+      _painelFalhou = falhou && !_painelConvidado;
       _painelResolvido = true;
-      window.dispatchEvent(new CustomEvent('fa-painel-ready'));
-      updateNavState();
-    }, function () {
-      _painelConvidado = false; _painelFalhou = true; _painelResolvido = true;
       window.dispatchEvent(new CustomEvent('fa-painel-ready'));
       updateNavState();
     });
   });
   function isPainelReady() { return _painelResolvido; }
   function painelLeituraFalhou() { return _painelFalhou; }
+  function programasConvidado() { return _programasConvidado.slice(); }
   function podePainel() { var s = _session; return !!(s && (isAdmin(s.email) || _painelConvidado)); }
 
   /* ---- ACESSO À AVALIAÇÃO (fa-avaliacao-autorizados) ----
@@ -1472,6 +1481,7 @@
     podeArquitetura: podeArquitetura,
     isAdminRestrito: isAdminRestrito,
     isAvaliacaoReady: isAvaliacaoReady,
+    programasConvidado: programasConvidado,
     isEnrolledReady: isEnrolledReady,
     isFacilitadorReady: isFacilitadorReady,
     podePainel: podePainel, isPainelReady: isPainelReady, painelLeituraFalhou: painelLeituraFalhou,

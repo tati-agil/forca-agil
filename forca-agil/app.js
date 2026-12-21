@@ -1352,7 +1352,12 @@
             showMsg(turmaKey, 'Seu nome está registrado como afastado(a) do programa neste momento. Para se inscrever, fale com a GETHO.');
           };
           setTimeout(function () { seguir(false); }, 6000);
-          firebase.database().ref('programa-nao-participa/' + key).once('value', function (s) { seguir(s.val() === true); }, function () { seguir(false); });
+          /* 20/12/2026 (vários programas): a marca vale por programa — barra só quando a pessoa está marcada num programa
+             que inclui o evento desta turma. Turma sem evento: só o programa principal, como antes. */
+          var PR = window.faProgramas;
+          var pids = evKey ? PR.programasDoEvento(evKey) : Promise.resolve([PR.PRINCIPAL]);
+          pids.then(function (ids) { return PR.marcadoNaoVai(ids, key); })
+            .then(function (marcados) { seguir(marcados.length > 0); }, function () { seguir(false); });
         }
 
         function gravarInteresse() {

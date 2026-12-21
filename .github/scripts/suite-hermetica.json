@@ -529,6 +529,12 @@
       "nome": "Painel do Programa › Relatório de pessoas: eventos × situações, situação só nos eventos marcados, Excel e acesso (desktop e celular)",
       "duracao": 30,
       "sobre": "Hermético, dados sintéticos com dois eventos do programa e um de fora. Núcleo: com todos os eventos marcados a situação é exatamente a do painel; com um evento só, quem realizou o outro aparece pela situação que tem neste; o evento de fora não conta. Tela: contagens por situação = núcleo; desmarcar evento refaz as contagens com o foco na caixa; escolher situações filtra a lista; nenhum evento ou nenhuma situação diz o que falta; a escolha sobrevive a Atualizar dados; Excel com as abas Relatório e Filtros e as mesmas pessoas; convidado não vê o link nem nomes; padrão visual, sem rolagem lateral nem erro de JS."
+    },
+    {
+      "arquivo": ".github/scripts/teste-programas-multiplos.js",
+      "nome": "Vários programas: Painel e ADMIN por programa, convidado de um programa só, \"não vai fazer\" por programa na página Turmas e no ADMIN (desktop e celular)",
+      "duracao": 60,
+      "sobre": "Hermético, dois programas (principal com o evento A e base de 10; Liderança com o evento B e base de 3) e um evento C em nenhum programa. Painel: o admin escolhe o programa e os números mudam; a escolha é lembrada; convidado de um programa só vê esse, sem seletor. ADMIN: criar programa grava o cadastro; a configuração vai para programas-dados/<id> com a auditoria dele, sem tocar no principal. Turmas: a marca barra só nas turmas de evento do programa dela; evento em nenhum programa não barra. ADMIN › Eventos: etiqueta só na turma certa; inscrever retira a marca daquele programa, com auditoria nele. Sem rolagem lateral nem erro de JS."
     }
   ]
 }

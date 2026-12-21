@@ -188,6 +188,7 @@
         ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
       },
       "eventos": {
+        ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/)",
         "$evento": {
           ".validate": "newData.isBoolean() && newData.val() === true && root.child('eventos').child($evento).exists()"
         }
@@ -301,7 +302,7 @@
     },
 
     "programa-calendario": {
-      ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('fa-painel-convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+      ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/)",
       "$data": {
         ".write": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
         ".validate": "$data.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.hasChildren(['motivo', 'em', 'por'])",
@@ -386,6 +387,299 @@
       }
     },
 
+    "programas": {
+      ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/)",
+      "$programaId": {
+        ".write": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+        ".validate": "$programaId.matches(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/) && newData.hasChildren(['nome', 'em', 'por'])",
+        "nome": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+        },
+        "ordem": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+        },
+        "em": {
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "por": {
+          ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
+    "programas-dados": {
+      "$programaId": {
+        "config": {
+          ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('programas-dados').child($programaId).child('convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+          "prazo": {
+            ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+          },
+          "eventos": {
+            ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/)",
+            "$evento": {
+              ".validate": "newData.isBoolean() && newData.val() === true && root.child('eventos').child($evento).exists()"
+            }
+          },
+          "facilitadores": {
+            "$userKey": {
+              ".validate": "newData.isString() && newData.val().matches(/^[^@ ]+@[^@ ]+\\.[^@ ]+$/)"
+            }
+          },
+          "antecedenciaDiasUteis": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60 && newData.val() % 1 === 0"
+          },
+          "limiteParalelo": {
+            "tecnicos": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && newData.val() % 1 === 0"
+            },
+            "gestores": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && newData.val() % 1 === 0"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          },
+          "formatos": {
+            "$grupo": {
+              ".validate": "($grupo === 'tecnicos' || $grupo === 'gestores') && newData.hasChildren(['encontros', 'horarioInicio', 'horarioFim', 'vagas'])",
+              "encontros": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+              },
+              "horarioInicio": {
+                ".validate": "newData.isString() && newData.val().matches(/^\\d{2}:\\d{2}$/)"
+              },
+              "horarioFim": {
+                ".validate": "newData.isString() && newData.val().matches(/^\\d{2}:\\d{2}$/) && newData.val() > newData.parent().child('horarioInicio').val()"
+              },
+              "vagas": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 500 && newData.val() % 1 === 0"
+              },
+              "$outro": {
+                ".validate": false
+              }
+            }
+          },
+          "margem": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000 && newData.val() % 1 === 0"
+          },
+          "ocupacaoEsperada": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100 && newData.val() % 1 === 0"
+          },
+          "facilitacao": {
+            ".validate": "newData.hasChildren(['disponiveis', 'tecnicos', 'gestores', 'aberta'])",
+            "disponiveis": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+            },
+            "tecnicos": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+            },
+            "gestores": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+            },
+            "aberta": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20 && newData.val() % 1 === 0"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          },
+          "composicao": {
+            ".validate": "newData.hasChildren(['total'])",
+            "total": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+            },
+            "situacaoInativa": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+            },
+            "cargoIncompativel": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000 && newData.val() % 1 === 0"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          },
+          "atualizadoEm": {
+            ".validate": "newData.isNumber() && newData.val() <= now"
+          },
+          "atualizadoPor": {
+            ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        },
+        "auditoria": {
+          ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "$registro": {
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists()) && !data.exists()) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.hasChildren(['campo', 'em', 'por'])",
+            "campo": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
+            "antes": {
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "depois": {
+              ".validate": "newData.isString() && newData.val().length <= 4000"
+            },
+            "motivo": {
+              ".validate": "newData.isString() && newData.val().length <= 500"
+            },
+            "em": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "por": {
+              ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "publico-alvo": {
+          ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('programas-dados').child($programaId).child('convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "vigente": {
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && newData.parent().child('versoes').child(newData.val() + '').exists()"
+          },
+          "versoes": {
+            "$versao": {
+              ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists()) && !data.exists()) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+              ".validate": "$versao.matches(/^[1-9][0-9]{0,5}$/) && newData.hasChildren(['importadaEm', 'importadaPor', 'total', 'origem', 'pessoas'])",
+              "importadaEm": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "importadaPor": {
+                ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+              },
+              "total": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000 && newData.val() % 1 === 0"
+              },
+              "origem": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+              },
+              "pessoas": {
+                "$userKey": {
+                  ".validate": "newData.hasChildren(['email'])",
+                  "email": {
+                    ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 200"
+                  },
+                  "nome": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "gerencia": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "nivel": {
+                    ".validate": "newData.val() === 'tecnico' || newData.val() === 'gestor' || newData.val() === 'diretor' || newData.val() === 'assessor'"
+                  },
+                  "diretoria": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "$outro": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$outro": {
+                ".validate": false
+              }
+            }
+          },
+          "$outro": {
+            ".validate": false
+          }
+        },
+        "nao-participa": {
+          ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('programas-dados').child($programaId).child('convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "$userKey": {
+            ".read": "auth != null && (auth.token.email.toLowerCase().matches(/^[ -~]+@previ\\.com\\.br$/) && $userKey.length <= 64 && auth.token.email.toLowerCase().replace('@', '_').replace('.', '_').replace(' ', '').replace('!', '').replace('\"', '').replace('#', '').replace('$', '').replace('%', '').replace('&', '').replace('\\'', '').replace('(', '').replace(')', '').replace('*', '').replace('+', '').replace(',', '').replace('-', '').replace('/', '').replace(':', '').replace(';', '').replace('<', '').replace('=', '').replace('>', '').replace('?', '').replace('[', '').replace('\\\\', '').replace(']', '').replace('^', '').replace('`', '').replace('{', '').replace('|', '').replace('}', '').replace('~', '').beginsWith($userKey) && ($userKey.length === 64 || $userKey === auth.token.email.toLowerCase().replace('@', '_').replace('.', '_').replace(' ', '').replace('!', '').replace('\"', '').replace('#', '').replace('$', '').replace('%', '').replace('&', '').replace('\\'', '').replace('(', '').replace(')', '').replace('*', '').replace('+', '').replace(',', '').replace('-', '').replace('/', '').replace(':', '').replace(';', '').replace('<', '').replace('=', '').replace('>', '').replace('?', '').replace('[', '').replace('\\\\', '').replace(']', '').replace('^', '').replace('`', '').replace('{', '').replace('|', '').replace('}', '').replace('~', '')))",
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.isBoolean() && newData.val() === true && newData.parent().parent().child('nao-participa-detalhe').child($userKey).exists()"
+          }
+        },
+        "nao-participa-detalhe": {
+          ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "$userKey": {
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.hasChildren(['motivo', 'em', 'por']) && newData.parent().parent().child('nao-participa').child($userKey).exists()",
+            "motivo": {
+              ".validate": "newData.isString() && newData.val().matches(/^(ferias|licenca|saiu|outro)$/)"
+            },
+            "volta": {
+              ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)"
+            },
+            "em": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "por": {
+              ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "fora-publico": {
+          ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          ".write": false
+        },
+        "conflitos": {
+          ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "$id": {
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.hasChildren(['estado', 'em', 'por']) && (newData.child('estado').val() === 'tratado' || (newData.child('nota').isString() && newData.child('nota').val().length >= 3))",
+            "estado": {
+              ".validate": "newData.isString() && (newData.val() === 'tratado' || newData.val() === 'aceito')"
+            },
+            "nota": {
+              ".validate": "newData.isString() && newData.val().length <= 500"
+            },
+            "em": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "por": {
+              ".validate": "newData.isString() && newData.val().toLowerCase() === auth.token.email.toLowerCase()"
+            },
+            "tipo": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "resumo": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        },
+        "convidados": {
+          ".read": "auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+          "$userKey": {
+            ".read": "auth != null && ($userKey === auth.token.email.replace('@','_').replace('.','_') || auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
+            ".write": "(auth != null && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists())) && $programaId !== 'principal' && root.child('programas').child($programaId).exists()",
+            ".validate": "newData.hasChildren(['email', 'name', 'addedAt', 'addedBy'])",
+            "email": {
+              ".validate": "newData.isString() && newData.val().matches(/^[^@ ]+@previ\\.com\\.br$/)"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+            },
+            "addedAt": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "addedBy": {
+              ".validate": "newData.isString() && newData.val().matches(/^[^@ ]+@previ\\.com\\.br$/)"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
     "programa-publico-alvo": {
       ".read": "auth != null && auth.token.email.matches(/.*@previ\\.com\\.br/) && (auth.token.email === 'tatianefdirene@previ.com.br' || auth.token.email === 'danielfrazao@previ.com.br' || root.child('fa-admins').child(auth.token.email.replace('@','_').replace('.','_')).exists() || root.child('fa-painel-convidados').child(auth.token.email.replace('@','_').replace('.','_')).exists())",
       "vigente": {

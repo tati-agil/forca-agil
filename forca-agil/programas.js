@@ -71,8 +71,29 @@
     return Object.keys(configs || {}).filter(function (pid) { var c = configs[pid] || {}; return !!(eventoKey && c.eventos && c.eventos[eventoKey]); });
   }
 
+  /* Programas (ids) cujo conjunto de eventos inclui o evento. Lê só <config>/eventos/<evento> de cada programa, que
+     qualquer conta @previ pode ler (as regras liberam essa chave para a página Turmas). Leitura que falha conta como
+     "não inclui" — quem chama decide o que fazer com "não sei" (ver app.js e admin.js). */
+  function programasDoEvento(eventoKey) {
+    if (!eventoKey) return Promise.resolve([]);
+    return listar().then(function (lista) {
+      return Promise.all(lista.map(function (p) {
+        return firebase.database().ref(caminho(p.id, 'config') + '/eventos/' + eventoKey).once('value')
+          .then(function (s) { return s.val() === true ? p.id : null; }, function () { return null; });
+      })).then(function (ids) { return ids.filter(Boolean); });
+    });
+  }
+  /* Em quais desses programas a pessoa (chave do e-mail) está marcada como "não vai fazer". */
+  function marcadoNaoVai(pids, chave) {
+    return Promise.all((pids || []).map(function (pid) {
+      return firebase.database().ref(caminho(pid, 'nao-participa') + '/' + chave).once('value')
+        .then(function (s) { return s.val() === true ? pid : null; });
+    })).then(function (ids) { return ids.filter(Boolean); });
+  }
+
   var api = { PRINCIPAL: PRINCIPAL, NOME_PADRAO: NOME_PADRAO, PECAS: Object.keys(LEGADO), ID_VALIDO: ID_VALIDO,
-    caminho: caminho, ordenar: ordenar, listar: listar, idParaNome: idParaNome, escolhido: escolhido, escolher: escolher, comEvento: comEvento };
+    caminho: caminho, ordenar: ordenar, listar: listar, idParaNome: idParaNome, escolhido: escolhido, escolher: escolher, comEvento: comEvento,
+    programasDoEvento: programasDoEvento, marcadoNaoVai: marcadoNaoVai };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.faProgramas = api;
 })();
