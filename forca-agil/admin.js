@@ -1915,7 +1915,7 @@
             var evProg = document.createElement('span');
             evProg.className = 'ev-programas-selo';
             evProg.setAttribute('data-ev-programas', ev.key);
-            evProg.title = 'Programas de que este evento faz parte (ADMIN › Painel do Programa › Configuração do programa).';
+            evProg.title = 'Programas de que este evento faz parte (ADMIN › Programas › abrir o programa › Eventos, meta e capacidade).';
             evProg.textContent = textoProgramasDoEvento(ev.key); evProg.hidden = !evProg.textContent;
             if (evProg.textContent === 'em nenhum programa') evProg.classList.add('ev-programas-selo--nenhum');
             evHdr.appendChild(evProg);

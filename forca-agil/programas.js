@@ -62,7 +62,7 @@
     return id.replace(/-+$/, '');
   }
 
-  /* Programa escolhido na tela (Painel e ADMIN › Painel do Programa): lembrado neste navegador. */
+  /* Programa escolhido na tela (Painel e ADMIN › Programas): lembrado neste navegador. */
   function escolhido() { try { return localStorage.getItem(CHAVE_ESCOLHA) || PRINCIPAL; } catch (e) { return PRINCIPAL; } }
   function escolher(pid) { try { localStorage.setItem(CHAVE_ESCOLHA, pid || PRINCIPAL); } catch (e) { /* sem armazenamento: vale só nesta tela */ } }
 

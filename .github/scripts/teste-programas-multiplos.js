@@ -8,8 +8,9 @@
  *   P. Painel: o admin geral escolhe o programa (seletor só com mais de um) e os números mudam para a base do escolhido;
  *      a escolha é lembrada; o convidado de um programa só vê esse programa (sem seletor), e o convidado só do principal
  *      não vê o outro;
- *   A. ADMIN › Painel do Programa: criar programa grava o cadastro; a configuração salva vai para programas-dados/<id> com a
- *      auditoria dele — o programa principal não é tocado;
+ *   A. ADMIN › Programas: a aba abre na lista (um cartão por programa, eventos fora de todos, dias sem expediente);
+ *      "Abrir" leva à página do programa, só com o que é dele; criar e renomear; a configuração salva vai para
+ *      programas-dados/<id> com a auditoria dele — o programa principal não é tocado;
  *   T. Turmas: "não vai fazer" barra só nas turmas de evento de um programa em que a pessoa está marcada; evento em nenhum
  *      programa não barra ninguém;
  *   E. ADMIN › Eventos: a etiqueta aparece só na turma de evento do programa da marca; inscrever retira a marca DAQUELE
@@ -119,83 +120,74 @@ async function rodada(browser, rotulo, ctxOpts) {
   ok('P8 convidado só do principal: vê o principal e nunca a Liderança, sem seletor', (await publico(x.page)) === '10' && !(await x.page.$('select[data-pnl="programa"]')));
   await x.ctx.close();
 
-  /* A: ADMIN › Painel do Programa */
+  /* A: ADMIN › Programas — lista de programas (cartões) e página de cada programa (21/12/2026) */
   x = await abrir(browser, ctxOpts, ADM, '#admin');
   await x.page.waitForSelector('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]', { timeout: 15000 });
+  ok('A0 a aba se chama "Programas"', /^\s*Programas\s*$/.test(await x.page.$eval('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]', (b) => b.textContent)));
   await x.page.click('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]');
-  await x.page.waitForSelector('#pnlaProgSel', { timeout: 10000 });
-  ok('A1 a aba começa com a seção Programa e o seletor', JSON.stringify(await x.page.$$eval('#pnlaProgSel option', (l) => l.map((o) => o.value))) === '["principal","lideranca"]');
-  await x.page.waitForSelector('[data-pnla="quadro"]', { timeout: 10000 });
-  const quadro = () => x.page.evaluate(() => {
-    const t = document.querySelector('[data-pnla="quadro"]'); if (!t) return null;
-    const cab = [...t.querySelectorAll('thead th .pnla-quadro-prog')].map((e) => e.textContent);
-    const lin = {}; t.querySelectorAll('tr[data-quadro-ev]').forEach((tr) => { lin[tr.getAttribute('data-quadro-ev')] = [...tr.querySelectorAll('td')].slice(1).map((td) => { const c = td.querySelector('input[type=checkbox]'); return c ? (c.checked ? '✔' : '—') : td.textContent.trim(); }); });
-    const tot = [...t.querySelectorAll('tr.pnla-quadro-total')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()));
-    return { cab, lin, tot, aviso: (document.querySelector('#pnlaQuadro .pnla-ajuda') || {}).textContent || '' };
-  });
-  let q = await quadro();
-  ok('Q1 quadro "Programas e eventos": cada evento × cada programa, com "em quantos" e o evento em nenhum programa destacado',
-    !!q && JSON.stringify(q.cab) === '["Programa principal","Liderança"]' && JSON.stringify(q.lin.evA) === '["✔","—","1 programa"]' && JSON.stringify(q.lin.evB) === '["—","✔","1 programa"]' &&
-    JSON.stringify(q.lin.evC) === '["—","—","nenhum programa"]' && /1 evento não está em nenhum programa/.test(q.aviso), q);
-  ok('Q2 quadro: convidados, base oficial e "não vão fazer" de cada programa',
-    !!q && JSON.stringify(q.tot) === JSON.stringify([['Eventos no programa', '1', '1', ''], ['Convidados', '1', '1', ''], ['Pessoas na base oficial', '10', '3', ''], ['Não vão fazer', '1', '1', '']]), q && q.tot);
-  /* os totais levam à lista com os nomes, no programa da coluna */
-  await x.page.click('[data-quadro-ir="lideranca"][data-quadro-secao="pnlaNaoVao"]');
-  await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'), n = document.getElementById('pnlaNaoVao'); return !!s && s.value === 'lideranca' && !!n && !n.querySelector('.loading-msg'); }, null, { limite: 10000, descricao: 'lista de não vão fazer da Liderança' }).catch(() => {});
-  await esperarCondicao(x.page, () => { const n = document.getElementById('pnlaNaoVao'); const t = n && n.getBoundingClientRect().top; return !!n && document.activeElement === n.querySelector('h4') && t >= -5 && t < 200; }, null, { limite: 10000, descricao: 'rolagem (suave) até a lista' }).catch(() => {});
-  const nv = await x.page.evaluate(() => { const n = document.getElementById('pnlaNaoVao'), r = n.getBoundingClientRect(); return { txt: n.textContent, topo: r.top, foco: document.activeElement === n.querySelector('h4') }; });
-  ok('Q5 tocar no total de "não vão fazer" da Liderança escolhe a Liderança e leva à lista com quem é', /marc_lid/.test(nv.txt) && !/marc_pri/.test(nv.txt) && nv.topo >= -5 && nv.topo < 200 && nv.foco, nv);
-  await x.page.click('[data-quadro-ir="principal"][data-quadro-secao="pnlaConvidados"]');
-  await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'), n = document.getElementById('pnlaConvidados'); return !!s && s.value === 'principal' && !!n && !n.querySelector('.loading-msg'); }, null, { limite: 10000, descricao: 'convidados do principal' }).catch(() => {});
-  const cv = await x.page.evaluate(() => document.getElementById('pnlaConvidados').textContent);
-  ok('Q6 tocar no total de convidados do principal mostra os convidados dele (e não os da Liderança)', /conv\.princ@previ\.com\.br/.test(cv) && !/conv\.lid@/.test(cv), cv.slice(0, 200));
-  ok('Q7 total zero ou "sem base" não vira link', await x.page.evaluate(() => [...document.querySelectorAll('[data-quadro-ir]')].every((b) => +b.textContent > 0)));
-  await x.page.click('[data-quadro-editar="lideranca"]');
-  await esperarCondicao(x.page, () => document.getElementById('pnlaProgSel') && document.getElementById('pnlaProgSel').value === 'lideranca', null, { limite: 10000, descricao: 'Editar leva à Liderança' }).catch(() => {});
+  await x.page.waitForSelector('[data-programa="lideranca"]', { timeout: 10000 });
+  const lista = () => x.page.evaluate(() => ({
+    cartoes: Object.fromEntries([...document.querySelectorAll('.pnla-cartao[data-programa]')].map((c) => [c.getAttribute('data-programa'), c.textContent.replace(/\s+/g, ' ').trim()])),
+    ordem: [...document.querySelectorAll('.pnla-cartao[data-programa]')].map((c) => c.getAttribute('data-programa')),
+    fora: ((document.querySelector('[data-pnla="fora-de-todos"]') || {}).textContent || ''),
+    calendario: !!document.getElementById('pnlaCalendario'), editaAqui: !!document.querySelector('#pnlaConvAdd, #pnlaSalvarCfg, #pnlaProgSel')
+  }));
+  let l = await lista();
+  ok('A1 a aba abre na LISTA: um cartão por programa (principal primeiro), sem formulários de edição',
+    JSON.stringify(l.ordem) === '["principal","lideranca"]' && !l.editaAqui, l);
+  ok('A2 cada cartão resume o programa: eventos (com os nomes), pessoas na base, data-limite, convidados e "não vão fazer"',
+    /1 evento: EPISÓDIO A/.test(l.cartoes.principal) && /10 pessoas na base/.test(l.cartoes.principal) && /data-limite/.test(l.cartoes.principal) && /1 convidado/.test(l.cartoes.principal) && /1 pessoa não vai fazer/.test(l.cartoes.principal) &&
+    /1 evento: LIDERANÇA B/.test(l.cartoes.lideranca) && /3 pessoas na base/.test(l.cartoes.lideranca), l.cartoes);
+  ok('A3 a lista avisa os eventos que não estão em nenhum programa, pelo nome', /1 evento não está em nenhum programa/.test(l.fora) && /AVULSO C/.test(l.fora) && !/EPISÓDIO A/.test(l.fora), l.fora);
+  ok('A4 os dias sem expediente (comuns a todos) ficam na lista', l.calendario);
+  await foto(x.page, pref + '-admin-lista');
+  /* abrir um programa: tudo daquele programa, numa página só */
+  await x.page.click('[data-abrir-programa="lideranca"]');
   await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
-  ok('Q3 "Editar" no quadro escolhe o programa e mostra a configuração dele (evento B)', JSON.stringify(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l) => l.filter((c) => c.checked).map((c) => c.getAttribute('data-pnla-evento')))) === '["evB"]');
+  await esperarCondicao(x.page, () => ['pnlaConfig', 'pnlaBase', 'pnlaConvidados', 'pnlaNaoVao'].every((id) => { const e = document.getElementById(id); return e && !e.querySelector(':scope > .loading-msg'); }), null, { limite: 10000, descricao: 'página da Liderança' }).catch(() => {});
+  const pag = await x.page.evaluate(() => ({
+    titulo: document.getElementById('pnlaProgTitulo').textContent, voltar: !!document.getElementById('pnlaVoltarLista'),
+    secoes: [...document.querySelectorAll('#adminPainelPrograma section h4')].map((h) => h.textContent.replace(/\s*\d+$/, '').trim()),
+    eventos: [...document.querySelectorAll('#pnlaConfig [data-pnla-evento]')].filter((c) => c.checked).map((c) => c.getAttribute('data-pnla-evento')),
+    conv: document.getElementById('pnlaConvidados').textContent, nao: document.getElementById('pnlaNaoVao').textContent, lista: !!document.getElementById('pnlaCartoes')
+  }));
+  ok('A5 "Abrir" leva à página do programa: Voltar, nome e as 4 seções dele, em ordem', /^Liderança/.test(pag.titulo) && pag.voltar && !pag.lista &&
+    JSON.stringify(pag.secoes.slice(1)) === JSON.stringify(['1 · Eventos, meta e capacidade', '2 · Base oficial do público-alvo', '3 · Convidados do Painel', '4 · Não vão fazer']), pag);
+  ok('A6 na página da Liderança, tudo é da Liderança: evento B, o convidado e a marcação dela (nada do principal)',
+    JSON.stringify(pag.eventos) === '["evB"]' && /conv\.lid@/.test(pag.conv) && !/conv\.princ@/.test(pag.conv) && /marc_lid/.test(pag.nao) && !/marc_pri/.test(pag.nao), pag);
+  await foto(x.page, pref + '-admin-programa');
+  ok('A7 "Ver o Painel deste programa" leva ao Painel já com este programa escolhido', await x.page.evaluate(() => /#painel$/.test(document.getElementById('pnlaVerPainel').getAttribute('href'))) &&
+    (await x.page.evaluate(() => localStorage.getItem('fa-programa-escolhido'))) === 'lideranca');
+  await x.page.click('#pnlaVoltarLista');
+  await x.page.waitForSelector('[data-programa="principal"]', { timeout: 10000 });
+  ok('A8 "← Voltar aos programas" volta à lista', !(await x.page.$('#pnlaSalvarCfg')));
+  /* criar programa: na lista; abre direto a página do novo */
   await x.page.fill('#pnlaProgNovo', 'Programa Novo 2027');
   await x.page.click('#pnlaProgCriar');
-  await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'); return !!s && s.value === 'programa-novo-2027'; }, null, { limite: 10000, descricao: 'o programa novo escolhido' }).catch(() => {});
+  await esperarCondicao(x.page, () => /Programa Novo 2027/.test((document.getElementById('pnlaProgTitulo') || {}).textContent || '') && !!document.getElementById('pnlaSalvarCfg'), null, { limite: 10000, descricao: 'página do programa novo' }).catch(() => {});
   const cad = await lerNo(x.page, 'programas/programa-novo-2027');
-  ok('A2 criar programa grava o cadastro (nome, ordem, autoria) e já o deixa escolhido', !!cad && cad.nome === 'Programa Novo 2027' && cad.por === ADM && cad.ordem === 2 && (await x.page.$eval('#pnlaProgSel', (s) => s.value)) === 'programa-novo-2027', cad);
-  await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
-  ok('A3 programa novo começa sem eventos marcados', !(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l) => l.some((c) => c.checked))));
+  ok('A9 criar programa grava o cadastro (nome, ordem, autoria) e abre a página dele', !!cad && cad.nome === 'Programa Novo 2027' && cad.por === ADM && cad.ordem === 2 &&
+    /Programa Novo 2027/.test(await x.page.$eval('#pnlaProgTitulo', (h) => h.textContent)), cad);
+  ok('A10 programa novo começa sem eventos marcados', !(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l2) => l2.some((c) => c.checked))));
   await x.page.fill('#pnlaPrazo', util(90)); await x.page.fill('#pnlaLimT', '2'); await x.page.fill('#pnlaLimG', '1'); await x.page.fill('#pnlaAntecedencia', '3');
   await x.page.check('#pnlaConfig [data-pnla-evento="evA"]'); await x.page.check('#pnlaConfig [data-pnla-evento="evB"]');
   await x.page.click('#pnlaSalvarCfg');
   await esperarCondicao(x.page, () => /Configuração salva/.test((document.getElementById('pnlaCfgMsg') || {}).textContent || ''), null, { limite: 10000, descricao: 'configuração salva' }).catch(() => {});
-  const msgCfg = await x.page.$eval('#pnlaCfgMsg', (e) => e.textContent); if (!/salva/.test(msgCfg)) console.log('    (mensagem: ' + msgCfg + ')');
   const cNovo = await lerNo(x.page, 'programas-dados/programa-novo-2027/config'), audNovo = await lerNo(x.page, 'programas-dados/programa-novo-2027/auditoria');
-  ok('A4 a configuração vai para programas-dados/<id>/config (um evento pode estar em dois programas)', !!cNovo && cNovo.eventos.evA === true && cNovo.eventos.evB === true && cNovo.prazo === util(90), cNovo);
-  ok('A5 a auditoria vai para a do programa novo', Object.values(audNovo || {}).some((a) => a.campo === 'eventos'), audNovo);
-  await esperarCondicao(x.page, () => { const tr = document.querySelector('tr[data-quadro-ev="evA"]'); return !!tr && /2 programas/.test(tr.textContent); }, null, { limite: 10000, descricao: 'quadro atualizado' }).catch(() => {});
-  q = await quadro();
-  ok('Q4 depois de salvar, o quadro mostra o programa novo e o evento A em 2 programas', !!q && q.cab.length === 3 && JSON.stringify(q.lin.evA) === '["✔","—","✔","2 programas"]' && JSON.stringify(q.lin.evC) === '["—","—","—","nenhum programa"]', q && q.lin);
-  ok('A6 o programa principal não foi tocado', !(await escritas(x.page, 'programa-config')).length && !(await escritas(x.page, 'programa-nao-participa')).length);
-  await x.page.selectOption('#pnlaProgSel', 'principal');
-  await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
-  ok('A7 voltar ao principal mostra a configuração dele (só o evento A)', JSON.stringify(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l) => l.filter((c) => c.checked).map((c) => c.getAttribute('data-pnla-evento')))) === '["evA"]');
-  /* Q8–Q10: o quadro é o lugar de marcar (21/12/2026) */
-  await x.page.waitForSelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]', { timeout: 10000 });
-  await x.page.check('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]');
-  const vivo = await x.page.evaluate(() => ({ em: document.querySelector('tr[data-quadro-ev="evC"] [data-quadro-em]').textContent, salvar: !document.getElementById('pnlaQuadroSalvar').disabled, msg: document.getElementById('pnlaQuadroMsg').textContent }));
-  ok('Q8 marcar uma caixa: "Em quantos" muda na hora, Salvar liga e avisa que ainda não salvou; nada gravado', vivo.em === '1 programa' && vivo.salvar && /ainda não salva/.test(vivo.msg) && !(await escritas(x.page, 'programas-dados/lideranca/config')).length, vivo);
-  await x.page.click('#pnlaQuadroDescartar');
-  await esperarCondicao(x.page, () => { const c = document.querySelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]'); return !!c && !c.checked && document.getElementById('pnlaQuadroSalvar').disabled; }, null, { limite: 10000, descricao: 'descartar' }).catch(() => {});
-  ok('Q9 Descartar volta ao que está gravado', await x.page.evaluate(() => { const c = document.querySelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]'); return !!c && !c.checked && document.getElementById('pnlaQuadroSalvar').disabled; }));
-  await x.page.check('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]');
-  await x.page.uncheck('[data-quadro-liga="programa-novo-2027"][data-quadro-evento="evB"]');
-  await x.page.click('#pnlaQuadroSalvar');
-  await esperarCondicao(x.page, () => /Ligações salvas/.test((document.getElementById('pnlaQuadroMsg') || {}).textContent || ''), null, { limite: 10000, descricao: 'ligações salvas' }).catch(() => {});
-  const evL = await lerNo(x.page, 'programas-dados/lideranca/config/eventos'), evN = await lerNo(x.page, 'programas-dados/programa-novo-2027/config/eventos');
-  const audL = Object.values((await lerNo(x.page, 'programas-dados/lideranca/auditoria')) || {}).filter((a) => a.campo === 'eventos'), audN = Object.values((await lerNo(x.page, 'programas-dados/programa-novo-2027/auditoria')) || {}).filter((a) => /Quadro/.test(a.motivo || ''));
-  q = await quadro();
-  ok('Q10 Salvar ligações grava em cada programa alterado (Liderança ganha C; o novo perde B), com histórico em cada um, sem tocar no principal',
-    JSON.stringify(evL) === '{"evB":true,"evC":true}' && JSON.stringify(evN) === '{"evA":true}' && audL.length === 1 && audL[0].antes === '{"evB":true}' && audL[0].depois === '{"evB":true,"evC":true}' && audN.length === 1 &&
-    !(await escritas(x.page, 'programa-config')).length && /2 programas alterados/.test(await x.page.$eval('#pnlaQuadroMsg', (m) => m.textContent)) && JSON.stringify(q.lin.evC) === '["—","✔","—","1 programa"]',
-    { evL, evN, audL, q: q && q.lin });
-  await foto(x.page, pref + '-admin-programa');
+  ok('A11 a configuração vai para programas-dados/<id>/config (um evento pode estar em dois programas)', !!cNovo && cNovo.eventos.evA === true && cNovo.eventos.evB === true && cNovo.prazo === util(90), cNovo);
+  ok('A12 a auditoria vai para a do programa novo', Object.values(audNovo || {}).some((a) => a.campo === 'eventos'), audNovo);
+  ok('A13 o programa principal não foi tocado', !(await escritas(x.page, 'programa-config')).length && !(await escritas(x.page, 'programa-nao-participa')).length);
+  /* renomear: na página do programa */
+  await x.page.fill('#pnlaProgNome', 'Programa Novo 2028');
+  await x.page.click('#pnlaProgRenomear');
+  await esperarCondicao(x.page, () => /Programa Novo 2028/.test((document.getElementById('pnlaProgTitulo') || {}).textContent || ''), null, { limite: 10000, descricao: 'renomeado' }).catch(() => {});
+  ok('A14 renomear grava o nome novo no cadastro, com histórico, e continua na página do programa', ((await lerNo(x.page, 'programas/programa-novo-2027')) || {}).nome === 'Programa Novo 2028' &&
+    Object.values((await lerNo(x.page, 'programas-dados/programa-novo-2027/auditoria')) || {}).some((a) => a.campo === 'programa-nome' && a.depois === 'Programa Novo 2028'));
+  await x.page.click('#pnlaVoltarLista');
+  await x.page.waitForSelector('[data-programa="programa-novo-2027"]', { timeout: 10000 });
+  await esperarCondicao(x.page, () => /2 eventos/.test(((document.querySelector('[data-programa="programa-novo-2027"]') || {}).textContent) || ''), null, { limite: 10000, descricao: 'cartão do novo' }).catch(() => {});
+  l = await lista();
+  ok('A15 de volta à lista, o cartão do programa novo mostra o nome e os 2 eventos; o C continua fora de todos', /Programa Novo 2028/.test(l.cartoes['programa-novo-2027']) && /2 eventos: EPISÓDIO A · LIDERANÇA B/.test(l.cartoes['programa-novo-2027']) && /AVULSO C/.test(l.fora), l);
   ok('L3 ADMIN sem rolagem lateral', await semRolagem(x.page));
   ok('L4 ADMIN sem erro de JavaScript', !x.erros.length, x.erros);
   await x.ctx.close();
