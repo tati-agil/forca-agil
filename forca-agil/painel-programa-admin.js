@@ -96,7 +96,7 @@
      diz em quantos programas o evento está (e destaca "nenhum"). Embaixo, de cada programa: convidados, pessoas na base
      vigente e "não vão fazer". Para mudar uma ligação: escolher o programa no seletor acima e marcar os eventos na
      Configuração — o botão "Editar" de cada coluna faz essa escolha. Leitura que falha diz que falhou. */
-  function quadro(lista) {
+  function quadro(lista, aviso) {
     var el = $('pnlaQuadro'); if (!el) return;
     var conta = function (s) { return Object.keys(s.val() || {}).length; };
     var porPrograma = lista.map(function (p) {
@@ -114,20 +114,21 @@
     Promise.all([db().ref('eventos').once('value').then(function (s) { return s.val() || {}; }), Promise.all(porPrograma)]).then(function (r) {
       var eventos = r[0], progs = r[1];
       var evs = Object.keys(eventos).sort(function (a, b) { return ((eventos[a].order || 0) - (eventos[b].order || 0)) || String(eventos[a].nome || a).localeCompare(String(eventos[b].nome || b), 'pt'); });
-      var nenhum = 0;
+      var nenhum = 0, emTexto = function (n) { return n ? (n === 1 ? '1 programa' : n + ' programas') : 'nenhum programa'; };
       var linhas = evs.map(function (k) {
         var em = progs.filter(function (p) { return !!p.eventos[k]; }).length; if (!em) nenhum++;
         return '<tr data-quadro-ev="' + esc(k) + '"><td>' + esc(eventos[k].nome || k) + '</td>' + progs.map(function (p) {
-          return '<td class="pnla-quadro-cel">' + (p.eventos[k] ? '<span class="pnla-quadro-sim" aria-label="faz parte">✔</span>' : '<span class="pnla-quadro-nao" aria-label="não faz parte">—</span>') + '</td>'; }).join('') +
-          '<td class="pnla-quadro-em' + (em ? '' : ' pnla-quadro-em--nenhum') + '">' + (em ? (em === 1 ? '1 programa' : em + ' programas') : 'nenhum programa') + '</td></tr>';
+          return '<td class="pnla-quadro-cel"><label class="pnla-quadro-marca"><input type="checkbox" data-quadro-liga="' + esc(p.id) + '" data-quadro-evento="' + esc(k) + '"' + (p.eventos[k] ? ' checked' : '') +
+            ' aria-label="' + esc((eventos[k].nome || k) + ' faz parte de ' + p.nome) + '" /></label></td>'; }).join('') +
+          '<td class="pnla-quadro-em' + (em ? '' : ' pnla-quadro-em--nenhum') + '" data-quadro-em>' + emTexto(em) + '</td></tr>';
       }).join('');
       /* cada total leva à lista com os nomes, no programa daquela coluna (21/12/2026: "só conta, mas não tem como chegar a quais?") */
       var rodape = function (rot, secao, f) { return '<tr class="pnla-quadro-total"><td>' + rot + '</td>' + progs.map(function (p) {
         var v = f(p);
         return '<td class="pnla-quadro-cel">' + (typeof v === 'number' && v > 0 ? '<button type="button" class="pnla-quadro-ir" data-quadro-ir="' + esc(p.id) + '" data-quadro-secao="' + secao + '" title="Ver quais (' + esc(p.nome) + ')">' + v + '</button>' : v) + '</td>'; }).join('') + '<td></td></tr>'; };
-      el.innerHTML = '<h4>Programas e eventos</h4><p class="pnla-ajuda">O que está ligado a quê, de uma vez: ✔ = o evento faz parte do programa. ' +
+      el.innerHTML = '<h4>Programas e eventos</h4><p class="pnla-ajuda">O que está ligado a quê, de uma vez — e onde se muda: marque ou desmarque a caixa do evento na coluna de cada programa e toque em <b>Salvar ligações</b> (cada programa alterado ganha o registro no histórico dele). ' +
         (nenhum ? '<b>' + (nenhum === 1 ? '1 evento não está' : nenhum + ' eventos não estão') + ' em nenhum programa</b> (não contam em nenhum Painel e não barram ninguém por "não vai fazer"). ' : '') +
-        'Para mudar, toque em "Editar" no programa e marque os eventos em Configuração do programa. Toque num número embaixo para ver quais são.</p>' +
+        'Um evento pode estar em mais de um programa ou em nenhum. Toque num número embaixo para ver quais são.</p>' +
         '<div class="table-scroll-wrap"><table class="admin-table pnla-quadro" data-pnla="quadro"><thead><tr><th>Evento</th>' +
         progs.map(function (p) { return '<th class="pnla-quadro-cel"><span class="pnla-quadro-prog">' + esc(p.nome) + '</span>' + (p.id === pid ? '<span class="pnla-quadro-atual">em edição</span>' : '<button type="button" class="pnla-quadro-editar" data-quadro-editar="' + esc(p.id) + '">Editar</button>') + '</th>'; }).join('') +
         '<th>Em quantos</th></tr></thead><tbody>' + (linhas || '<tr><td colspan="' + (progs.length + 2) + '" class="admin-empty">Nenhum evento cadastrado.</td></tr>') +
@@ -135,7 +136,52 @@
         rodape('Convidados', 'pnlaConvidados', function (p) { return p.conv; }) +
         rodape('Pessoas na base oficial', 'pnlaBase', function (p) { return p.base == null ? '<span class="pnla-quadro-nao">sem base</span>' : p.base; }) +
         rodape('Não vão fazer', 'pnlaNaoVao', function (p) { return p.nao; }) +
-        '</tbody></table></div>';
+        '</tbody></table></div>' +
+        '<div class="admin-colab-row pnla-quadro-acoes"><button type="button" class="btn btn--primary" id="pnlaQuadroSalvar" disabled>Salvar ligações</button>' +
+        '<button type="button" class="btn" id="pnlaQuadroDescartar" disabled>Descartar</button></div><p id="pnlaQuadroMsg" class="pnla-msg"></p>';
+      if (aviso) msg($('pnlaQuadroMsg'), aviso);
+      /* EDIÇÃO DAS LIGAÇÕES (21/12/2026, decisão da dona: "no quadro"): o quadro é o lugar de marcar a quais programas cada
+         evento pertence. Grava só <config>/eventos/<evento> (true ou apagado) de cada programa alterado, com atualizadoEm/Por
+         e um registro "eventos" (antes → depois) na auditoria DELE — as mesmas regras que deixam o admin geral salvar a
+         Configuração (programa-config e programas-dados/<id>/config). Nada é gravado até "Salvar ligações". */
+      var mudancas = function () {
+        var m = {};
+        el.querySelectorAll('[data-quadro-liga]').forEach(function (c) {
+          var pid2 = c.getAttribute('data-quadro-liga'), ev = c.getAttribute('data-quadro-evento'), prog = progs.filter(function (x) { return x.id === pid2; })[0];
+          if (!!(prog && prog.eventos[ev]) !== c.checked) (m[pid2] = m[pid2] || {})[ev] = c.checked;
+        });
+        return m;
+      };
+      var atualizarEstado = function () {
+        el.querySelectorAll('tr[data-quadro-ev]').forEach(function (tr) {
+          var n = tr.querySelectorAll('[data-quadro-liga]:checked').length, td = tr.querySelector('[data-quadro-em]');
+          td.textContent = emTexto(n); td.classList.toggle('pnla-quadro-em--nenhum', !n);
+        });
+        var m = mudancas(), qtd = Object.keys(m).reduce(function (s2, k) { return s2 + Object.keys(m[k]).length; }, 0);
+        $('pnlaQuadroSalvar').disabled = !qtd; $('pnlaQuadroDescartar').disabled = !qtd;
+        msg($('pnlaQuadroMsg'), qtd ? (qtd === 1 ? '1 ligação alterada, ainda não salva.' : qtd + ' ligações alteradas, ainda não salvas.') : '');
+      };
+      el.querySelectorAll('[data-quadro-liga]').forEach(function (c) { c.addEventListener('change', atualizarEstado); });
+      $('pnlaQuadroDescartar').addEventListener('click', function () { quadro(lista); });
+      $('pnlaQuadroSalvar').addEventListener('click', function () {
+        var m = mudancas(), b = this, upd = {};
+        Object.keys(m).forEach(function (pid2) {
+          var prog = progs.filter(function (x) { return x.id === pid2; })[0], c = PR.caminho(pid2, 'config'), aud = PR.caminho(pid2, 'auditoria');
+          var antes = {}; Object.keys(prog.eventos).forEach(function (k) { if (prog.eventos[k]) antes[k] = true; });
+          var depois = JSON.parse(JSON.stringify(antes));
+          Object.keys(m[pid2]).forEach(function (ev) { upd[c + '/eventos/' + ev] = m[pid2][ev] ? true : null; if (m[pid2][ev]) depois[ev] = true; else delete depois[ev]; });
+          upd[c + '/atualizadoEm'] = TS(); upd[c + '/atualizadoPor'] = eu();
+          upd[aud + '/' + db().ref(aud).push().key] = auditoria('eventos', JSON.stringify(antes), JSON.stringify(depois), 'Quadro "Programas e eventos"');
+        });
+        if (!Object.keys(upd).length) return;
+        b.disabled = true; msg($('pnlaQuadroMsg'), 'Salvando…');
+        db().ref().update(upd, function (err) {
+          if (err) { b.disabled = false; msg($('pnlaQuadroMsg'), 'Não foi possível salvar (' + (err.code || err.message || 'erro') + '). Nada foi gravado.', true); return; }
+          var n = Object.keys(m).length;
+          configuracao();
+          quadro(lista, 'Ligações salvas (' + (n === 1 ? '1 programa alterado' : n + ' programas alterados') + ', com registro no histórico). O Painel usa os eventos novos no próximo "Atualizar dados".');
+        });
+      });
       el.querySelectorAll('[data-quadro-ir]').forEach(function (b) {
         b.addEventListener('click', function () {
           var alvo = b.getAttribute('data-quadro-ir'), secao = b.getAttribute('data-quadro-secao'), sel = $('pnlaProgSel');

@@ -129,7 +129,7 @@ async function rodada(browser, rotulo, ctxOpts) {
   const quadro = () => x.page.evaluate(() => {
     const t = document.querySelector('[data-pnla="quadro"]'); if (!t) return null;
     const cab = [...t.querySelectorAll('thead th .pnla-quadro-prog')].map((e) => e.textContent);
-    const lin = {}; t.querySelectorAll('tr[data-quadro-ev]').forEach((tr) => { lin[tr.getAttribute('data-quadro-ev')] = [...tr.querySelectorAll('td')].slice(1).map((td) => td.textContent.trim()); });
+    const lin = {}; t.querySelectorAll('tr[data-quadro-ev]').forEach((tr) => { lin[tr.getAttribute('data-quadro-ev')] = [...tr.querySelectorAll('td')].slice(1).map((td) => { const c = td.querySelector('input[type=checkbox]'); return c ? (c.checked ? '✔' : '—') : td.textContent.trim(); }); });
     const tot = [...t.querySelectorAll('tr.pnla-quadro-total')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()));
     return { cab, lin, tot, aviso: (document.querySelector('#pnlaQuadro .pnla-ajuda') || {}).textContent || '' };
   });
@@ -176,6 +176,25 @@ async function rodada(browser, rotulo, ctxOpts) {
   await x.page.selectOption('#pnlaProgSel', 'principal');
   await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
   ok('A7 voltar ao principal mostra a configuração dele (só o evento A)', JSON.stringify(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l) => l.filter((c) => c.checked).map((c) => c.getAttribute('data-pnla-evento')))) === '["evA"]');
+  /* Q8–Q10: o quadro é o lugar de marcar (21/12/2026) */
+  await x.page.waitForSelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]', { timeout: 10000 });
+  await x.page.check('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]');
+  const vivo = await x.page.evaluate(() => ({ em: document.querySelector('tr[data-quadro-ev="evC"] [data-quadro-em]').textContent, salvar: !document.getElementById('pnlaQuadroSalvar').disabled, msg: document.getElementById('pnlaQuadroMsg').textContent }));
+  ok('Q8 marcar uma caixa: "Em quantos" muda na hora, Salvar liga e avisa que ainda não salvou; nada gravado', vivo.em === '1 programa' && vivo.salvar && /ainda não salva/.test(vivo.msg) && !(await escritas(x.page, 'programas-dados/lideranca/config')).length, vivo);
+  await x.page.click('#pnlaQuadroDescartar');
+  await esperarCondicao(x.page, () => { const c = document.querySelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]'); return !!c && !c.checked && document.getElementById('pnlaQuadroSalvar').disabled; }, null, { limite: 10000, descricao: 'descartar' }).catch(() => {});
+  ok('Q9 Descartar volta ao que está gravado', await x.page.evaluate(() => { const c = document.querySelector('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]'); return !!c && !c.checked && document.getElementById('pnlaQuadroSalvar').disabled; }));
+  await x.page.check('[data-quadro-liga="lideranca"][data-quadro-evento="evC"]');
+  await x.page.uncheck('[data-quadro-liga="programa-novo-2027"][data-quadro-evento="evB"]');
+  await x.page.click('#pnlaQuadroSalvar');
+  await esperarCondicao(x.page, () => /Ligações salvas/.test((document.getElementById('pnlaQuadroMsg') || {}).textContent || ''), null, { limite: 10000, descricao: 'ligações salvas' }).catch(() => {});
+  const evL = await lerNo(x.page, 'programas-dados/lideranca/config/eventos'), evN = await lerNo(x.page, 'programas-dados/programa-novo-2027/config/eventos');
+  const audL = Object.values((await lerNo(x.page, 'programas-dados/lideranca/auditoria')) || {}).filter((a) => a.campo === 'eventos'), audN = Object.values((await lerNo(x.page, 'programas-dados/programa-novo-2027/auditoria')) || {}).filter((a) => /Quadro/.test(a.motivo || ''));
+  q = await quadro();
+  ok('Q10 Salvar ligações grava em cada programa alterado (Liderança ganha C; o novo perde B), com histórico em cada um, sem tocar no principal',
+    JSON.stringify(evL) === '{"evB":true,"evC":true}' && JSON.stringify(evN) === '{"evA":true}' && audL.length === 1 && audL[0].antes === '{"evB":true}' && audL[0].depois === '{"evB":true,"evC":true}' && audN.length === 1 &&
+    !(await escritas(x.page, 'programa-config')).length && /2 programas alterados/.test(await x.page.$eval('#pnlaQuadroMsg', (m) => m.textContent)) && JSON.stringify(q.lin.evC) === '["—","✔","—","1 programa"]',
+    { evL, evN, audL, q: q && q.lin });
   await foto(x.page, pref + '-admin-programa');
   ok('L3 ADMIN sem rolagem lateral', await semRolagem(x.page));
   ok('L4 ADMIN sem erro de JavaScript', !x.erros.length, x.erros);
