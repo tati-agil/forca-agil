@@ -73,6 +73,8 @@ alguém precisa).
 | `forca-agil/game.js` | index.html | Treinamento: autodiagnóstico, patente, histórico; treinamento do tipo jogo (abre a página do jogo em tela cheia). |
 | `forca-agil/jogo-ultima-transmissao.js` | jogo-ultima-transmissao.html | Jogo de revisão "A Última Transmissão" (página própria, com o seu CSS, aberta por `game.js` numa moldura; aberta direto, volta ao Treinamento). Não grava nada. |
 | pasta `apresentacao-porto-lume/` de forca-agil | (pasta própria) | Apresentação "Missão Porto Lume" do Episódio IV (versão de oficina de 08/11: `index.html`, `js/`, `audio/`, `fontes/`), aberta por `game.js` como o jogo, só para admin (`soAdmin` em game-data.js); o script que estava dentro do HTML foi para `js/principal.js` (CSP). Aberta direto, volta ao Treinamento. Não grava nada. |
+| pasta `apresentacao-rebeliao-iii/` de forca-agil | (pasta própria) | Apresentação "A Rebelião se Espalha: O Império e a Missão da Galáxia" do Episódio III (`index.html`, `js/principal.js` — o script saiu do HTML por causa da CSP —, `js/`, `audio/`, `fontes/`). Treinamento `rebeliao-iii` de `game-data.js`, só admin. Sem o vídeo do teaser (tem fotos de pessoas e não vai para o repositório público): a cena do teaser aponta para o treinamento "Teaser da Jornada". CSP própria em `firebase.json`. Prova: `teste-treinamento-ep3-teaser-bbdw.js`. |
+| pasta `apresentacao-bbdw/` de forca-agil | (pasta própria) | Palestra da BB Digital Week 2026 como treinamento `bbdw-2026` (`game-data.js`): `index.html`, `js/principal.js` (seta/espaço/passador/clique, F tela cheia) e `slides/` (14 JPG exportados do PowerPoint + `slide-07.mp4`, gravação do site com dados de demonstração). CSP própria em `firebase.json`. |
 | `forca-agil/jogo-ultima-transmissao.css` | jogo-ultima-transmissao.html | Estilo do jogo: tela única de projetor; no celular, letra maior e rolagem. |
 | `forca-agil/qrcode.min.js` | index.html | Biblioteca de QR Code (vendorizada). |
 | `forca-agil/certif.js` | index.html | Geração do certificado sobre `cert-template-v3.png`; lote em PDF num .zip com uma pasta (`downloadPasta`). |
@@ -155,7 +157,7 @@ Para **quem pode ler e gravar**, a fonte é sempre `database.rules.json`.
 
 | Nó | Finalidade | Módulos | Observação |
 |---|---|---|---|
-| `treinamentos` | Treinamento e a quais eventos pertence. | admin, game | `conteudoKey` vazio = conteúdo próprio em `treinamentos-conteudo`. |
+| `treinamentos` | Treinamento e a quais eventos pertence; `link` (só https), nos conteúdos que abrem um endereço (`JOGO.linkDoTreinamento`, ex.: Teaser da Jornada — o vídeo fica no Stream/OneDrive da Previ). | admin, game | `conteudoKey` vazio = conteúdo próprio em `treinamentos-conteudo`. |
 | `treinamentos-conteudo` | Blocos, níveis e patentes de um treinamento criado no painel. | admin, game | |
 | `fa-progress` | Progresso de cada pessoa (autodiagnóstico, conteúdos lidos). | admin, firebase | |
 | `fa-progress-historico` | Uma linha por patente revelada, por treinamento. | admin, game | Refazer não apaga. |

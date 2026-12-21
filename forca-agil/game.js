@@ -238,6 +238,7 @@
   }
   if (treinoCardToggle)   treinoCardToggle.addEventListener('click', function () {
     const t = DISPONIVEIS.filter(x => x.key === TREINO_ATIVO)[0];
+    if (jogoDe(t) && jogoDe(t).linkDoTreinamento) { if (t.link) window.open(t.link, '_blank', 'noopener'); return; }
     if (jogoDe(t)) { abrirJogo(t); return; }
     abrirFecharCartao(!cardAberto);
   });
@@ -320,6 +321,11 @@
       if (treinoCardStatus) treinoCardStatus.textContent = '';
       if (treinoCardCorpo)  treinoCardCorpo.hidden = true;
       if (treinoCardToggle) treinoCardToggle.textContent = jogo.botao || 'Abrir jogo →';
+      /* conteúdo que abre um endereço: sem endereço cadastrado no ADMIN, o botão fica desligado e o cartão diz por quê */
+      const ativoT = DISPONIVEIS.filter(function (x) { return x.key === TREINO_ATIVO; })[0];
+      const semLink = !!(jogo.linkDoTreinamento && !(ativoT && ativoT.link));
+      if (treinoCardToggle) { treinoCardToggle.disabled = semLink; if (semLink) treinoCardToggle.textContent = 'Em breve'; }
+      if (treinoCardStatus) treinoCardStatus.textContent = semLink ? (jogo.semLink || 'Ainda não disponível.') : '';
       return;
     }
     if (treinoCardSub && TOTAL_AFIRM) {
@@ -327,7 +333,7 @@
     }
     if (treinoCardStatus) treinoCardStatus.textContent = statusResumoTreino();
     if (treinoCardCorpo)  treinoCardCorpo.hidden = !cardAberto;
-    if (treinoCardToggle) treinoCardToggle.textContent = cardAberto ? '← Recolher' : 'Abrir treinamento →';
+    if (treinoCardToggle) { treinoCardToggle.disabled = false; treinoCardToggle.textContent = cardAberto ? '← Recolher' : 'Abrir treinamento →'; }
   }
 
   // ---- Build quiz por blocos ----
@@ -549,7 +555,9 @@
         const t = todos[k] || {};
         return {
           key: k, nome: t.nome || k, conteudoKey: t.conteudoKey || '',
-          eventos: t.eventos || {}, order: t.order || 0
+          eventos: t.eventos || {}, order: t.order || 0,
+          /* endereço do vídeo, nos conteúdos que abrem um link (JOGO.linkDoTreinamento): só https */
+          link: /^https:\/\//i.test(String(t.link || '')) ? String(t.link) : ''
         };
       }).sort(function (a, b) { return a.order - b.order; });
 

@@ -148,6 +148,12 @@
       "sobre": "Hermético. Só admin vê (inscrita no evento não), abre na moldura com a CSP publicada, todos os áudios e fontes existem, Esc não fecha, Voltar fecha, aberta direto volta ao site."
     },
     {
+      "arquivo": ".github/scripts/teste-treinamento-ep3-teaser-bbdw.js",
+      "nome": "Treinamentos: Episódio III (só admin), Teaser por endereço e BBDW 2026, desktop e celular",
+      "duracao": 40,
+      "sobre": "Hermético. Três treinamentos de 20/12/2026. O teaser não tem vídeo no site (fotos de pessoas fora do repositório público): abre o endereço cadastrado no ADMIN (só https); sem endereço, \"Em breve\". Confere quem vê o quê, o campo do ADMIN (só para o teaser, recusa http, grava o link), a apresentação do Episódio III (tela cheia, avança, Esc não fecha, Voltar fecha), a BBDW (14 slides, avanço, vídeo só no slide 7), nenhum arquivo do teaser no repositório, retorno ao site quando aberto direto e nenhum erro de JS, de CSP nem arquivo faltando."
+    },
+    {
       "arquivo": ".github/scripts/teste-treinamento-cartao.js",
       "nome": "Treinamento — o cartão fecha, mostra resumo, e abre sem perder progresso (desktop e iPhone)",
       "duracao": 9,

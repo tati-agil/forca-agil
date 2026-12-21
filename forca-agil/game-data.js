@@ -344,6 +344,43 @@
       },
       BLOCOS: [], LEVELS: [], RANKS: []
     },
+    /* Apresentação do Episódio III ("A Rebelião se Espalha: O Império e a Missão da Galáxia"), publicada em 20/12/2026.
+       Igual à Porto Lume: SÓ PARA ADMIN, Esc para a fala (não fecha). A cena do teaser não toca vídeo no site (o vídeo tem
+       fotos de pessoas e não vai para o repositório público): ela aponta para o treinamento "Teaser da Jornada". */
+    'rebeliao-iii': {
+      NOME: 'A Rebelião se Espalha: O Império e a Missão da Galáxia (apresentação, só admins)',
+      JOGO: {
+        url: 'forca-agil/apresentacao-rebeliao-iii/index.html',
+        sub: 'Apresentação da oficina do Episódio III. Tecla F: tela cheia. Avançar: seta para a direita, espaço, passador ou clique. S ou Esc: para a fala. O teaser fica no treinamento "Teaser da Jornada".',
+        tipo: 'Apresentação', botao: 'Abrir apresentação →', carregando: 'Carregando a apresentação…',
+        soAdmin: true, escNaoFecha: true
+      },
+      BLOCOS: [], LEVELS: [], RANKS: []
+    },
+    /* Teaser da jornada (20/12/2026): o vídeo NÃO fica no site nem no repositório público (tem fotos de pessoas). Fica num
+       lugar com login da Previ (Stream/OneDrive), e o endereço é cadastrado pelo admin no próprio treinamento (ADMIN ›
+       Treinamentos, campo "Endereço do vídeo", gravado em treinamentos/<id>/link). "Assistir" abre esse endereço numa aba
+       nova; sem endereço, o cartão avisa que o vídeo ainda não está disponível. Para todas as inscritas dos eventos marcados. */
+    'teaser-jornada': {
+      NOME: 'Teaser da Jornada Força Ágil (vídeo por endereço)',
+      JOGO: {
+        linkDoTreinamento: true,
+        sub: 'O vídeo da jornada Força Ágil: os episódios, as turmas e a tripulação. Abre numa aba nova, com o login da Previ.',
+        tipo: 'Vídeo', botao: 'Assistir →', semLink: 'O vídeo ainda não está disponível.'
+      },
+      BLOCOS: [], LEVELS: [], RANKS: []
+    },
+    /* Palestra da BB Digital Week 2026 (28/10/2026), publicada em 20/12/2026 para quem está no evento BBDW: os slides do
+       PowerPoint como imagem e o vídeo do slide 7 (gravação do site com dados de demonstração). */
+    'bbdw-2026': {
+      NOME: 'BBDW 2026 · Desperte sua Força Ágil (apresentação da palestra)',
+      JOGO: {
+        url: 'forca-agil/apresentacao-bbdw/index.html',
+        sub: 'A palestra da BB Digital Week 2026. Avançar: seta para a direita, espaço, passador ou clique. Tecla F: tela cheia.',
+        tipo: 'Apresentação', botao: 'Abrir apresentação →', carregando: 'Carregando a apresentação…'
+      },
+      BLOCOS: [], LEVELS: [], RANKS: []
+    },
     /* Apresentação do Episódio IV usada nas turmas dos Gerentes (versão de oficina de 08/11). Abre como o jogo, mas
        SÓ PARA ADMIN (quem conduz a turma): quem está inscrita não a vê, mesmo com o evento marcado. O Esc dentro dela
        para a fala do K-99 — não fecha a tela; quem fecha é o "← Voltar". */
