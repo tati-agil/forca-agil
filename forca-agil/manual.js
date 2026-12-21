@@ -97,6 +97,7 @@
       importante: [
         'O Treinamento pertence a eventos: a pessoa vê os treinamentos dos eventos em que está confirmada. Com mais de um, eles aparecem como botões no topo ("Seus treinamentos"), todos à vista; o escolhido fica com contorno dourado.',
         'O jogo "A Última Transmissão" é um treinamento do tipo jogo: o admin o cria em ADMIN › Treinamentos, escolhendo esse conteúdo e os eventos. Ele abre em tela cheia e não grava respostas nem dá patente.',
+        'Treinamentos de 20/12/2026: "A Rebelião se Espalha" (apresentação do Episódio III, só admins, como a Porto Lume abaixo); "BBDW 2026" (os slides da palestra, para quem está no evento BBDW); e "Teaser da Jornada", que abre o endereço do vídeo cadastrado em ADMIN › Treinamentos (campo "Endereço do vídeo", só https; o vídeo fica no Stream/OneDrive da Previ, nunca no site) — sem endereço, aparece como "Em breve".',
         'A apresentação "Guardiões da Força: Missão Porto Lume" (Episódio IV) é do mesmo jeito, mas SÓ os admins a veem, mesmo com o evento marcado: é para quem conduz a turma projetar. Dentro dela, F = tela cheia, seta/espaço/passador = avançar, S ou Esc = parar a fala; para sair, "← Voltar".',
         'Refazer o autodiagnóstico não apaga o resultado anterior: cada patente revelada fica no histórico.',
       ],

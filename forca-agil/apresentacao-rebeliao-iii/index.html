@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Rebelião se Espalha: O Império e a Missão da Galáxia</title>
+<style>
+@font-face { font-family: Anton; src: url('fontes/anton-latin-400-normal.woff2'); font-display: block; }
+@font-face { font-family: Oswald; font-weight: 600; src: url('fontes/oswald-latin-600-normal.woff2'); font-display: block; }
+@font-face { font-family: 'Space Mono'; font-weight: 700; src: url('fontes/space-mono-latin-700-normal.woff2'); font-display: block; }
+@font-face { font-family: 'Space Mono'; font-weight: 400; src: url('fontes/space-mono-latin-400-normal.woff2'); font-display: block; }
+html, body { height: 100%; margin: 0; background: #000; overflow: hidden; cursor: none; }
+body { display: flex; align-items: center; justify-content: center; }
+canvas { display: block; }
+body.mouse { cursor: default; }
+#comandos { position: fixed; top: 14px; right: 14px; display: flex; gap: 8px; align-items: stretch; }
+#botao, #voltarB { height: 44px; padding: 0 18px; font: 700 15px 'Space Mono', monospace; border-radius: 8px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; }
+#botao { color: #0b0f1a; background: #f5c518; border: 2px solid #f5c518; min-width: 170px; }
+#voltarB { color: #18c2ba; background: rgba(3,6,15,.85); border: 2px solid #18c2ba; }
+body.mouse #botao, body.mouse #voltarB { opacity: 1; pointer-events: auto; }
+#botao[disabled] { background: #f6be7b; border-color: #f6be7b; cursor: default; }
+#video { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; display: none; }
+#video.on { display: block; }
+#comandos { z-index: 2; }
+#avisoPausa { display: none; position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); z-index: 2; padding: 12px 24px; border-radius: 10px; background: rgba(3,6,15,.9); border: 2px solid #f5c518; color: #f5c518; font: 600 28px Oswald, Arial; white-space: nowrap; }
+#barraVideo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: none; gap: 10px; align-items: center; padding: 60px 32px 22px; background: linear-gradient(rgba(3,6,15,0), rgba(3,6,15,.92)); }
+body.mouse.video #barraVideo { display: flex; }
+#barraVideo button { width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #eaf1ff; font: 600 18px Oswald, Arial; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+#barraVideo button:hover { background: rgba(255,255,255,.14); }
+#barraVideo svg { width: 26px; height: 26px; fill: currentColor; }
+#barraVideo #vPausa svg { width: 30px; height: 30px; }
+#vTempo { flex: 1; min-width: 0; height: 28px; cursor: pointer; accent-color: #f5c518; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<video id="video" preload="none" playsinline></video>
+<div id="barraVideo"><button id="vPausa" aria-label="Pausar ou continuar"></button><button id="vMenos" aria-label="Voltar 10 segundos">−10</button><input id="vTempo" type="range" min="0" max="1000" value="0" aria-label="Adiantar ou voltar o teaser"><button id="vMais" aria-label="Adiantar 10 segundos">+10</button></div>
+<div id="avisoPausa">PAUSADO · aperte espaço para continuar</div>
+<div id="comandos"><button id="voltarB">← VOLTAR</button><button id="botao">AVANÇAR</button></div>
+<script src="js/desenho-regras.js"></script>
+<script src="js/desenho-planeta.js"></script>
+<script src="js/falas-dados.js"></script>
+<script src="js/cenas.js"></script>
+<script src="js/principal.js"></script>
+</body>
+</html>

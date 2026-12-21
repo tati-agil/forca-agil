@@ -6692,7 +6692,7 @@
       TREINAMENTOS_LIST = Object.keys(val).map(function (key) {
         var t = val[key] || {};
         return {
-          key: key, nome: t.nome || key, conteudoKey: t.conteudoKey || '',
+          key: key, nome: t.nome || key, conteudoKey: t.conteudoKey || '', link: t.link || '',
           eventos: t.eventos || {}, order: t.order || 0
         };
       }).sort(function (a, b) { return a.order - b.order; });
@@ -6885,6 +6885,10 @@
       '<label class="auth-label">Nome do treinamento<input type="text" id="treinoFormNome" placeholder="Ex: Treinamento Jedi" autocomplete="off" /></label>' +
       '<label class="auth-label">Conteúdo<select id="treinoFormConteudo" style="padding:8px 10px;background:var(--panel-2);border:1px solid var(--line-strong);border-radius:6px;color:var(--ink);font-family:var(--font-body);width:100%">' + conteudoOpts + '</select></label>' +
       '<p style="font-size:.76rem;color:var(--ink-3);margin:-8px 0 0">Com "conteúdo próprio", as afirmações e as patentes são escritas aqui mesmo, no botão "✎ Editar conteúdo" do treinamento — sem depender de publicação nova do site. As outras opções são conjuntos que já existem no código.</p>' +
+      /* 20/12/2026: conteúdo que abre um endereço (ex.: Teaser da Jornada — o vídeo fica no Stream/OneDrive da Previ, nunca no
+         repositório público). O campo só aparece para esses conteúdos; só https. */
+      '<label class="auth-label" id="treinoFormLinkWrap" hidden>Endereço do vídeo (link)<input type="url" id="treinoFormLink" placeholder="https://…" autocomplete="off" inputmode="url" /></label>' +
+      '<p id="treinoFormLinkAjuda" style="font-size:.76rem;color:var(--ink-3);margin:-8px 0 0" hidden>Cole o link do vídeo no Stream ou no OneDrive da Previ (começa com https://). "Assistir" abre esse endereço numa aba nova. Sem link, o treinamento aparece como "Em breve".</p>' +
       '<div>' +
         '<span class="auth-label" style="display:block;margin-bottom:8px">Eventos com acesso a este treinamento</span>' +
         '<div style="display:flex;flex-direction:column;gap:8px">' + eventosHtml + '</div>' +
@@ -6905,6 +6909,12 @@
 
     nomeInput.value = isEdit ? existing.nome : '';
     conteudoSel.value = isEdit ? (existing.conteudoKey || '') : '';
+    var linkInput = box.querySelector('#treinoFormLink'), linkWrap = box.querySelector('#treinoFormLinkWrap'), linkAjuda = box.querySelector('#treinoFormLinkAjuda');
+    linkInput.value = isEdit ? (existing.link || '') : '';
+    function pedeLink() { var c = (window.faGameConteudos || {})[conteudoSel.value]; return !!(c && c.JOGO && c.JOGO.linkDoTreinamento); }
+    function mostrarLink() { var v = pedeLink(); linkWrap.hidden = linkAjuda.hidden = !v; linkWrap.style.display = linkAjuda.style.display = v ? '' : 'none'; }
+    conteudoSel.addEventListener('change', mostrarLink);
+    mostrarLink();
     if (isEdit) {
       box.querySelectorAll('.treino-ev').forEach(function (cb) {
         cb.checked = !!(existing.eventos || {})[cb.value];
@@ -6926,7 +6936,9 @@
       var eventos = {};
       box.querySelectorAll('.treino-ev').forEach(function (cb) { if (cb.checked) eventos[cb.value] = true; });
 
-      var data = { nome: nome, conteudoKey: conteudoSel.value || '', eventos: eventos };
+      var link = pedeLink() ? String(linkInput.value || '').trim() : '';
+      if (link && !/^https:\/\/[^\s]+$/i.test(link)) { errEl.textContent = 'O endereço do vídeo precisa começar com https:// (sem espaços).'; errEl.style.display = ''; return; }
+      var data = { nome: nome, conteudoKey: conteudoSel.value || '', eventos: eventos, link: link || null };
       var ref = isEdit
         ? firebase.database().ref('treinamentos/' + existing.key)
         : firebase.database().ref('treinamentos').push();
