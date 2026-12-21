@@ -35,7 +35,7 @@ const ADM = 'adm@previ.com.br';
 const P = { conf: 'conf.nv@previ.com.br', add: 'add.nv@previ.com.br', int: 'int.nv@previ.com.br', livre: 'livre@previ.com.br', ja: 'ja.inscrita@previ.com.br', part: 'part.nv@previ.com.br', novo: 'novo.livre@previ.com.br' };
 const NOMES = { conf: 'CONF NAOVAI', add: 'ADD NAOVAI', int: 'INT NAOVAI', livre: 'LIVRE SEMINDICACAO', ja: 'JA INSCRITA', part: 'PART NAOVAI', novo: 'NOVO LIVRE' };
 const interessada = (k) => ({ name: NOMES[k], email: P[k], area: 'GECAT', status: 'interessado', date: '2026-09-01T10:00:00.000Z', removed: false });
-const indicada = (motivo) => ({ motivo, em: 1764000000000, por: 'leonardo.alves@previ.com.br' });
+const indicada = (motivo) => ({ motivo, em: 1764000000000, por: 'admin.exemplo@previ.com.br' });
 
 function banco() {
   const users = { [chave(ADM)]: { name: 'ADMIN', email: ADM, area: 'INFOR' } };
@@ -137,7 +137,7 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
     /* 1. Confirmar quem está indicado */
     await confirmar(page, 'tA1', P.conf);
     const t1 = await caixa(page, /não vai fazer/);
-    anota('1. Confirmar: a caixa avisa a indicação, o motivo e quem indicou', /Licença/.test(t1) && /leonardo\.alves@previ\.com\.br/.test(t1) && /indicação é retirada/.test(t1), t1.slice(0, 300));
+    anota('1. Confirmar: a caixa avisa a indicação, o motivo e quem indicou', /Licença/.test(t1) && /admin\.exemplo@previ\.com\.br/.test(t1) && /indicação é retirada/.test(t1), t1.slice(0, 300));
     await confirmarCaixa(page, /não vai fazer/);
     await esperarEscrita(page, 'programa-nao-participa/' + chave(P.conf), 'a retirada da indicação');
     const reg1 = await lerNo(page, 'turmas-interesse/tA1/' + chave(P.conf)), m1 = await lerNo(page, 'programa-nao-participa/' + chave(P.conf)), d1 = await lerNo(page, 'programa-nao-participa-detalhe/' + chave(P.conf));

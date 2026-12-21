@@ -40,10 +40,10 @@ const FALSO = fs.readFileSync(path.join(__dirname, 'firebase-falso.js'), 'utf8')
 const chave = (e) => e.toLowerCase().replace(/[@.]/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 64);
 
 const ADM     = 'adm@previ.com.br';
-const NATALIA = 'natalia.kinhirin@previ.com.br';
+const NATALIA = 'natalia.exemplo@previ.com.br';
 /* Está na lista DA TURMA e fora da lista DO EVENTO: o caso que a matrícula
    em massa tem de recusar, porque as duas listas se somam. */
-const ADRIANA = 'adriana.pizarro@previ.com.br';
+const ADRIANA = 'adriana.exemplo@previ.com.br';
 const EV      = 'evExec';
 const TURMA   = 'tExec';
 const EV2     = 'evOutro';
@@ -55,8 +55,8 @@ const TOUTRA  = 'tOutra';
 function banco() {
   const users = {};
   users[chave(ADM)]     = { name: 'ADMIN', email: ADM, area: 'INFOR' };
-  users[chave(NATALIA)] = { name: 'NATALIA KINHIRIN', email: NATALIA, area: 'PRESI' };
-  users[chave(ADRIANA)] = { name: 'ADRIANA PIZARRO', email: ADRIANA, area: 'DISEG' };
+  users[chave(NATALIA)] = { name: 'NATALIA EXEMPLO', email: NATALIA, area: 'PRESI' };
+  users[chave(ADRIANA)] = { name: 'ADRIANA EXEMPLO', email: ADRIANA, area: 'DISEG' };
   const admins = {}; admins[chave(ADM)] = { email: ADM, name: 'ADMIN' };
 
   const naTurma = {};
@@ -67,11 +67,11 @@ function banco() {
   });
 
   const publicoEvento = {};
-  publicoEvento[chave(NATALIA)] = { name: 'NATALIA KINHIRIN', email: NATALIA, area: 'PRESI' };
+  publicoEvento[chave(NATALIA)] = { name: 'NATALIA EXEMPLO', email: NATALIA, area: 'PRESI' };
   Object.keys(naTurma).forEach((k) => { publicoEvento[k] = naTurma[k]; });
   /* ADRIANA entra só na lista da TURMA — de propósito. */
   const publicoTurma = Object.assign({}, naTurma);
-  publicoTurma[chave(ADRIANA)] = { name: 'ADRIANA PIZARRO', email: ADRIANA, area: 'DISEG' };
+  publicoTurma[chave(ADRIANA)] = { name: 'ADRIANA EXEMPLO', email: ADRIANA, area: 'DISEG' };
 
   /* DEBORA já é inscrita noutra turma: a matrícula em massa tem de remover
      essa inscrição, como o "＋ Participante" faz — ninguém fica em duas. */
