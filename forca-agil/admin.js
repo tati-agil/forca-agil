@@ -730,6 +730,21 @@
      programa principal). */
   var _naoVaiAdmin = {};       /* { [programa]: { [emailKey]: true } } */
   var _eventosProgAdmin = {};  /* { [programa]: { [eventoKey]: true } } */
+  var _programasAdmin = null;  /* [{ id, nome }] na ordem do cadastro; null = ainda não lido */
+  /* 21/12/2026: etiqueta em cada evento de ADMIN › Eventos com os programas de que ele faz parte (ou "em nenhum
+     programa") — para saber o que está ligado a quê sem abrir a configuração de cada programa. */
+  function textoProgramasDoEvento(evKey) {
+    if (!_programasAdmin) return '';
+    var nomes = _programasAdmin.filter(function (p) { return !!(_eventosProgAdmin[p.id] || {})[evKey]; }).map(function (p) { return p.nome; });
+    return nomes.length ? (nomes.length === 1 ? 'programa: ' : 'programas: ') + nomes.join(' · ') : 'em nenhum programa';
+  }
+  function atualizarSelosProgramas() {
+    document.querySelectorAll('#adminInterests [data-ev-programas]').forEach(function (el) {
+      var t = textoProgramasDoEvento(el.getAttribute('data-ev-programas'));
+      el.textContent = t; el.hidden = !t;
+      el.classList.toggle('ev-programas-selo--nenhum', t === 'em nenhum programa');
+    });
+  }
   function programasDaTurmaAdmin(turmaKey) {
     var PR = window.faProgramas, ev = (turmaPorKey(turmaKey) || {}).eventoKey || '';
     if (!ev) return [PR.PRINCIPAL];
@@ -755,8 +770,8 @@
           db.ref(PR.caminho(p.id, 'config') + '/eventos').once('value').then(function (s) { return s.val() || {}; }, function () { return {}; }),
           db.ref(PR.caminho(p.id, 'nao-participa')).once('value').then(function (s) { return s.val() || {}; }, function () { return {}; })
         ]).then(function (r) { _eventosProgAdmin[p.id] = r[0]; _naoVaiAdmin[p.id] = r[1]; });
-      }));
-    }).then(atualizarSelosNaoVai, function () { /* sem etiqueta */ });
+      })).then(function () { _programasAdmin = lista.map(function (p) { return { id: p.id, nome: p.nome }; }); });
+    }).then(function () { atualizarSelosNaoVai(); atualizarSelosProgramas(); }, function () { /* sem etiqueta */ });
   }
   var _publicoPorTurma  = {};  /* { [turmaKey]:  { [emailKey]: {name,email,area,...} } } */
   /* Mesma ideia um nível acima: evento marcado "publicoRestrito" só admite
@@ -1897,6 +1912,13 @@
             evHdr.appendChild(evNome);
             evHdr.appendChild(evQuebraLinha);
             evHdr.appendChild(evMeta);
+            var evProg = document.createElement('span');
+            evProg.className = 'ev-programas-selo';
+            evProg.setAttribute('data-ev-programas', ev.key);
+            evProg.title = 'Programas de que este evento faz parte (ADMIN › Painel do Programa › Configuração do programa).';
+            evProg.textContent = textoProgramasDoEvento(ev.key); evProg.hidden = !evProg.textContent;
+            if (evProg.textContent === 'em nenhum programa') evProg.classList.add('ev-programas-selo--nenhum');
+            evHdr.appendChild(evProg);
             /* Evento fora do ar continua INTEIRO aqui: turmas, participantes,
                fila, presença, certificado — tudo se gerencia igual. Some só da
                página das pessoas. Sem este selo, não haveria como saber olhando

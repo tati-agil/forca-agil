@@ -125,6 +125,24 @@ async function rodada(browser, rotulo, ctxOpts) {
   await x.page.click('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]');
   await x.page.waitForSelector('#pnlaProgSel', { timeout: 10000 });
   ok('A1 a aba começa com a seção Programa e o seletor', JSON.stringify(await x.page.$$eval('#pnlaProgSel option', (l) => l.map((o) => o.value))) === '["principal","lideranca"]');
+  await x.page.waitForSelector('[data-pnla="quadro"]', { timeout: 10000 });
+  const quadro = () => x.page.evaluate(() => {
+    const t = document.querySelector('[data-pnla="quadro"]'); if (!t) return null;
+    const cab = [...t.querySelectorAll('thead th .pnla-quadro-prog')].map((e) => e.textContent);
+    const lin = {}; t.querySelectorAll('tr[data-quadro-ev]').forEach((tr) => { lin[tr.getAttribute('data-quadro-ev')] = [...tr.querySelectorAll('td')].slice(1).map((td) => td.textContent.trim()); });
+    const tot = [...t.querySelectorAll('tr.pnla-quadro-total')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()));
+    return { cab, lin, tot, aviso: (document.querySelector('#pnlaQuadro .pnla-ajuda') || {}).textContent || '' };
+  });
+  let q = await quadro();
+  ok('Q1 quadro "Programas e eventos": cada evento × cada programa, com "em quantos" e o evento em nenhum programa destacado',
+    !!q && JSON.stringify(q.cab) === '["Programa principal","Liderança"]' && JSON.stringify(q.lin.evA) === '["✔","—","1 programa"]' && JSON.stringify(q.lin.evB) === '["—","✔","1 programa"]' &&
+    JSON.stringify(q.lin.evC) === '["—","—","nenhum programa"]' && /1 evento não está em nenhum programa/.test(q.aviso), q);
+  ok('Q2 quadro: convidados, base oficial e "não vão fazer" de cada programa',
+    !!q && JSON.stringify(q.tot) === JSON.stringify([['Eventos no programa', '1', '1', ''], ['Convidados', '1', '1', ''], ['Pessoas na base oficial', '10', '3', ''], ['Não vão fazer', '1', '1', '']]), q && q.tot);
+  await x.page.click('[data-quadro-editar="lideranca"]');
+  await esperarCondicao(x.page, () => document.getElementById('pnlaProgSel') && document.getElementById('pnlaProgSel').value === 'lideranca', null, { limite: 10000, descricao: 'Editar leva à Liderança' }).catch(() => {});
+  await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
+  ok('Q3 "Editar" no quadro escolhe o programa e mostra a configuração dele (evento B)', JSON.stringify(await x.page.$$eval('#pnlaConfig [data-pnla-evento]', (l) => l.filter((c) => c.checked).map((c) => c.getAttribute('data-pnla-evento')))) === '["evB"]');
   await x.page.fill('#pnlaProgNovo', 'Programa Novo 2027');
   await x.page.click('#pnlaProgCriar');
   await esperarCondicao(x.page, () => { const s = document.getElementById('pnlaProgSel'); return !!s && s.value === 'programa-novo-2027'; }, null, { limite: 10000, descricao: 'o programa novo escolhido' }).catch(() => {});
@@ -140,6 +158,9 @@ async function rodada(browser, rotulo, ctxOpts) {
   const cNovo = await lerNo(x.page, 'programas-dados/programa-novo-2027/config'), audNovo = await lerNo(x.page, 'programas-dados/programa-novo-2027/auditoria');
   ok('A4 a configuração vai para programas-dados/<id>/config (um evento pode estar em dois programas)', !!cNovo && cNovo.eventos.evA === true && cNovo.eventos.evB === true && cNovo.prazo === util(90), cNovo);
   ok('A5 a auditoria vai para a do programa novo', Object.values(audNovo || {}).some((a) => a.campo === 'eventos'), audNovo);
+  await esperarCondicao(x.page, () => { const tr = document.querySelector('tr[data-quadro-ev="evA"]'); return !!tr && /2 programas/.test(tr.textContent); }, null, { limite: 10000, descricao: 'quadro atualizado' }).catch(() => {});
+  q = await quadro();
+  ok('Q4 depois de salvar, o quadro mostra o programa novo e o evento A em 2 programas', !!q && q.cab.length === 3 && JSON.stringify(q.lin.evA) === '["✔","—","✔","2 programas"]' && JSON.stringify(q.lin.evC) === '["—","—","—","nenhum programa"]', q && q.lin);
   ok('A6 o programa principal não foi tocado', !(await escritas(x.page, 'programa-config')).length && !(await escritas(x.page, 'programa-nao-participa')).length);
   await x.page.selectOption('#pnlaProgSel', 'principal');
   await x.page.waitForSelector('#pnlaSalvarCfg', { timeout: 10000 });
@@ -155,7 +176,10 @@ async function rodada(browser, rotulo, ctxOpts) {
     { email: MARC_LID, turma: 'tC', barra: false, nome: 'marcada na Liderança, turma do evento C (nenhum programa)' },
     { email: MARC_PRI, turma: 'tA', barra: true, nome: 'marcada no principal, turma do evento A (principal)' },
     { email: MARC_PRI, turma: 'tC', barra: false, nome: 'marcada no principal, turma do evento C (nenhum programa)' }]) {
-    x = await abrir(browser, ctxOpts, caso.email, '#turmas');
+    /* na página Turmas, sem interesse anterior (é quem clica em "Tenho interesse"): o interesse que o ADMIN usa mais abaixo
+       faria a tela trocar a mensagem da GETHO pela situação que a pessoa já tinha */
+    const dbT = banco(); dbT['turmas-interesse'] = {};
+    x = await abrir(browser, ctxOpts, caso.email, '#turmas', { db: dbT });
     await esperarSessaoAssentada(x.page);
     await esperarCondicao(x.page, (t) => { const b = document.querySelector('.btn--interest[data-turma="' + t + '"]'); return !!b && !b.disabled; }, caso.turma, { limite: 15000, descricao: 'o Tenho interesse da ' + caso.turma });
     await x.page.evaluate((t) => document.querySelector('.btn--interest[data-turma="' + t + '"]').click(), caso.turma);
@@ -175,6 +199,10 @@ async function rodada(browser, rotulo, ctxOpts) {
   await x.page.evaluate(() => Array.from(document.querySelectorAll('.admin-tab-btn')).find((b) => /Eventos/i.test(b.textContent)).click());
   await esperarCondicao(x.page, () => !!document.querySelector('#turma-card-tB td[data-nv-ekey]'), null, { limite: 15000, descricao: 'as linhas da Turma B' });
   await esperarCondicao(x.page, (k) => { const td = document.querySelector('#turma-card-tB td[data-nv-ekey="' + k + '"]'); return !!(td && td.querySelector('[data-nv-badge]')); }, chave(MARC_LID), { limite: 10000, descricao: 'a etiqueta na Turma B' }).catch(() => {});
+  await esperarCondicao(x.page, () => { const e = document.querySelector('[data-ev-programas="evA"]'); return !!e && !e.hidden && !!e.textContent; }, null, { limite: 10000, descricao: 'etiqueta de programa no evento' }).catch(() => {});
+  const selosEv = await x.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-ev-programas]')].map((e) => [e.getAttribute('data-ev-programas'), e.hidden ? '' : e.textContent])));
+  ok('E0 ADMIN › Eventos: cada evento diz de que programa faz parte, ou "em nenhum programa"',
+    selosEv.evA === 'programa: Programa principal' && selosEv.evB === 'programa: Liderança' && selosEv.evC === 'em nenhum programa', selosEv);
   const selo = await x.page.evaluate((a) => { const tem = (t, k) => { const td = document.querySelector('#turma-card-' + t + ' td[data-nv-ekey="' + k + '"]'); return td ? !!td.querySelector('[data-nv-badge]') : null; };
     return { lidB: tem('tB', a.lid), lidA: tem('tA', a.lid), priB: tem('tB', a.pri) }; }, { lid: chave(MARC_LID), pri: chave(MARC_PRI) });
   ok('E1 etiqueta só na turma de evento do programa da marca (Liderança na Turma B; não na Turma A; a marca do principal não aparece na Turma B)', selo.lidB === true && selo.lidA === false && selo.priB === false, selo);
