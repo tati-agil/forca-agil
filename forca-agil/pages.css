@@ -2715,6 +2715,7 @@ button.avp-mapa-link { background: none; border: 0; padding: 0; font: inherit; c
 .pnla-quadro-atual { display: block; margin-top: 4px; font-size: .62rem; color: var(--gold); letter-spacing: .08em; }
 .pnla-quadro-editar { margin-top: 4px; background: none; border: 0; padding: 2px 0; font-family: var(--font-mono); font-size: var(--arq-fs-aux); letter-spacing: .06em; text-transform: uppercase; color: var(--cyan); text-decoration: underline; cursor: pointer; }
 .pnla-quadro-sim { color: #7ee2a8; font-weight: 700; }
+.pnla-quadro-ir { background: none; border: 0; padding: 4px 8px; min-width: 32px; font: inherit; font-weight: 700; color: var(--cyan); text-decoration: underline; cursor: pointer; }
 .pnla-quadro-nao { color: var(--ink-2); opacity: .7; }
 .pnla-quadro-em { white-space: nowrap; color: var(--ink-2); }
 .pnla-quadro-em--nenhum { color: #f6be7b; font-weight: 600; }

@@ -121,18 +121,37 @@
           return '<td class="pnla-quadro-cel">' + (p.eventos[k] ? '<span class="pnla-quadro-sim" aria-label="faz parte">✔</span>' : '<span class="pnla-quadro-nao" aria-label="não faz parte">—</span>') + '</td>'; }).join('') +
           '<td class="pnla-quadro-em' + (em ? '' : ' pnla-quadro-em--nenhum') + '">' + (em ? (em === 1 ? '1 programa' : em + ' programas') : 'nenhum programa') + '</td></tr>';
       }).join('');
-      var rodape = function (rot, f) { return '<tr class="pnla-quadro-total"><td>' + rot + '</td>' + progs.map(function (p) { return '<td class="pnla-quadro-cel">' + f(p) + '</td>'; }).join('') + '<td></td></tr>'; };
+      /* cada total leva à lista com os nomes, no programa daquela coluna (21/12/2026: "só conta, mas não tem como chegar a quais?") */
+      var rodape = function (rot, secao, f) { return '<tr class="pnla-quadro-total"><td>' + rot + '</td>' + progs.map(function (p) {
+        var v = f(p);
+        return '<td class="pnla-quadro-cel">' + (typeof v === 'number' && v > 0 ? '<button type="button" class="pnla-quadro-ir" data-quadro-ir="' + esc(p.id) + '" data-quadro-secao="' + secao + '" title="Ver quais (' + esc(p.nome) + ')">' + v + '</button>' : v) + '</td>'; }).join('') + '<td></td></tr>'; };
       el.innerHTML = '<h4>Programas e eventos</h4><p class="pnla-ajuda">O que está ligado a quê, de uma vez: ✔ = o evento faz parte do programa. ' +
         (nenhum ? '<b>' + (nenhum === 1 ? '1 evento não está' : nenhum + ' eventos não estão') + ' em nenhum programa</b> (não contam em nenhum Painel e não barram ninguém por "não vai fazer"). ' : '') +
-        'Para mudar, toque em "Editar" no programa e marque os eventos em Configuração do programa.</p>' +
+        'Para mudar, toque em "Editar" no programa e marque os eventos em Configuração do programa. Toque num número embaixo para ver quais são.</p>' +
         '<div class="table-scroll-wrap"><table class="admin-table pnla-quadro" data-pnla="quadro"><thead><tr><th>Evento</th>' +
         progs.map(function (p) { return '<th class="pnla-quadro-cel"><span class="pnla-quadro-prog">' + esc(p.nome) + '</span>' + (p.id === pid ? '<span class="pnla-quadro-atual">em edição</span>' : '<button type="button" class="pnla-quadro-editar" data-quadro-editar="' + esc(p.id) + '">Editar</button>') + '</th>'; }).join('') +
         '<th>Em quantos</th></tr></thead><tbody>' + (linhas || '<tr><td colspan="' + (progs.length + 2) + '" class="admin-empty">Nenhum evento cadastrado.</td></tr>') +
-        rodape('Eventos no programa', function (p) { return Object.keys(p.eventos).filter(function (k) { return eventos[k]; }).length; }) +
-        rodape('Convidados', function (p) { return p.conv; }) +
-        rodape('Pessoas na base oficial', function (p) { return p.base == null ? '<span class="pnla-quadro-nao">sem base</span>' : p.base; }) +
-        rodape('Não vão fazer', function (p) { return p.nao; }) +
+        rodape('Eventos no programa', 'pnlaConfig', function (p) { return Object.keys(p.eventos).filter(function (k) { return eventos[k]; }).length; }) +
+        rodape('Convidados', 'pnlaConvidados', function (p) { return p.conv; }) +
+        rodape('Pessoas na base oficial', 'pnlaBase', function (p) { return p.base == null ? '<span class="pnla-quadro-nao">sem base</span>' : p.base; }) +
+        rodape('Não vão fazer', 'pnlaNaoVao', function (p) { return p.nao; }) +
         '</tbody></table></div>';
+      el.querySelectorAll('[data-quadro-ir]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var alvo = b.getAttribute('data-quadro-ir'), secao = b.getAttribute('data-quadro-secao'), sel = $('pnlaProgSel');
+          if (alvo !== pid) { sel.value = alvo; sel.dispatchEvent(new Event('change')); }
+          /* espera a aba terminar de carregar (até 8 s) para a rolagem não cair no lugar errado */
+          var t0 = Date.now();
+          (function ir() {
+            var sec = $(secao); if (!sec) return;
+            /* a aba INTEIRA: as seções acima, ao terminarem de carregar, crescem e empurrariam a lista para baixo */
+            var carregando = ['pnlaQuadro', 'pnlaConvidados', 'pnlaConfig', 'pnlaCalendario', 'pnlaNaoVao', 'pnlaBase'].some(function (id) { var e = $(id); return e && e.querySelector(':scope > .loading-msg'); });
+            if (carregando && Date.now() - t0 < 8000) { setTimeout(ir, 150); return; }
+            sec.scrollIntoView({ block: 'start' });
+            var foco = sec.querySelector('h4'); if (foco) { foco.setAttribute('tabindex', '-1'); foco.focus({ preventScroll: true }); }
+          })();
+        });
+      });
       el.querySelectorAll('[data-quadro-editar]').forEach(function (b) {
         b.addEventListener('click', function () { var sel = $('pnlaProgSel'); sel.value = b.getAttribute('data-quadro-editar'); sel.dispatchEvent(new Event('change')); $('pnlaProgramas').scrollIntoView({ block: 'start' }); });
       });
