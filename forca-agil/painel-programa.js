@@ -14,8 +14,33 @@
 (function () {
   'use strict';
   var NUC = window.faProgramaCobertura;
+  /* VÁRIOS PROGRAMAS (20/12/2026): o Painel mostra UM programa por vez — o escolhido no seletor do topo (lembrado neste
+     navegador). Admin geral vê todos; convidado, só os programas em que foi convidado (faAuth.programasConvidado). Os
+     caminhos de cada programa vêm de programas.js; o calendário de dias sem expediente vale para todos. */
+  var PR = window.faProgramas;
+  function pidAtual() { return (st && st.pid) || PR.PRINCIPAL; }
+  function cam(p) { return PR.caminho(pidAtual(), p); }
+  function souAdminGeral() { var A = window.faAuth, s = A && A.getSession(); return !!(s && A.isAdmin && A.isAdmin(s.email)); }
+  function garantirProgramas() {
+    if (st.programas) return Promise.resolve();
+    return PR.listar().then(function (lista) {
+      var conv = (window.faAuth && window.faAuth.programasConvidado) ? window.faAuth.programasConvidado() : [];
+      var vis = souAdminGeral() ? lista : lista.filter(function (p) { return conv.indexOf(p.id) !== -1; });
+      if (!vis.length) vis = [lista[0]];
+      st.programas = vis;
+      var lembrado = PR.escolhido();
+      st.pid = vis.some(function (p) { return p.id === lembrado; }) ? lembrado : vis[0].id;
+    }, function () { st.programas = [{ id: PR.PRINCIPAL, nome: PR.NOME_PADRAO }]; st.pid = PR.PRINCIPAL; });
+  }
+  function nomePrograma() { var p = (st.programas || []).filter(function (x) { return x.id === pidAtual(); })[0]; return p ? p.nome : ''; }
+  function trocarPrograma(id) {
+    if (!id || id === st.pid) return;
+    PR.escolher(id); st.pid = id;
+    st.r = null; st.base = null; st.lidoEm = null; st.erro = null; st.marcas = null; st.antes = undefined;
+    atualizar();
+  }
   var NOS = ['eventos', 'turmas', 'turmas-config', 'turmas-interesse', 'turmas-checkin', 'fa-users', 'fa-gerentes', 'fa-diretores',
-    'eventos-publico', 'turmas-publico', 'programa-config', 'programa-calendario', 'programa-nao-participa'];
+    'eventos-publico', 'turmas-publico'];
   var VISTAS = { diretorias: 'Diretorias e áreas', mobilizacao: 'Mobilização', ausencias: 'Ausências e registros de presença', capacidade: 'Capacidade e calendário', evolucao: 'Evolução', relatorio: 'Relatório de pessoas', publico: 'Público: antes e agora', conflitos: 'Conflitos' };
   var ROT = { realizou: 'Realizou', inscrita: 'Inscrita', interessada: 'Interessada', 'sem-engajamento': 'Cadastrada sem engajamento', 'sem-cadastro': 'Sem cadastro' };
   var COR = { realizou: '#7ee2a8', inscrita: '#4a90f0', interessada: '#b58cff', 'sem-engajamento': '#f5b041', 'sem-cadastro': '#e5484d' };
@@ -82,27 +107,29 @@
     var umaVez = function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }, function (e) { var x = new Error('leitura'); x.no = p; x.causa = e; throw x; }); };
     var offset = db.ref('.info/serverTimeOffset').once('value').then(function (s) { return Number(s.val()) || 0; }, function () { return 0; });
     var ativo = db.ref('publicos-config/ativo').once('value').then(function (s) { return s.val() === true; }, function () { return null; });
-    var base = umaVez('programa-publico-alvo/vigente').then(function (v) {
+    var base = umaVez(cam('publico-alvo') + '/vigente').then(function (v) {
       if (!v) return null;
-      return umaVez('programa-publico-alvo/versoes/' + v).then(function (ver) { return ver ? { versao: v, importadaEm: ver.importadaEm, origem: ver.origem, total: ver.total, pessoas: ver.pessoas || {} } : null; });
+      return umaVez(cam('publico-alvo') + '/versoes/' + v).then(function (ver) { return ver ? { versao: v, importadaEm: ver.importadaEm, origem: ver.origem, total: ver.total, pessoas: ver.pessoas || {} } : null; });
     });
-    return Promise.all([Promise.all(NOS.map(umaVez)), base, ativo, offset]).then(function (x) {
-      var d = {}; NOS.forEach(function (n, i) { d[n] = x[0][i] || {}; });
-      return { dados: d, base: x[1], ativo: x[2], offset: x[3] };
+    var prog = { config: cam('config'), calendario: 'programa-calendario', nao: cam('nao-participa') };
+    var lista = NOS.concat([prog.config, prog.calendario, prog.nao]);
+    return Promise.all([Promise.all(lista.map(umaVez)), base, ativo, offset]).then(function (x) {
+      var d = {}; lista.forEach(function (n, i) { d[n] = x[0][i] || {}; });
+      return { dados: d, base: x[1], ativo: x[2], offset: x[3], prog: prog };
     });
   }
   function montarEntrada(l) {
     var d = l.dados;
     return { hoje: hojeLocal(), eventos: d.eventos, turmas: d.turmas, config: d['turmas-config'], interesse: d['turmas-interesse'], checkin: d['turmas-checkin'],
       users: d['fa-users'], gerentes: d['fa-gerentes'], diretores: d['fa-diretores'], eventosPublico: d['eventos-publico'], turmasPublico: d['turmas-publico'],
-      publicosAtivo: l.ativo, programa: d['programa-config'] || {}, calendario: d['programa-calendario'] || {}, naoParticipa: d['programa-nao-participa'] || {}, base: l.base };
+      publicosAtivo: l.ativo, programa: d[l.prog.config] || {}, calendario: d[l.prog.calendario] || {}, naoParticipa: d[l.prog.nao] || {}, base: l.base };
   }
   function atualizar() {
     if (st.carregando) return;
     st.carregando = true; st.erro = null; render();
     st.antes = undefined;   /* "Atualizar dados" relê também o antes e agora do público */
     if (st.marcas) carregarMarcasConflitos(true);   /* "Atualizar dados" relê também as marcações dos conflitos */
-    ler().then(function (l) {
+    garantirProgramas().then(ler).then(function (l) {
       var r = NUC.calcular(montarEntrada(l), window.faTurmasUtil, window.faPublicosNucleo);
       st.r = r; st.base = l.base; st.lidoEm = Date.now() + l.offset;
     }).catch(function (e) {
@@ -114,7 +141,9 @@
   /* ---------- cabeçalho ---------- */
   function cabecalho(titulo, sub, comVoltar) {
     var r = st.r, h = '<div class="pnl-topo"><div class="pnl-topo-titulo">' + (comVoltar ? '<a class="avp-voltar-link" href="#painel' + (blocoValido(params().de) ? '?foco=' + params().de : '') + '">← Voltar ao painel</a>' : '') +
-      '<span class="eyebrow">Painel do Programa</span><h1>' + esc(titulo) + '</h1>' + (sub ? '<p class="pnl-sub">' + esc(sub) + '</p>' : '') + '</div>';
+      '<span class="eyebrow">Painel do Programa' + (st.programas && st.programas.length < 2 && nomePrograma() && st.programas[0].id !== PR.PRINCIPAL ? ' · ' + esc(nomePrograma()) : '') + '</span>' +
+      (st.programas && st.programas.length > 1 ? '<label class="pnl-programa">Programa <select data-pnl="programa" class="avp-select" aria-label="Programa">' + st.programas.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === pidAtual() ? ' selected' : '') + '>' + esc(p.nome) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<h1>' + esc(titulo) + '</h1>' + (sub ? '<p class="pnl-sub">' + esc(sub) + '</p>' : '') + '</div>';
     h += '<div class="pnl-estado" aria-live="polite">';
     if (r && r.prazo) h += '<span class="pnl-prazo">Data-limite da meta: <b>' + brAno(r.prazo) + '</b></span>';
     h += '<span class="pnl-lido" data-pnl="lido">' + (st.lidoEm ? 'Dados lidos em ' + hora(st.lidoEm) : 'Dados ainda não lidos') + '</span>';
@@ -820,19 +849,19 @@
     st.antes = null;
     var db = firebase.database(), le = function (p) { return db.ref(p).once('value').then(function (s) { return s.val(); }); };
     var ms = function (x) { return typeof x === 'number' ? x : Date.parse(x) || 0; };
-    le('programa-config-auditoria').then(function (aud) {
+    le(cam('auditoria')).then(function (aud) {
       var lista = Object.keys(aud || {}).map(function (k) { return aud[k]; }).filter(Boolean).sort(function (a, b) { return ms(a.em) - ms(b.em); });
       var ler = function (a) { try { return JSON.parse(a.depois) || {}; } catch (e) { return {}; } };
       var c0 = lista.filter(function (a) { return a.campo === 'composicao' && ler(a).total > 0; })[0], m0 = lista.filter(function (a) { return a.campo === 'margem'; })[0];
       if (!c0) return { sem: true };
       var nv = 0; lista.forEach(function (a) { if (a.campo === 'nao-vai-fazer' && ms(a.em) <= ms(c0.em)) nv += a.depois && !a.antes ? 1 : a.antes && !a.depois ? -1 : 0; });
       /* nomes de quem está fora do público (só admin geral); sem eles a tela funciona, só sem essas listas */
-      var pFora = le('programa-fora-publico').then(function (x) { return x; }, function () { return null; });
+      var pFora = le(cam('fora-publico')).then(function (x) { return x; }, function () { return null; });
       var vig = Number((st.base || {}).versao) || 0, vs = []; for (var i = 1; i <= vig; i++) vs.push(i);
-      return Promise.all(vs.map(function (v) { return le('programa-publico-alvo/versoes/' + v + '/importadaEm'); })).then(function (ems) {
+      return Promise.all(vs.map(function (v) { return le(cam('publico-alvo') + '/versoes/' + v + '/importadaEm'); })).then(function (ems) {
         var v0 = 0; vs.forEach(function (v, i) { if (ems[i] && ms(ems[i]) <= ms(c0.em)) v0 = v; });
         if (!v0) v0 = vs[0];
-        return Promise.all([le('programa-publico-alvo/versoes/' + v0 + '/pessoas'), pFora]).then(function (x) {
+        return Promise.all([le(cam('publico-alvo') + '/versoes/' + v0 + '/pessoas'), pFora]).then(function (x) {
           var pessoas = x[0];
           var fac = {}; lista.forEach(function (a) { if (a.campo === 'facilitadores' && ms(a.em) <= ms(c0.em)) fac = ler(a); });   /* facilitadores configurados naquele dia */
           return { facil: fac, fora: x[1], em: ms(c0.em), versao: v0, comp: ler(c0), margem: m0 && ms(m0.em) - ms(c0.em) < 60000 ? Number(m0.depois) || 0 : 0, naoVai: Math.max(0, nv), pessoas: pessoas || {} };
@@ -967,7 +996,7 @@
   function carregarMarcasConflitos(forcar) {
     if (!podeExportar() || (st.marcas !== undefined && !forcar)) return;
     if (!forcar) st.marcas = null;
-    firebase.database().ref('programa-conflitos').once('value').then(function (s) { st.marcas = s.val() || {}; st.marcasErro = false; render(); },
+    firebase.database().ref(cam('conflitos')).once('value').then(function (s) { st.marcas = s.val() || {}; st.marcasErro = false; render(); },
       function () { st.marcas = {}; st.marcasErro = true; render(); });
   }
   function conflitosAbertos(r) { return (r && r.conflitos || []).filter(function (c) { return !(st.marcas || {})[chaveConflito(c.id)]; }); }
@@ -1008,8 +1037,8 @@
     if (!s || !c) { falha('Não deu para gravar agora (sessão ou dado). Recarregue a página.'); return; }
     var k = chaveConflito(id), antes = (st.marcas || {})[k], upd = {}, TS = firebase.database.ServerValue.TIMESTAMP, por = String(s.email || '').toLowerCase();
     var resumo = String((ROT_CONFLITO[c.tipo] || c.tipo) + ': ' + c.nome + (c.turma ? ' · ' + c.turma : '')).slice(0, 300);
-    upd['programa-conflitos/' + k] = estado ? Object.assign({ estado: estado, em: TS, por: por, tipo: c.tipo, resumo: resumo }, nota ? { nota: String(nota).slice(0, 500) } : {}) : null;
-    upd['programa-config-auditoria/' + firebase.database().ref('programa-config-auditoria').push().key] = { campo: 'conflito', antes: antes ? (ESTADO_CONFLITO[antes.estado] || antes.estado) + (antes.nota ? ' · ' + antes.nota : '') : 'em aberto',
+    upd[cam('conflitos') + '/' + k] = estado ? Object.assign({ estado: estado, em: TS, por: por, tipo: c.tipo, resumo: resumo }, nota ? { nota: String(nota).slice(0, 500) } : {}) : null;
+    upd[cam('auditoria') + '/' + firebase.database().ref(cam('auditoria')).push().key] = { campo: 'conflito', antes: antes ? (ESTADO_CONFLITO[antes.estado] || antes.estado) + (antes.nota ? ' · ' + antes.nota : '') : 'em aberto',
       depois: estado ? ESTADO_CONFLITO[estado] + (nota ? ' · ' + String(nota).slice(0, 500) : '') : 'em aberto (reaberto)', motivo: resumo.slice(0, 500), em: TS, por: por };
     li.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     firebase.database().ref().update(upd, function (err) {
@@ -1027,7 +1056,8 @@
     if (A.painelLeituraFalhou && A.painelLeituraFalhou() && !A.isAdmin(s.email)) { el.innerHTML = '<div class="pnl-alerta" role="alert">Não foi possível verificar seu acesso ao painel agora. Recarregue a página para tentar de novo.</div>'; return; }
     if (!A.podePainel()) { el.innerHTML = '<p class="loading-msg">Verificando acesso…</p>'; return; }
     var v = vista(), r = st.r;
-    var titulo = v === 'executiva' ? 'Programa Força Ágil' : VISTAS[v];
+    /* o título da visão executiva é o nome do programa; o principal, enquanto não for renomeado, segue "Programa Força Ágil" */
+    var nomeP = nomePrograma(), titulo = v === 'executiva' ? (nomeP && !(pidAtual() === PR.PRINCIPAL && nomeP === PR.NOME_PADRAO) ? nomeP : 'Programa Força Ágil') : VISTAS[v];
     var h = cabecalho(titulo, v === 'executiva' ? 'Quanto realizamos, se chegaremos a 100% até o prazo, o que impede e o que decidir agora.' : '', v !== 'executiva');
     if (!r) h += st.erro ? '' : '<p class="loading-msg">Lendo os dados…</p>';
     else if (r.inconsistencias.length) h += '<div class="pnl-alerta" role="alert" data-pnl="inconsistencia"><b>Os números não fecharam</b> (' + esc(r.inconsistencias.join(', ')) + ') e não são exibidos. Use "Atualizar dados"; se continuar, avise a administração.</div>';
@@ -1052,6 +1082,10 @@
     if (!b) return;
     if (lin) lin.hidden = true;
     b.setAttribute('aria-expanded', 'false'); b.focus();
+  });
+  document.addEventListener('change', function (e) {
+    var s = e.target.closest && e.target.closest('select[data-pnl="programa"]');
+    if (s) trocarPrograma(s.value);
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pnl="atualizar"]');

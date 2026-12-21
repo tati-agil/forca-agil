@@ -54,7 +54,7 @@ function banco() {
     },
     'programa-nao-participa': { [chave(P.conf)]: true, [chave(P.add)]: true, [chave(P.int)]: true, [chave(P.ja)]: true, [chave(P.part)]: true },
     'programa-nao-participa-detalhe': { [chave(P.conf)]: indicada('licenca'), [chave(P.add)]: indicada('ferias'), [chave(P.int)]: indicada('outro'), [chave(P.ja)]: indicada('licenca'), [chave(P.part)]: indicada('licenca') },
-    'programa-config': {}, 'programa-config-auditoria': {}, 'programa-calendario': {},
+    'programa-config': { eventos: { evA: true } }, 'programa-config-auditoria': {}, 'programa-calendario': {},
     /* a base oficial (só se indica quem está nela): os nomes da lista e de "Saíram da lista" vêm daqui */
     'programa-publico-alvo': { vigente: 1, versoes: { 1: { pessoas: Object.fromEntries(Object.keys(P).map((k) => [chave(P[k]), { email: P[k], nome: NOMES[k], diretoria: 'DIRX', gerencia: 'GERX' }])) } } },
     'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-checkin': {}, 'turmas-publico': {}, 'eventos-publico': {}, 'turmas-equipe': {}, 'turmas-sorteio': {},
