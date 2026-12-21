@@ -98,12 +98,12 @@ function banco() {
     },
     'turmas-interesse': { t1: inscritos(10), t2: inscritos(8), t3: inscritos(12), t4: inscritos(5) },
     avaliacoes: {
-      t1: { a1: aval(10, 10, 'Scrum', 'Ótima, turma 1', T1),
+      t1: { a1: Object.assign(aval(10, 10, 'Scrum', 'Ótima, turma 1', T1), { temasOutro: 'Team Topologies', materiaisDesejados: ['Templates', 'Canvas'] }),
             a2: aval(9, 10, 'Kanban', 'Boa, turma 1', T1),
             a3: aval(8, 9, 'Scrum', 'Legal, turma 1', T1) },
       t2: { a4: aval(6, 5, 'OKRs', 'Mediana, turma 2', T2),
             a5: aval(7, 7, 'Scrum', 'Ok, turma 2', T2) },
-      t3: { a6: aval(10, 10, 'IA aplicada à Agilidade', 'Excelente, turma 3', T3),
+      t3: { a6: Object.assign(aval(10, 10, 'IA aplicada à Agilidade', 'Excelente, turma 3', T3), { materiaisDesejados: ['Templates'], conteudoAprofundar: 'Métricas de fluxo' }),
             a7: aval(10, 10, 'IA aplicada à Agilidade', 'Muito boa, turma 3', T3) },
     },
     'turmas-interesse-log': {}, 'turmas-config': {}, 'turmas-publico': {},
@@ -291,7 +291,7 @@ const FORMATOS = [
       const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('[data-acao="memoria"]')]);
       const X = require(path.join(__dirname, '..', '..', 'forca-agil', 'xlsx.mini.min.js'));
       const wb = X.read(fs.readFileSync(await dl.path()), { cellFormula: true });
-      if (wb.SheetNames.join() !== 'Resumo,Por turma,Avaliações,Presença') p.push('abas: ' + wb.SheetNames.join());
+      if (wb.SheetNames.join() !== 'Resumo,Por turma,Temas solicitados,Pedidos escritos,Avaliações,Presença') p.push('abas: ' + wb.SheetNames.join());
       const R = wb.Sheets.Resumo || {}, cel = (ws, a) => (ws[a] || {});
       const card = (lin, valor) => { const b = cel(R, 'B' + lin), c = cel(R, 'C' + lin); if (!b.f || b.v !== valor || c.v !== valor) p.push('Resumo linha ' + lin + ' (' + cel(R, 'A' + lin).v + '): fórmula ' + b.f + ', valor ' + b.v + '/' + c.v + ', esperado ' + valor); };
       card(5, 33); card(6, 7); card(9, 57); card(11, 7);
@@ -306,9 +306,21 @@ const FORMATOS = [
       if (T.length !== 5) p.push('Por turma deveria ter as 4 turmas + cabeçalho, tem ' + T.length);
       const t1 = T.find((l) => l[2] === T1) || [];
       if (t1[3] !== 10 || t1[4] !== 8 || t1[5] !== 3) p.push('Por turma, turma 1: confirmadas/realizaram/avaliações deveria ser 10/8/3, é ' + t1.slice(3, 6).join('/'));
+      /* (21/12/2026) Temas solicitados: TODAS as opções marcadas (não só as 8 do painel), com total, % de quem respondeu e
+         contagem por evento; Pedidos escritos: o "Outro tema" e os demais pedidos em texto, por turma */
+      const TE = X.utils.sheet_to_json(wb.Sheets['Temas solicitados'] || {}, { header: 1 }), TX = X.utils.sheet_to_json(wb.Sheets['Pedidos escritos'] || {}, { header: 1 });
+      const linhaTe = (perg, op) => TE.find((l) => l[0] === perg && l[2] === op) || [];
+      if (JSON.stringify(TE[0]) !== JSON.stringify(['Pergunta', 'Posição', 'Opção marcada', 'Pessoas que marcaram', '% de quem respondeu a pergunta', 'JORNADA DE IMERSÃO', 'OFICINA DE AGILIDADE'])) p.push('Temas: cabeçalho ' + JSON.stringify(TE[0]));
+      const sc = linhaTe('Tema de Agilidade', 'Scrum'), ia = linhaTe('Tema de Agilidade', 'IA aplicada à Agilidade'), tp = linhaTe('Material', 'Templates');
+      if (sc[1] !== 1 || sc[3] !== 3 || Math.abs(sc[4] - 3 / 7) > 1e-9 || sc[5] !== 3 || sc[6] !== 0) p.push('Temas: Scrum ' + JSON.stringify(sc));
+      if (ia[3] !== 2 || ia[5] !== 0 || ia[6] !== 2) p.push('Temas: IA ' + JSON.stringify(ia));
+      if (TE.filter((l) => l[0] === 'Tema de Agilidade').length !== 4) p.push('Temas: deveria listar os 4 temas marcados');
+      if (tp[3] !== 2 || tp[4] !== 1 || !linhaTe('Material', 'Canvas')[3]) p.push('Temas: materiais ' + JSON.stringify(tp));
+      const outro = TX.find((l) => l[0] === 'Outro tema') || [], aprof = TX.find((l) => l[0] === 'Conteúdo a aprofundar') || [];
+      if (outro[4] !== 'Team Topologies' || outro[2] !== 'JORNADA DE IMERSÃO' || outro[3] !== T1 || aprof[4] !== 'Métricas de fluxo' || TX.length !== 3) p.push('Pedidos escritos: ' + JSON.stringify(TX));
       const tudo = JSON.stringify(wb.SheetNames.map((n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1 })));
       if (/@|P0|ADMIN/.test(tudo) || /"Nome"|"E-mail"/.test(tudo)) p.push('a memória de cálculo saiu com nome ou e-mail');
-      registrar('memória de cálculo: Excel com Resumo (fórmula e valor da tela), Por turma, Avaliações e Presença, sem nomes', p);
+      registrar('memória de cálculo: Excel com Resumo (fórmula e valor da tela), Por turma, Temas solicitados, Pedidos escritos, Avaliações e Presença, sem nomes', p);
     }
     /* 2. Turma sem avaliação: travessão, não zero. */
     {

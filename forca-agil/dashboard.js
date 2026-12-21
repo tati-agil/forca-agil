@@ -428,6 +428,7 @@
     aplicacaoPlanos:      'O que você pretende aplicar no seu trabalho?',
     aplicacaoOque:        'Se sim, o quê?',
     temasDesejados:       'Sobre quais temas de Agilidade você gostaria de aprender mais?',
+    temasOutro:           'Outro tema (escrito pela pessoa)',
     materiaisDesejados:   'Que materiais você gostaria de encontrar na Força Ágil?',
     materiaisEspecifico:  'Existe algum material específico que você gostaria?',
     ferramentasDesejadas: 'Quais ferramentas você gostaria de aprender a utilizar?',
@@ -1125,9 +1126,42 @@
     linhasR.forEach(function (l, i) { var n = i + 5; formula(wsR, 'B', n, l[1], l[3] || undefined); if (l[3]) wsR['C' + n].z = l[3]; });
     wsR['!cols'] = [{ wch: 34 }, { wch: 18 }, { wch: 14 }, { wch: 100 }];
 
+    /* Temas solicitados (21/12/2026, pedido da dona): o levantamento completo do que as pessoas pediram na avaliação —
+       TODAS as opções marcadas de temas, materiais e ferramentas (o painel mostra só os 8 temas mais marcados), com o
+       total e a contagem por evento; e, na aba seguinte, os pedidos escritos à mão ("Outro tema", material e ferramenta
+       específicos, conteúdo a aprofundar). Mesmo escopo (filtros) do resto da memória; sem nomes nem e-mails. */
+    var eventos = [];
+    ords.forEach(function (a) { var e = (turmaDe[a.turmaKey] || {}).eventoNome || '(sem evento)'; if (eventos.indexOf(e) === -1) eventos.push(e); });
+    var GRUPOS = [['temasDesejados', 'Tema de Agilidade'], ['materiaisDesejados', 'Material'], ['ferramentasDesejadas', 'Ferramenta']];
+    var ts = [];
+    GRUPOS.forEach(function (g) {
+      var cont = {}, resp = 0;
+      ords.forEach(function (a) {
+        var lista = Array.isArray(a[g[0]]) ? a[g[0]] : [], ev = (turmaDe[a.turmaKey] || {}).eventoNome || '(sem evento)';
+        if (lista.length) resp++;
+        lista.forEach(function (op) { var c = cont[op] || (cont[op] = { total: 0, ev: {} }); c.total++; c.ev[ev] = (c.ev[ev] || 0) + 1; });
+      });
+      Object.keys(cont).sort(function (x, y) { return cont[y].total - cont[x].total || x.localeCompare(y, 'pt-BR'); }).forEach(function (op, i) {
+        ts.push([g[1], i + 1, op, cont[op].total, resp ? cont[op].total / resp : ''].concat(eventos.map(function (e) { return cont[op].ev[e] || 0; })));
+      });
+    });
+    var wsTe = aba(['Pergunta', 'Posição', 'Opção marcada', 'Pessoas que marcaram', '% de quem respondeu a pergunta'].concat(eventos), ts, [18, 8, 34, 12, 14].concat(eventos.map(function () { return 16; })));
+    ts.forEach(function (l, i) { if (l[4] !== '') wsTe['E' + (i + 2)].z = '0.0%'; });
+    var TEXTOS = [['temasOutro', 'Outro tema'], ['conteudoAprofundar', 'Conteúdo a aprofundar'], ['materiaisEspecifico', 'Material específico'], ['ferramentasEspecifica', 'Ferramenta específica']];
+    var tx = [];
+    TEXTOS.forEach(function (g) {
+      ords.forEach(function (a) {
+        var v = String(a[g[0]] == null ? '' : a[g[0]]).trim(), t = turmaDe[a.turmaKey] || { eventoNome: '', label: a.turmaKey };
+        if (v) tx.push([g[1], codigo[a.turmaKey] || ''].concat(nome(t), [v]));
+      });
+    });
+    var wsTx = aba(['Pedido', 'Código turma', 'Evento', 'Turma', 'O que a pessoa escreveu'], tx, [22, 8, 30, 26, 90]);
+
     var wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, wsR, 'Resumo');
     X.utils.book_append_sheet(wb, wsT, 'Por turma');
+    X.utils.book_append_sheet(wb, wsTe, 'Temas solicitados');
+    X.utils.book_append_sheet(wb, wsTx, 'Pedidos escritos');
     X.utils.book_append_sheet(wb, wsA, 'Avaliações');
     X.utils.book_append_sheet(wb, wsP, 'Presença');
     return wb;
