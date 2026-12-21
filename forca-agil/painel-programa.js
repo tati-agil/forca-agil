@@ -155,7 +155,7 @@
     var faltam = r.pendencias.map(function (p) { return { prazo: 'a data-limite', eventos: 'os eventos que fazem parte do programa', base: 'a base oficial do público-alvo' }[p]; });
     var admin = window.faAuth && window.faAuth.getSession() && window.faAuth.isAdmin(window.faAuth.getSession().email);
     return '<div class="pnl-alerta" data-pnl="pendencias"><b>Configuração incompleta.</b> Falta definir ' + faltam.join(', ') + '. ' +
-      (admin ? '<a class="avp-mapa-link" href="#admin" data-pnl-admin>Configurar em ADMIN › Painel do Programa</a>' : 'Peça à administração do programa.') + '</div>';
+      (admin ? '<a class="avp-mapa-link" href="#admin" data-pnl-admin>Configurar em ADMIN › Programas</a>' : 'Peça à administração do programa.') + '</div>';
   }
 
   /* ---------- visão executiva ---------- */
@@ -737,7 +737,7 @@
     var f = r.formatos;
     h += '<article class="pnl-card"><h2>Premissas desta simulação</h2><ul class="pnl-lista">' +
       (r.facilitacao && r.facilitacao.padrao ? '<li data-pnl="premissa-dia">Um período de oficina por dia: até <b>' + r.facilitacao.disponiveis + '</b> turmas de técnicos no mesmo dia (em qualquer horário); turma de gestores ou sem público de cargo (ex.: Despertar) ocupa o dia inteiro — nem outra de gestores nem de técnicos no mesmo dia.</li>' +
-        '<li>Turmas extras de gestores são encaixadas primeiro; as de técnicos, no que sobra. Para outro número de facilitadores, configure a facilitação compartilhada em ADMIN › Painel do Programa.</li>'
+        '<li>Turmas extras de gestores são encaixadas primeiro; as de técnicos, no que sobra. Para outro número de facilitadores, configure a facilitação compartilhada em ADMIN › Programas.</li>'
       : r.facilitacao ? '<li data-pnl="premissa-facilitacao">Facilitadores disponíveis: <b>' + r.facilitacao.disponiveis + '</b> ao mesmo tempo. Turma de técnicos usa <b>' + r.facilitacao.tecnicos + '</b>, de gestores <b>' + r.facilitacao.gestores + '</b>, sem público de cargo <b>' + r.facilitacao.aberta + '</b>. Simultâneo = mesmo dia, em qualquer horário (há um período de oficina por dia).</li>' +
         '<li>Turmas extras de gestores são encaixadas primeiro; as de técnicos, no que sobra (técnicos e gestores disputam os mesmos facilitadores).</li>'
       : '<li>Turmas simultâneas: até <b>' + (r.limites.tecnicos || '—') + '</b> de técnicos e <b>' + (r.limites.gestores || '—') + '</b> de gestores. Simultâneo = mesmo dia, em qualquer horário (há um período de oficina por dia).</li>' +
@@ -949,13 +949,13 @@
     var a = st.antes;
     if (!a) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="loading-msg">Lendo o histórico…</p></article>';
     if (a.erro) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<div class="pnl-alerta" role="alert">Não foi possível ler o histórico agora. Use "Atualizar dados".</div></article>';
-    if (a.sem) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">A composição do público ainda não foi configurada em ADMIN › Painel do Programa.</p></article>';
+    if (a.sem) return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">A composição do público ainda não foi configurada em ADMIN › Programas.</p></article>';
     var ls = linhasAntesAgora(r), d = new Date(a.em), dia = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(), c = r.composicao;
     return '<article class="pnl-card" data-pnl="antes-agora">' + tit + '<p class="pnl-nota">Antes = ' + dia + ', quando o público foi definido (base versão ' + a.versao + '). Agora = base versão ' + esc((st.base || {}).versao) + '.</p>' +
       '<div class="table-scroll-wrap"><table class="admin-table pnl-tabela pnl-aa"><thead><tr><th>O que</th><th class="pnl-n">Antes</th><th class="pnl-n">Agora</th><th>Mudança</th><th>Por quê</th></tr></thead><tbody>' +
       ls.map(function (l) {
         return '<tr data-pnl-aa="' + l.k + '"' + (l.sub ? ' class="pnl-aa-sub"' : l.forte ? ' class="pnl-aa-tot"' : '') + '><td data-label="O que">' + esc(l.rot) + '</td><td class="pnl-n" data-label="Antes">' + l.antes + '</td><td class="pnl-n" data-label="Agora"><b>' + l.agora + '</b></td><td data-label="Mudança"' + (l.agora !== l.antes ? ' class="pnl-aa-mudou"' : '') + '>' + difTxt(l) + '</td><td data-label="Por quê">' + esc(l.expl || '') + listaAA(l) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      (c && !c.fecha ? '<p class="pnl-nota" data-pnl="aa-total">O total digitado em ADMIN › Painel do Programa é ' + c.total + '; a soma dá ' + c.soma + '. Corrija lá para o aviso do painel sair.</p>' : '') +
+      (c && !c.fecha ? '<p class="pnl-nota" data-pnl="aa-total">O total digitado em ADMIN › Programas é ' + c.total + '; a soma dá ' + c.soma + '. Corrija lá para o aviso do painel sair.</p>' : '') +
       graficoSituacaoPublico(r) +
       '<div class="pnl-exportar"><button type="button" class="btn btn--sm" data-pnl="aa-excel">Baixar em Excel</button><p class="pnl-nota" data-pnl="aa-msg" aria-live="polite"></p></div></article>';
   }
@@ -1063,7 +1063,7 @@
     else if (r.inconsistencias.length) h += '<div class="pnl-alerta" role="alert" data-pnl="inconsistencia"><b>Os números não fecharam</b> (' + esc(r.inconsistencias.join(', ')) + ') e não são exibidos. Use "Atualizar dados"; se continuar, avise a administração.</div>';
     else {
       if (r.pendencias.length) h += avisoPendencias(r);
-      if (r.composicao && !r.composicao.fecha) h += '<div class="pnl-alerta" role="alert" data-pnl="composicao"><b>A conta do público não fecha.</b> Total configurado: ' + r.composicao.total + '. Situação não ativa ' + r.composicao.situacaoInativa + ' + cargo não compatível ' + r.composicao.cargoIncompativel + ' + base importada ' + r.composicao.base + (r.composicao.facilitadores ? ' (público ' + r.composicao.publico + ' + ' + r.composicao.facilitadores + ' facilitador' + (r.composicao.facilitadores === 1 ? '' : 'es') + ')' : '') + ' = ' + r.composicao.soma + ' (diferença de ' + Math.abs(r.composicao.diferenca) + ' pessoa' + (Math.abs(r.composicao.diferenca) === 1 ? '' : 's') + '). Confira a base importada e os parâmetros em ADMIN › Painel do Programa.</div>';
+      if (r.composicao && !r.composicao.fecha) h += '<div class="pnl-alerta" role="alert" data-pnl="composicao"><b>A conta do público não fecha.</b> Total configurado: ' + r.composicao.total + '. Situação não ativa ' + r.composicao.situacaoInativa + ' + cargo não compatível ' + r.composicao.cargoIncompativel + ' + base importada ' + r.composicao.base + (r.composicao.facilitadores ? ' (público ' + r.composicao.publico + ' + ' + r.composicao.facilitadores + ' facilitador' + (r.composicao.facilitadores === 1 ? '' : 'es') + ')' : '') + ' = ' + r.composicao.soma + ' (diferença de ' + Math.abs(r.composicao.diferenca) + ' pessoa' + (Math.abs(r.composicao.diferenca) === 1 ? '' : 's') + '). Confira a base importada e os parâmetros em ADMIN › Programas.</div>';
       if (r.N) h += ({ executiva: executiva, diretorias: diretorias, mobilizacao: mobilizacao, ausencias: ausencias, capacidade: capacidade, evolucao: evolucao, relatorio: relatorio, conflitos: conflitos, publico: publicoAntesAgora })[v](r);
     }
     el.innerHTML = h;

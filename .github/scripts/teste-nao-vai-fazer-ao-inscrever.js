@@ -14,7 +14,7 @@
  *   3. ＋ Participante como Interessada de quem está indicado: interesse NÃO retira a indicação (nem avisa);
  *   4. Confirmar quem não está indicado: nenhuma escrita em programa-nao-participa nem na auditoria;
  *   5. leitura da indicação que falha: a caixa diz que não deu para verificar, a inscrição grava e a indicação não é tocada;
- *   6. ADMIN › Painel do Programa › Não vão fazer: quem está indicado e já tem inscrição confirmada aparece com o alerta
+ *   6. ADMIN › Programas › programa principal › Não vão fazer: quem está indicado e já tem inscrição confirmada aparece com o alerta
  *      ("inscrita em …");
  *   7. 375 px: a caixa com o aviso cabe na tela; nenhum erro de JavaScript;
  *   8. ADMIN › Eventos: a linha da pessoa indicada na turma tem a etiqueta "não vai fazer" (quem não está indicado, não);
@@ -173,7 +173,10 @@ const esperarEscrita = (page, p, desc) => esperarCondicao(page, (x) => (window._
       (await lerNo(page, 'turmas-interesse/tA1/' + chave(P.livre))).status === 'inscrito' && !(await escritas(page, 'programa-nao-participa/' + chave(P.livre))).length && (await escritas(page, 'programa-config-auditoria')).length === audAntes);
 
     /* 6. Painel do Programa › Não vão fazer: o alerta de quem já está inscrita */
-    await page.evaluate(() => Array.from(document.querySelectorAll('.admin-tab-btn')).find((x) => /Painel do Programa/.test(x.textContent)).click());
+    /* 21/12/2026: a aba se chama Programas e abre na lista; o "não vão fazer" fica na página do programa */
+    await page.evaluate(() => document.querySelector('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]').click());
+    await esperarCondicao(page, () => !!document.querySelector('[data-abrir-programa="principal"]'), null, { limite: 15000, descricao: 'a lista de programas' });
+    await page.evaluate(() => document.querySelector('[data-abrir-programa="principal"]').click());
     await esperarCondicao(page, (k) => !!document.querySelector('#pnlaNaoVao [data-nv="' + k + '"]'), chave(P.ja), { limite: 15000, descricao: 'a linha de quem já está inscrita' });
     const al = await page.evaluate((k) => { const tr = document.querySelector('#pnlaNaoVao [data-nv="' + k + '"]'); const a = tr && tr.querySelector('[data-nv-inscrita]'); return a ? a.textContent : ''; }, chave(P.ja));
     const semAl = await page.evaluate((k) => { const tr = document.querySelector('#pnlaNaoVao [data-nv="' + k + '"]'); return tr ? !tr.querySelector('[data-nv-inscrita]') : 'sem linha'; }, chave(P.int));

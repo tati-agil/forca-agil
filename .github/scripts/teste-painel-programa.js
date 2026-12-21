@@ -673,6 +673,9 @@ async function admin(browser, ctxOpts) {
   const x = await abrir(browser, ctxOpts, { db: banco({ semBase: true }), user: user(ADM) }, '#admin');
   await x.page.waitForSelector('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]', { timeout: 15000 });
   await x.page.click('.admin-tab-btn[data-panel="adminPanelPainelPrograma"]');
+  /* 21/12/2026: a aba abre na lista de programas; a edição fica na página de cada programa */
+  await x.page.waitForSelector('[data-abrir-programa="principal"]', { timeout: 10000 });
+  await x.page.click('[data-abrir-programa="principal"]');
   await x.page.waitForSelector('#pnlaConvAdd', { timeout: 10000 });
   /* sugestões das pessoas cadastradas ao digitar (nome ou e-mail); escolher preenche os dois campos, sem gravar */
   await x.page.fill('#pnlaConvNome', 'p1');
